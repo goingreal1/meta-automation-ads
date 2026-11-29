@@ -303,11 +303,25 @@ Deno.serve(async (req)=>{
       if (acct?.meta_connection_id) { const { data: conn } = await db.from("meta_connections").select("access_token, status").eq("id", acct.meta_connection_id).maybeSingle(); if (conn?.status === "active" && conn.access_token) return conn.access_token; }
       return SHARED;
     };
+    // Platform (daily cron, or after linking a Page): subscribe each linked Page to Meta's real-time feed + messages events, so comments and DMs arrive by webhook instead of waiting for the next check.
+    if (isPlatform && String(b.action ?? "") === "webhook_subscribe") {
+      const { data: accts } = await db.from("ad_accounts").select("id, company_id, fb_page_id, meta_connection_id, status").eq("status", "active").not("fb_page_id", "is", null);
+      const seenP = new Set<string>(); const out: any[] = [];
+      for (const a of accts ?? []) {
+        const pid = digits(a.fb_page_id); if (!pid || seenP.has(pid) || (b.page_id && pid !== digits(b.page_id))) continue; seenP.add(pid);
+        try {
+          const pt = await pageToken(pid, await tokenOf(a));
+          const r = await fetch(`${G}/${pid}/subscribed_apps?subscribed_fields=feed,messages,messaging_postbacks&access_token=${encodeURIComponent(pt)}`, { method: "POST" }).then((x)=>x.json()).catch(()=>({}));
+          out.push({ page: pid, ok: !!r?.success, error: r?.error?.message ? String(r.error.message).slice(0, 140) : undefined });
+        } catch (e) { out.push({ page: pid, ok: false, error: String(e.message ?? e).slice(0, 140) }); }
+      }
+      return json({ ok: true, pages: out });
+    }
     // Platform (cron): read new comments on each Page's own posts and on its ad posts, and keep them in page_comments.
     if (isPlatform && String(b.action ?? "") === "comments_sync") {
       const { data: accts } = await db.from("ad_accounts").select("id, company_id, fb_page_id, meta_connection_id, status").eq("status", "active").not("fb_page_id", "is", null);
       const pages = new Map<string, any>();
-      for (const a of accts ?? []) { const pid = digits(a.fb_page_id); if (pid && (!b.company_id || a.company_id === b.company_id) && !pages.has(a.company_id + ":" + pid)) pages.set(a.company_id + ":" + pid, { company_id: a.company_id, pid, acct: a }); }
+      for (const a of accts ?? []) { const pid = digits(a.fb_page_id); if (pid && (!b.company_id || a.company_id === b.company_id) && (!b.page_id || pid === digits(b.page_id)) && !pages.has(a.company_id + ":" + pid)) pages.set(a.company_id + ":" + pid, { company_id: a.company_id, pid, acct: a }); }
       const report: any[] = [];
       for (const { company_id, pid, acct } of pages.values()) {
         const rep: any = { page: pid, scanned: 0, new_comments: 0, errors: 0 };
@@ -360,7 +374,7 @@ Deno.serve(async (req)=>{
     if (isPlatform && String(b.action ?? "") === "messenger_sync") {
       const { data: accts } = await db.from("ad_accounts").select("id, company_id, fb_page_id, meta_connection_id, media_buyer_id, status").eq("status", "active").not("fb_page_id", "is", null);
       const pages = new Map<string, any>();
-      for (const a of accts ?? []) { const pid = digits(a.fb_page_id); if (pid && (!b.company_id || a.company_id === b.company_id) && !pages.has(a.company_id + ":" + pid)) pages.set(a.company_id + ":" + pid, { company_id: a.company_id, pid, acct: a }); }
+      for (const a of accts ?? []) { const pid = digits(a.fb_page_id); if (pid && (!b.company_id || a.company_id === b.company_id) && (!b.page_id || pid === digits(b.page_id)) && !pages.has(a.company_id + ":" + pid)) pages.set(a.company_id + ":" + pid, { company_id: a.company_id, pid, acct: a }); }
       const report: any[] = [];
       for (const { company_id, pid, acct } of pages.values()) {
         const rep: any = { page: pid, threads: 0, new_inbound: 0 };

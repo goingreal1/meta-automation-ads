@@ -494,6 +494,55 @@ async function applyStatusUpdates(supabase, statuses) {
     if (error) console.error("Failed to update message status:", error);
   }
 }
+// Facebook Page / Instagram real-time events (comments and messages), same Meta app webhook as WhatsApp. They only tell us "something new on this Page":
+// the actual reading, saving and auto-replying stays in page-tools, which this wakes up for just that Page. The 2-minute check keeps running as a backup.
+async function pageEventSigOk(raw: string, header: string | null) {
+  const secret = Deno.env.get("META_APP_SECRET") ?? "";
+  if (!secret) return true; // nothing to check against; the events only trigger a normal sync
+  const given = String(header ?? "").replace(/^sha256=/i, "").toLowerCase();
+  if (!given) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw)));
+  const hex = Array.from(mac).map((b)=>b.toString(16).padStart(2, "0")).join("");
+  if (hex.length !== given.length) return false;
+  let diff = 0; for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+async function handlePageEvent(supabase: any, req: Request, raw: string, payload: any) {
+  if (!(await pageEventSigOk(raw, req.headers.get("x-hub-signature-256")))) return new Response("Forbidden", { status: 403 });
+  try {
+    const { data: sec } = await supabase.from("app_secrets").select("value").eq("key", "ads_cron_secret").maybeSingle();
+    const cron = sec?.value ?? "";
+    const jobs = new Map<string, { page: string; comments: boolean; messages: boolean; posts: Set<string> }>();
+    for (const entry of payload.entry ?? []) {
+      let page = String(entry?.id ?? "");
+      if (payload.object === "instagram") {
+        const { data: row } = await supabase.from("ad_accounts").select("fb_page_id").eq("ig_user_id", page).not("fb_page_id", "is", null).limit(1).maybeSingle();
+        page = String(row?.fb_page_id ?? "").replace(/\D/g, "");
+      }
+      if (!page) continue;
+      const j = jobs.get(page) ?? { page, comments: false, messages: false, posts: new Set<string>() };
+      for (const c of entry?.changes ?? []) {
+        const v = c?.value ?? {};
+        if (c?.field === "feed" && v?.item === "comment" && v?.verb !== "remove") {
+          if (String(v?.from?.id ?? "") === page) continue; // our own reply
+          j.comments = true; if (v?.post_id) j.posts.add(String(v.post_id));
+        } else if (c?.field === "comments" || c?.field === "live_comments") j.comments = true;
+        else if (c?.field === "messages" || c?.field === "messaging_postbacks") j.messages = true;
+      }
+      if (Array.isArray(entry?.messaging) && entry.messaging.some((m: any)=>m?.message && !m.message.is_echo)) j.messages = true;
+      jobs.set(page, j);
+    }
+    const call = (body: any)=>fetch(`${SUPABASE_URL}/functions/v1/page-tools`, { method: "POST", headers: { "Content-Type": "application/json", "x-cron-secret": cron, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` }, body: JSON.stringify(body) }).catch((err)=>console.error("page-tools wake failed:", err));
+    const work: Promise<unknown>[] = [];
+    for (const j of jobs.values()) {
+      if (j.comments) work.push(call({ action: "comments_sync", page_id: j.page, ...(j.posts.size ? { post_ids: [...j.posts] } : {}) }));
+      if (j.messages) work.push(call({ action: "messenger_sync", page_id: j.page }));
+    }
+    if (work.length) globalThis.EdgeRuntime?.waitUntil?.(Promise.all(work));
+  } catch (err) { console.error("page event error:", err); }
+  return new Response("ok", { status: 200 });
+}
 Deno.serve(async (req)=>{
   const url = new URL(req.url);
   // Staff push notifications (PWA): public key, test push, server-to-server sends.
@@ -530,7 +579,9 @@ Deno.serve(async (req)=>{
   }
   try {
     const supabase = withR2(createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY));
+    const rawBody = await req.clone().text().catch(()=>"");
     const payload = await req.json();
+    if (payload?.object === "page" || payload?.object === "instagram") return await handlePageEvent(supabase, req, rawBody, payload);
     const entry = payload.entry?.[0];
     const change = entry?.changes?.[0];
     const message = change?.value?.messages?.[0];
