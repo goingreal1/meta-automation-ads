@@ -38,7 +38,7 @@ function bvSettingsSections(isAdmin) {
     ...(pro ? [{ id: "aiapps", group: "Connections", label: "AI apps" }] : []),
     { id: "business", group: "Business & team", label: isAdmin ? "Company & team" : "Company" },
     ...(isAdmin ? [{ id: "billing", group: "Business & team", label: "Billing" }] : []),
-    { id: "automation", group: "Automation", label: "Automation & alerts" },
+    ...(phone ? [] : [{ id: "automation", group: "Automation", label: "Automation & alerts" }]), // on phones it already has its own row in the Settings list (opens the new screens)
     ...(pro ? [{ id: "aiteam", group: "Automation", label: "AI Team", link: "/ai-team.html" }] : []),
     ...(pro && isAdmin ? [{ id: "autopilot", group: "Automation", label: "Autopilot", link: "/autopilot.html" }] : []),
     ...(pro ? [{ id: "security", group: "Account", label: "Security" }] : []),

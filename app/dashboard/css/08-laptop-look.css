@@ -92,3 +92,19 @@
   .cg-m{height:200px}
   .pr{max-width:920px}
 }
+
+/* Phones: the older Settings sections (Domains, AI apps, Company, Billing, Security, Help) get the same soft look as the new screens. */
+@media (max-width:760px){
+  body:has(.set-wrap){background:#f1f3f8}
+  [data-theme="dark"] body:has(.set-wrap){background:var(--bg)}
+  .set-body .panel{padding:18px;border:0;border-radius:22px;background:var(--panel);box-shadow:0 1px 2px rgba(15,30,70,.06),0 6px 20px rgba(15,30,70,.06);margin-bottom:14px}
+  .set-body .panel .ph-title,.set-body .ph-title{font-family:inherit;font-size:17px;font-weight:750;letter-spacing:-.01em}
+  .set-body .set-card{border:0;border-radius:22px;box-shadow:0 1px 2px rgba(15,30,70,.06),0 6px 20px rgba(15,30,70,.06)}
+  .set-body input,.set-body select,.set-body textarea{min-height:48px;border:0;border-radius:14px;background:var(--panel2);padding:0 14px;font-size:15px}
+  .set-body textarea{padding:12px 14px}
+  .set-body .btn{min-height:46px;border-radius:14px;font-weight:700}
+  .set-body .btn.btn-a{background:#1f6fff;color:#fff;border:0}
+  .set-body .btn.btn-g{background:var(--panel2);border:0;color:var(--text)}
+  .set-body .field label{font-size:13px;font-weight:650}
+  .set-body .pill{border-radius:12px}
+}
