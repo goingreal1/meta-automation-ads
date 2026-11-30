@@ -59,6 +59,7 @@ textarea:focus{outline:none;border-color:var(--accent);}
   <div class="center">Checking your account…</div>
 </div></div>
 
+<script>window.REVORA_PIXEL_ID="2286908208516633";</script><script src="/rv/attr.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPA_URL = "https://oicqtpjjwmgsiluvkmpu.supabase.co";
@@ -220,11 +221,12 @@ function renderWizard(session, isProfile) {
       const res = await fetch(`${SUPA_URL}/functions/v1/complete-signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify(isProfile ? { mode: "profile", profile } : { mode: "create", display_name: st.name.trim() || undefined, phone: st.phone.trim() || undefined, company_name: personal() ? undefined : st.company_name.trim(), profile }),
+        body: JSON.stringify(isProfile ? { mode: "profile", profile } : { mode: "create", attribution: (window.rvAttr ? rvAttr() : undefined), display_name: st.name.trim() || undefined, phone: st.phone.trim() || undefined, company_name: personal() ? undefined : st.company_name.trim(), profile }),
       });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       if (!isProfile) {
+        try { if (window.fbq) fbq("track", "CompleteRegistration", { content_name: "revora_signup" }); } catch (_) {}
         let acc = null;
         try {
           const { data: mb } = await sb.from("media_buyers").select("name,dedicated_account_number,dedicated_account_bank").not("dedicated_account_number", "is", null).limit(1);
