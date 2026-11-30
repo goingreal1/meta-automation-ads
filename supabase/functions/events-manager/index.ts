@@ -86,6 +86,41 @@ Deno.serve(async (req)=>{
       error: "Bad request"
     }, 400);
   }
+  // Platform (x-cron-secret): find a dataset in the Meta businesses Revora's access can see, and give ad accounts access to it on Meta.
+  const cronGiven = req.headers.get("x-cron-secret") ?? "";
+  if (cronGiven && String(b?.action ?? "").startsWith("platform_")) {
+    const { data: sec } = await admin.from("app_secrets").select("value").eq("key", "ads_cron_secret").maybeSingle();
+    if (sec?.value && sec.value === cronGiven) {
+      const pa = String(b?.action ?? ""), pid0 = String(b?.pixel_id ?? "").replace(/\D/g, "");
+      try {
+        if (pa === "platform_pixel_scan") {
+          const out: any = { pixel_id: pid0, businesses: [], found_in: [] };
+          try { out.pixel = await g(`/${pid0}?fields=id,name,owner_business{id,name},is_unavailable`, SHARED_TOKEN); } catch (e) { out.pixel_error = String(e.message ?? e).slice(0, 220); }
+          const bizs = await g(`/me/businesses?fields=id,name&limit=25`, SHARED_TOKEN).catch((e)=>({ data: [], error: String(e.message ?? e).slice(0, 200) }));
+          out.businesses = (bizs?.data ?? []).map((x: any)=>({ id: x.id, name: x.name })); if (bizs?.error) out.businesses_error = bizs.error;
+          for (const bz of bizs?.data ?? []) for (const edge of ["owned_pixels", "client_pixels", "adspixels"]) {
+            try { const l = await g(`/${bz.id}/${edge}?fields=id,name&limit=50`, SHARED_TOKEN); if ((l?.data ?? []).some((p: any)=>String(p.id) === pid0)) out.found_in.push({ business: bz.name, business_id: bz.id, edge }); } catch (_) { /* this edge is not readable */ }
+          }
+          try { out.shared_accounts = ((await g(`/${pid0}/shared_accounts?fields=id,account_id&limit=50`, SHARED_TOKEN))?.data ?? []); } catch (e) { out.shared_error = String(e.message ?? e).slice(0, 200); }
+          return json({ ok: true, ...out });
+        }
+        if (pa === "platform_pixel_share") {
+          const acts = (Array.isArray(b?.act_ids) ? b.act_ids : []).map((x: any)=>String(x).replace(/\D/g, "")).filter(Boolean);
+          let biz0 = String(b?.business_id ?? "").replace(/\D/g, "");
+          if (!biz0) { try { biz0 = String((await g(`/${pid0}?fields=owner_business`, SHARED_TOKEN))?.owner_business?.id ?? ""); } catch (_) { /* unknown owner */ } }
+          const results: any[] = [];
+          for (const a of acts) {
+            let ok = false, err = "", sees = false;
+            try { await g(`/${pid0}/shared_accounts`, SHARED_TOKEN, "POST", { account_id: a, business: biz0 }); ok = true; } catch (e) { err = String(e.message ?? e).slice(0, 300); }
+            try { const l = await g(`/act_${a}/adspixels?fields=id&limit=50`, SHARED_TOKEN); sees = (l?.data ?? []).some((p: any)=>String(p.id) === pid0); } catch (_) { /* cannot read this account's list */ }
+            results.push({ act: a, shared: ok, error: err || undefined, account_sees_pixel: sees });
+          }
+          return json({ ok: true, pixel_id: pid0, business_id: biz0, results });
+        }
+        return json({ error: "Unknown platform action" }, 400);
+      } catch (e) { return json({ ok: false, error: String(e.message ?? e).slice(0, 300) }); }
+    }
+  }
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: u } = jwt ? await admin.auth.getUser(jwt) : {
     data: null
@@ -164,11 +199,17 @@ Deno.serve(async (req)=>{
           const have = await g(`/act_${actId(a)}/adspixels?fields=id,name&limit=50`, t);
           const hit = (have?.data ?? []).find((p: any)=>String(p.id) === pid);
           if (!hit) {
-            if (!ownOf(a)) throw new Error("This dataset is not on this ad account, and this ad account is not connected with your own Meta login, so Revora cannot add it.");
-            if (!biz) throw new Error("This dataset is not on the ad account yet and its Meta business is unknown.");
-            const found = (await businessDatasets(t, new Set())).find((x: any)=>x.id === pid && x.business_id === biz);
-            if (!found) throw new Error("That dataset is not in your Meta business.");
-            await g(`/${pid}/shared_accounts`, t, "POST", { account_id: `act_${actId(a)}`, business: biz });
+            // Give the ad account access on Meta itself (the dataset's own business shares it), then confirm Meta really lists it. Only then is it saved in Revora.
+            let bz2 = biz;
+            if (!bz2) { try { bz2 = String((await g(`/${pid}?fields=owner_business`, t))?.owner_business?.id ?? ""); } catch (_) { /* owner unknown */ } }
+            if (!bz2) throw new Error("This dataset is not on the ad account yet and its Meta business is unknown.");
+            if (ownOf(a)) {
+              const found = (await businessDatasets(t, new Set())).find((x: any)=>x.id === pid && x.business_id === bz2);
+              if (!found) throw new Error("That dataset is not in your Meta business.");
+            }
+            try { await g(`/${pid}/shared_accounts`, t, "POST", { account_id: actId(a), business: bz2 }); } catch (e) { throw new Error("Meta would not give this ad account access to the dataset: " + String(e.message ?? e).slice(0, 160)); }
+            const again = await g(`/act_${actId(a)}/adspixels?fields=id,name&limit=50`, t);
+            if (!(again?.data ?? []).some((p: any)=>String(p.id) === pid)) throw new Error("Meta did not give this ad account access to the dataset, so it was not linked.");
           }
           await admin.from("ad_accounts").update({ meta_pixel_id: pid, pixel_name: hit?.name ?? nm }).eq("id", a.id);
           results.push({ id, ok: true });
@@ -309,7 +350,7 @@ Deno.serve(async (req)=>{
       let found: any = null;
       try { found = (await businessDatasets(token, new Set())).find((x)=>x.id === pid && x.business_id === biz); } catch (e) { return json({ error: "Couldn't read your Meta business: " + String(e.message ?? e).slice(0, 160) }, 400); }
       if (!found) return json({ error: "That dataset is not in your Meta business." }, 400);
-      try { await g(`/${pid}/shared_accounts`, token, "POST", { account_id: `act_${act}`, business: biz }); } catch (e) {
+      try { await g(`/${pid}/shared_accounts`, token, "POST", { account_id: act, business: biz }); } catch (e) {
         return json({ error: "Meta would not share the dataset with this ad account: " + String(e.message ?? e).slice(0, 200) }, 400);
       }
       await admin.from("ad_accounts").update({ meta_pixel_id: pid, pixel_name: found.name }).eq("id", acct.id);
