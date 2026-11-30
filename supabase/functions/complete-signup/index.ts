@@ -298,6 +298,12 @@ Deno.serve(async (req)=>{
         } : {}
       }).select("id").single();
       if (companyErr || !company) throw new Error(`Could not create company: ${companyErr?.message}`);
+      // Free while we launch: new workspaces get full access (the plan can be switched back later), and we keep which ad / page brought the person.
+      try {
+        const a = body?.attribution && typeof body.attribution === "object" ? body.attribution : null;
+        const clip = (o: any) => (o && typeof o === "object") ? Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof v === "string" || typeof v === "number" || (v && typeof v === "object")).slice(0, 14).map(([k, v]) => [String(k).slice(0, 40), typeof v === "object" ? Object.fromEntries(Object.entries(v as any).slice(0, 12).map(([k2, v2]) => [String(k2).slice(0, 40), String(v2).slice(0, 200)])) : String(v).slice(0, 200)])) : null;
+        await supabase.from("companies").update({ plan: "comped", ...(a ? { signup_attribution: clip(a) } : {}) }).eq("id", company.id);
+      } catch (e) { console.error("signup attribution / free plan:", (e as Error).message); }
       // A personal profile is one person who is both the owner and the media buyer: give them
       // their buyer record straight away so ads, orders and ROAS attribute to them from day one.
       const mediaBuyerId = personal ? await ensureMediaBuyer(company.id, user.email ?? "", displayName) : null;
