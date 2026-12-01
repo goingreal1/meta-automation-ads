@@ -138,17 +138,29 @@ document.addEventListener("click", (e) => {
   if (t && t.dataset.view) { e.preventDefault(); bvViewMedia(t.dataset.view, t.dataset.type); }
 });
 
+// The one notification card: solid, with a status icon and a close button. Longer messages and errors stay longer,
+// and it waits while the pointer or keyboard is on it. Styles: .bv-toast in css/02-components-forms-buttons.css.
+const BV_TOAST_ICONS = {
+  ok: '<path d="M5 12.5l4.2 4.2L19 7"/>',
+  err: '<path d="M12 7v6.5M12 17.2v.1"/>',
+};
 function bvToast(message, type = "ok") {
   const wrap = document.getElementById("bvToastWrap");
   if (!wrap) return;
+  const text = String(message ?? "");
   const el = document.createElement("div");
   el.className = `bv-toast ${type}`;
-  el.innerHTML = `${type === "ok" ? "✅" : type === "err" ? "❌" : ""} ${escH(message)}`;
+  el.setAttribute("role", type === "err" ? "alert" : "status");
+  el.innerHTML = `<span class="bv-toast-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${BV_TOAST_ICONS[type] || BV_TOAST_ICONS.ok}</svg></span><span class="bv-toast-text">${escH(text)}</span><button type="button" class="bv-toast-x" aria-label="Close">✕</button>`;
   wrap.appendChild(el);
-  setTimeout(() => {
-    el.classList.add("closing");
-    setTimeout(() => el.remove(), 200);
-  }, 2600);
+  while (wrap.children.length > 3) wrap.firstElementChild.remove();
+  const close = () => { el.classList.add("closing"); setTimeout(() => el.remove(), 200); };
+  const wait = Math.min(12000, Math.max(type === "err" ? 7000 : 4000, text.length * 65));
+  let timer = setTimeout(close, wait);
+  const hold = () => clearTimeout(timer), resume = () => { clearTimeout(timer); timer = setTimeout(close, 3000); };
+  el.addEventListener("mouseenter", hold); el.addEventListener("mouseleave", resume);
+  el.addEventListener("focusin", hold); el.addEventListener("focusout", resume);
+  el.querySelector(".bv-toast-x").addEventListener("click", close);
 }
 const roasFmt  = (rev, sp) => sp > 0 ? (rev / sp).toFixed(2) + "x" : "—";
 const roasCls  = (rev, sp) => sp <= 0 ? "" : rev / sp >= 2 ? "ctr-hot" : rev / sp >= 1 ? "ctr-warm" : "ctr-cold";

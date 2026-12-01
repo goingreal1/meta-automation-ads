@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { checkDataset, checkPage } from "../_shared/adAssets.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const META_ACCESS_TOKEN = Deno.env.get("META_ACCESS_TOKEN") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -676,10 +677,34 @@ const VALID_BILLING_EVENTS = [
   "IMPRESSIONS",
   "LINK_CLICKS"
 ];
+// Settings picked per ad set in the campaign builder (Meta Marketing API: Ad Set reference and Promoted Object reference).
+const CONVERSION_EVENTS = ["PURCHASE", "ADD_TO_CART", "INITIATED_CHECKOUT", "ADD_PAYMENT_INFO", "ADD_TO_WISHLIST", "CONTENT_VIEW", "SEARCH", "LEAD", "COMPLETE_REGISTRATION", "CONTACT", "SCHEDULE", "SUBMIT_APPLICATION", "SUBSCRIBE", "START_TRIAL"];
+const attributionWindow = (event_type, window_days)=>({
+    event_type,
+    window_days
+  });
+// "standard" (or nothing) sends no attribution_spec, so Meta uses its own setting.
+const ATTRIBUTION_SPECS = {
+  click1: [attributionWindow("CLICK_THROUGH", 1)],
+  click7: [attributionWindow("CLICK_THROUGH", 7)],
+  click1_view1: [attributionWindow("CLICK_THROUGH", 1), attributionWindow("VIEW_THROUGH", 1)],
+  click7_view1: [attributionWindow("CLICK_THROUGH", 7), attributionWindow("VIEW_THROUGH", 1)]
+};
+// Meta's customer lifecycle strategy (ad_set_goal.type): 0 = all audiences, 2 = leave out existing customers.
+const LIFECYCLE_GOAL_TYPE = {
+  broad: 0,
+  new_customers: 2
+};
+const idList = (list)=>(Array.isArray(list) ? list : []).filter((x)=>/^\d+$/.test(String(x?.id))).map((x)=>({
+      id: String(x.id)
+    }));
 const VALID_WEBSITE_OPTIMIZATION_GOALS = [
   "OFFSITE_CONVERSIONS",
   "LINK_CLICKS",
-  "LANDING_PAGE_VIEWS"
+  "LANDING_PAGE_VIEWS",
+  "VALUE",
+  "IMPRESSIONS",
+  "REACH"
 ];
 const VALID_DEVICE_PLATFORMS = [
   "mobile",
@@ -853,8 +878,16 @@ const OBJECTIVE_CONFIG = {
 };
 const VALID_OBJECTIVES = Object.keys(OBJECTIVE_CONFIG);
 // Special ad categories (housing, employment, financial products): Meta requires the campaign to declare them.
-// A plan's category (ai_plans.plan.special_ad_category) wins; otherwise the product's default (products.special_ad_category) is used.
+// A plan's category (ai_plans.plan.special_ad_category) wins, then the one chosen in the campaign builder
+// (creative_assets.special_ad_category), then the product's default (products.special_ad_category).
 const SPECIAL_CATEGORIES = [
+  "HOUSING",
+  "EMPLOYMENT",
+  "FINANCIAL_PRODUCTS_SERVICES",
+  "ISSUES_ELECTIONS_POLITICS"
+];
+// Meta limits who these can target. Politics is declared too, but does not carry these targeting limits.
+const TARGETING_LIMITED_CATEGORIES = [
   "HOUSING",
   "EMPLOYMENT",
   "FINANCIAL_PRODUCTS_SERVICES"
@@ -1083,6 +1116,12 @@ async function buildTargetingFromConfig(config, destinationType, restricted = fa
       advantage_audience: 0
     };
   }
+  // The person's own audiences and languages. With Advantage+ on, Meta treats included audiences as a suggestion.
+  const included = idList(config.custom_audiences), excluded = idList(config.excluded_custom_audiences);
+  if (included.length) targeting.custom_audiences = included;
+  if (excluded.length) targeting.excluded_custom_audiences = excluded;
+  const locales = (Array.isArray(config.locales) ? config.locales : []).map((x)=>Number(x?.key)).filter((n)=>Number.isInteger(n) && n > 0);
+  if (locales.length) targeting.locales = locales;
   if (restricted) {
     // Special ad categories: Meta fixes age 18-65, all genders, no detailed targeting and a wide city radius.
     targeting.age_min = 18;
@@ -1125,8 +1164,10 @@ function buildAdSetPayload(opts) {
   else if (opts.objective === "OUTCOME_ENGAGEMENT") payload.destination_type = "ON_POST";
   else if (opts.destinationType === "website" && (opts.objective === "OUTCOME_SALES" || opts.objective === "OUTCOME_LEADS")) payload.destination_type = "WEBSITE";
   if (opts.destinationType === "website" && opts.objective === "OUTCOME_SALES" && opts.lifecycle !== "none") payload.ad_set_goal = {
-    type: 0
+    type: LIFECYCLE_GOAL_TYPE[opts.lifecycle] ?? 0
   };
+  const attribution = ATTRIBUTION_SPECS[opts.attribution];
+  if (attribution) payload.attribution_spec = attribution;
   if (opts.budgetType === "abo") {
     payload.daily_budget = Math.round(opts.budgetNaira * 100);
   }
@@ -1140,9 +1181,38 @@ async function launchAdSetGroup(supabase, creativeGroup) {
   try {
     const rawAccountId = creative.ad_accounts?.meta_ad_account_id || "";
     const accountId = rawAccountId.replace("act_", "").match(/\d+/)?.[0] || rawAccountId.replace("act_", "");
-    const pixelId = creative.ad_accounts?.meta_pixel_id || Deno.env.get("META_PIXEL_ID") || "";
-    const pageId = creative.ad_accounts?.fb_page_id || "";
-    const igUserId = creative.ad_accounts?.ig_user_id || null;
+    // A campaign may pick another Page or dataset than the ad account's saved ones. Each choice is checked first.
+    const choice = (row, key)=>String(row[key] ?? "").replace(/\D/g, "");
+    const wantedPage = choice(creative, "ad_page_id"), wantedPixel = choice(creative, "ad_pixel_id");
+    if (creativeGroup.some((row)=>choice(row, "ad_page_id") !== wantedPage || choice(row, "ad_pixel_id") !== wantedPixel || row.ad_account_id !== creative.ad_account_id)) {
+      return {
+        error: "The ads in this campaign do not all use the same ad account, Facebook Page and dataset, so nothing was launched."
+      };
+    }
+    let pixelId = creative.ad_accounts?.meta_pixel_id || Deno.env.get("META_PIXEL_ID") || "";
+    let pageId = creative.ad_accounts?.fb_page_id || "";
+    let igUserId = creative.ad_accounts?.ig_user_id || null;
+    if (wantedPage || wantedPixel) {
+      if (!creative.ad_accounts || creative.ad_accounts.company_id !== creative.company_id) return {
+        error: "That ad account does not belong to this campaign's company, so nothing was launched."
+      };
+      try {
+        if (wantedPage) {
+          const checked = await checkPage(supabase, creative.ad_account_id, wantedPage, META_ACCESS_TOKEN, false);
+          // The saved Instagram account goes with the saved Page. With another Page, Instagram ads show as that Page.
+          if (checked !== String(pageId).replace(/\D/g, "")) igUserId = null;
+          pageId = checked;
+        }
+        if (wantedPixel) pixelId = await checkDataset(supabase, creative.ad_account_id, wantedPixel, META_ACCESS_TOKEN);
+      } catch (e) {
+        return {
+          error: `${e.message} Nothing was launched.`
+        };
+      }
+      if (wantedPage && creativeGroup.some((row)=>row.asset_type === "post" && row.meta_post_id && !String(row.meta_post_id).startsWith(`${pageId}_`))) return {
+        error: "An ad uses a post from a different Facebook Page than the one chosen, so nothing was launched."
+      };
+    }
     const rawDest = String(creative.destination_type || creative.products?.destination_type || "");
     const destinationType = MSG_DESTINATIONS.includes(rawDest) || rawDest === "form" ? rawDest : "website";
     const isForm = destinationType === "form";
@@ -1264,7 +1334,12 @@ async function launchAdSetGroup(supabase, creativeGroup) {
     // Special ad category: the plan's own choice wins, then the product's default, otherwise none.
     const planCat = String(planMeta?.special_ad_category ?? "").toUpperCase();
     const prodCat = String(creative.products?.special_ad_category ?? "").toUpperCase();
-    const specialCategory = SPECIAL_CATEGORIES.includes(planCat) ? planCat : SPECIAL_CATEGORIES.includes(prodCat) ? prodCat : null;
+    const chosenCat = String(creative.special_ad_category ?? "").toUpperCase();
+    const specialCategory = [
+      planCat,
+      chosenCat,
+      prodCat
+    ].find((c)=>SPECIAL_CATEGORIES.includes(c)) ?? null;
     if (destinationType === "instagram" && !igUserId) {
       const msg = `Creative ${creative.id} is set to Instagram messages but this ad account has no Instagram account linked.`;
       console.error(msg);
@@ -1313,7 +1388,8 @@ async function launchAdSetGroup(supabase, creativeGroup) {
       const planSet = planMeta?.adsets?.[cfg0.sort_order ?? idx];
       const cfg = {
         ...cfg0,
-        lifecycle: planSet?.lifecycle === "none" ? "none" : "broad"
+        // a plan's "none" leaves it blank; otherwise the builder's choice, and "all audiences" when nothing was chosen
+        lifecycle: planSet?.lifecycle === "none" ? "none" : cfg0.lifecycle === "new_customers" ? "new_customers" : "broad"
       };
       if (currency !== "NGN") {
         const amt = Number(planSet?.budget_naira);
@@ -1378,7 +1454,8 @@ async function launchAdSetGroup(supabase, creativeGroup) {
       campaignPayload.daily_budget = Math.round(totalBudgetNaira * 100);
       campaignPayload.bid_strategy = VALID_BID_STRATEGIES.includes(adSetConfigs[0]?.bid_strategy) ? adSetConfigs[0].bid_strategy : REAL_BID_STRATEGY;
     } else {
-      campaignPayload.is_adset_budget_sharing_enabled = false;
+      // ad set budgets stay fixed unless the builder asked Meta to share them between ad sets
+      campaignPayload.is_adset_budget_sharing_enabled = creative.budget_sharing === true;
     }
     const campaignRes = await fetch(`${META_GRAPH_BASE}/act_${accountId}/campaigns`, {
       method: "POST",
@@ -1498,7 +1575,7 @@ async function launchAdSetGroup(supabase, creativeGroup) {
     const createdAdSets = [];
     const adSetErrors = [];
     for (const config of adSetConfigs){
-      const targeting = await buildTargetingFromConfig(config, destinationType, !!specialCategory);
+      const targeting = await buildTargetingFromConfig(config, destinationType, TARGETING_LIMITED_CATEGORIES.includes(specialCategory));
       const label = config.label;
       if (targeting?.error) {
         console.error(`Ad set "${label}" skipped:`, targeting.error);
@@ -1521,7 +1598,11 @@ async function launchAdSetGroup(supabase, creativeGroup) {
             budgetNaira: Number(config.budget_naira || 5e3),
             budgetType,
             targeting,
-            promotedObject,
+            // the pixel event chosen for this ad set (website campaigns only)
+            promotedObject: destinationType === "website" && promotedObject?.pixel_id && CONVERSION_EVENTS.includes(config.conversion_event) ? {
+              ...promotedObject,
+              custom_event_type: config.conversion_event
+            } : promotedObject,
             optimizationGoal,
             bidStrategy,
             bidAmountNaira: config.bid_amount_naira ? Number(config.bid_amount_naira) : null,
@@ -1529,6 +1610,7 @@ async function launchAdSetGroup(supabase, creativeGroup) {
             destinationType,
             objective: campaignObjective,
             lifecycle: config.lifecycle,
+            attribution: destinationType === "website" ? config.attribution : null,
             status: liveStatus,
             startTime,
             endTime
@@ -1701,15 +1783,15 @@ Deno.serve(async (req)=>{
     } catch  {}
     let pendingQuery;
     if (requestedCreativeIds) {
-      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").in("id", requestedCreativeIds).order("uploaded_at", {
+      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(company_id, meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").in("id", requestedCreativeIds).order("uploaded_at", {
         ascending: true
       });
     } else if (requestedProductId) {
-      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("product_id", requestedProductId).order("uploaded_at", {
+      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(company_id, meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("product_id", requestedProductId).order("uploaded_at", {
         ascending: true
       }).limit(20);
     } else {
-      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products!inner(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("products.auto_post_enabled", true).order("uploaded_at", {
+      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(company_id, meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products!inner(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("products.auto_post_enabled", true).order("uploaded_at", {
         ascending: true
       }).limit(5);
     }

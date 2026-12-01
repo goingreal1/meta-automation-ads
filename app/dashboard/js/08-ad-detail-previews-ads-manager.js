@@ -185,8 +185,6 @@ async function bvShowCreativeDetail(creativeId) {
       <dt>Campaign name</dt><dd>${a.campaign_name || "(auto-generated at launch)"}</dd>
       <dt>Budget type</dt><dd>${(a.budget_type || "abo").toUpperCase()}</dd>
       <dt>Destination</dt><dd>${destNote}</dd>
-      <dt>Mechanism</dt><dd>${(a.mechanism ?? "—").replace(/_/g," ")}</dd>
-      <dt>Format</dt><dd>${(a.format ?? "—").replace(/_/g," ")}</dd>
       <dt>Scheduled for</dt><dd>${a.scheduled_for ? new Date(a.scheduled_for).toLocaleString() : "next batch run"}</dd>
       <dt>Campaign end</dt><dd>${a.campaign_end_date ? new Date(a.campaign_end_date).toLocaleString() : "runs until paused/killed"}</dd>
     </dl>
@@ -263,30 +261,6 @@ async function bvUploadFitted(file) {
   return window.rvUpload(supabaseClient, "ad-fit", file);
 }
 
-async function bvOpenAdPreview() {
-  if (!activeAccountId) { bvToast("Pick an ad account first."); return; }
-  const g = id => document.getElementById(id);
-  const formFile = g("f_file")?.files?.[0];
-  const staged = bvStagedOf(bvAdTabUid)[0]?.c;
-  const file = formFile || staged?.file;
-  if (!file) { bvToast("Add your image first, then preview it."); return; }
-  if (!file.type.startsWith("image/")) { bvToast("Video previews appear after launch: Campaigns → Ads → 👁 Preview."); return; }
-  const src = formFile ? { message: g("f_primary")?.value, headline: g("f_headline")?.value, description: g("f_desc")?.value } : { message: staged.primary_text, headline: staged.headline, description: staged.description };
-  bvOpenSheet("bvPreviewOverlay", `<button class="bv-modal-close" data-sheet-close onclick="bvCloseSheet('bvPreviewOverlay')">✕</button><div class="ph-title">Preview</div><div class="empty" style="padding:30px;"><span class="spin"></span> Asking Meta to draw your ad…</div>`, 560);
-  try {
-    const url = file.__previewUrl || await bvUploadFitted(file);
-    file.__previewUrl = url;
-    const r = await amCall({ action: "ad_preview", ad_account_id: activeAccountId, spec: {
-      image_url: url, ...src, destination: document.querySelector('input[name="f_destination"]:checked')?.value || "whatsapp",
-      link: g("f_landing_url")?.value || "", cta: g("f_cta")?.value || "SHOP_NOW" } });
-    if (!r?.ok) throw new Error(r?.error || "Meta could not draw a preview.");
-    bvShowPreviewSheet(g("f_campaign_name")?.value || "", r.previews, bvFitState && file.name === bvFitState.fitted.name ? "Your image was fitted so Meta shows all of it." : "", { image: url, message: src.message, cta: (document.querySelector('input[name="f_destination"]:checked')?.value || "whatsapp") === "whatsapp" ? "Chat on WhatsApp" : "Learn more" });
-  } catch (e) {
-    bvCloseSheet("bvPreviewOverlay");
-    bvToast("Preview failed: " + e.message);
-  }
-}
-
 async function amPreviewAd(adId) {
   const ad = amAdById(adId);
   bvOpenSheet("bvPreviewOverlay", `<button class="bv-modal-close" data-sheet-close onclick="bvCloseSheet('bvPreviewOverlay')">✕</button><div class="ph-title">Preview</div><div class="empty" style="padding:30px;"><span class="spin"></span> Asking Meta to draw this ad…</div>`, 560);
@@ -319,12 +293,10 @@ async function amFitImage(adId) {
   } catch (e) { bvToast("Couldn't fix it: " + e.message); }
 }
 
-function handleFilePick(input) { if (input.files?.[0]) setFile(input.files[0]); bvRenderBuilderSummary(); }
 // ── FIT THE WHOLE IMAGE ──────────────────────────────────────────────────────
 // Feed shows images between 4:5 (tall) and 1.91:1 (wide) in full; anything taller or wider is cut by Meta.
 // A tall flyer (2:3) would lose its top and bottom, so the picture is placed whole on a 4:5 canvas with a soft
 // blurred copy of itself filling the sides. Images already inside the range are left exactly as they are.
-let bvFitState = null;
 async function bvFitImage(file) {
   if (!file?.type?.startsWith("image/")) return null;
   const bmp = await createImageBitmap(file);
@@ -345,47 +317,10 @@ async function bvFitImage(file) {
   g.drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
   const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.94));
   const out = new File([blob], file.name.replace(/\.[^.]+$/, "") + "-fit.jpg", { type: "image/jpeg" });
-  bvFitState = { orig: file, fitted: out, from: `${bmp.width}×${bmp.height}`, to: `${W}×${H}` };
+  out.fitFrom = `${bmp.width}×${bmp.height}`; // the size before fitting, for the note on the Ad screen
   bmp.close?.();
   return out;
 }
-function bvShowFitNote() {
-  const el = document.getElementById("dzFit"); if (!el) return;
-  const cur = document.getElementById("f_file")?.files?.[0];
-  const st = bvFitState;
-  if (!st || !cur) { el.innerHTML = ""; return; }
-  if (cur.name === st.fitted.name) el.innerHTML = `<div class="bv-fitnote">✓ Your image is ${st.from}, taller or wider than Meta shows in Feed, so it was fitted onto a ${st.to === "1080×1350" ? "4:5" : "1.91:1"} canvas — Meta will show <b>all</b> of it, not a cropped piece. <a onclick="bvUseOriginalImage()">Use my original instead</a></div>`;
-  else if (cur.name === st.orig.name) el.innerHTML = `<div class="bv-fitnote warn">⚠ Using your original (${st.from}). Meta will crop it in Feed. <a onclick="bvUseFittedImage()">Fit the whole image</a></div>`;
-  else el.innerHTML = "";
-}
-function bvUseOriginalImage() { if (bvFitState) setFile(bvFitState.orig, { original: true }); }
-function bvUseFittedImage() { if (bvFitState) setFile(bvFitState.fitted, { original: true }); }
-
-async function setFile(file, opts = {}) {
-  if (!opts.original && file.type?.startsWith("image/")) {
-    let fitted = null;
-    try { fitted = await bvFitImage(file); } catch {}
-    if (fitted) file = fitted; else bvFitState = null;
-  }
-  setFileRaw(file);
-  bvShowFitNote();
-}
-function setFileRaw(file) {
-  const dz   = document.getElementById("dropZone");
-  const prev = document.getElementById("dzPrev");
-  const inp  = document.getElementById("f_file");
-  try { const dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; } catch {}
-  dz.style.borderColor = "var(--accent)";
-  dz.style.background  = "var(--accentBg)";
-  if (file.type.startsWith("image/")) {
-    const r = new FileReader();
-    r.onload = e => { prev.innerHTML = `✓ ${file.name}<br><img src="${e.target.result}" class="dz-thumb">`; bvRenderBuilderSummary(); };
-    r.readAsDataURL(file);
-  } else {
-    prev.innerHTML = `✓ ${file.name} · ${(file.size/1024/1024).toFixed(1)} MB`;
-  }
-}
-
 // ── TAB: CAMPAIGNS ────────────────────────────────────────────────────────────
 // Meta's real scheduling model: an ad set can be status ACTIVE on Meta's side
 // while not delivering anything yet, if meta_raw.start_time is still in the
@@ -593,7 +528,10 @@ function amRows(level) {
   }
   rows = rows.filter(r => !["DELETED", "ARCHIVED"].includes(r.effective_status));
   if (am.q) rows = rows.filter(r => String(r.name || "").toLowerCase().includes(am.q.toLowerCase()));
-  return [...rows].sort((a, b) => (b.status === "ACTIVE") - (a.status === "ACTIVE") || b.spend - a.spend);
+  const sorted = [...rows].sort((a, b) => (b.status === "ACTIVE") - (a.status === "ACTIVE") || b.spend - a.spend);
+  // each "– Copy" is listed directly under its original (same campaign / ad set)
+  const parentOf = level === "adsets" ? (r) => r.campaign_id || "" : level === "ads" ? (r) => r.adset_id || "" : () => "";
+  return typeof cpUnderOriginals === "function" ? cpUnderOriginals(sorted, (r) => r, parentOf) : sorted;
 }
 
 

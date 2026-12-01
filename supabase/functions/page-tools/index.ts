@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { checkPage } from "../_shared/adAssets.ts";
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 const SHARED = Deno.env.get("META_ACCESS_TOKEN") ?? "";
 const G = "https://graph.facebook.com/v22.0";
@@ -555,15 +556,19 @@ Deno.serve(async (req)=>{
     if (role === "buyer" && acct.media_buyer_id !== buyerId) return json({
       error: "That ad account was not found or is not yours."
     }, 404);
-    const pageId = String(acct.fb_page_id ?? "").match(/\d+/)?.[0];
-    if (!pageId) return json({
-      error: "This ad account has no Facebook Page saved. Link the Page in Settings first."
-    }, 400);
     let token = SHARED;
     if (acct.meta_connection_id) {
       const { data: conn } = await db.from("meta_connections").select("access_token, status").eq("id", acct.meta_connection_id).maybeSingle();
       if (conn?.status === "active" && conn.access_token) token = conn.access_token;
     }
+    let pageId = String(acct.fb_page_id ?? "").match(/\d+/)?.[0];
+    // The campaign builder may make its lead form on another Page than the saved one. The choice is checked first.
+    if (b.action === "forms_create" && b.page_id) {
+      try { pageId = await checkPage(db, acct.id, b.page_id, token, token !== SHARED); } catch (e) { return json({ error: e.message }, 400); }
+    }
+    if (!pageId) return json({
+      error: "This ad account has no Facebook Page saved. Link the Page in Settings first."
+    }, 400);
     if (b._creative) {
       const cr = b._creative;
       let pageName = null;

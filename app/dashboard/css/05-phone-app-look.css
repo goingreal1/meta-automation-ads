@@ -35,7 +35,6 @@
   .wallet-hero-actions{flex-wrap:nowrap;margin-top:14px;}
   .wallet-hero-actions .btn{flex:1;justify-content:center;padding:11px 8px;font-size:14px;}
 
-
   /* Campaigns toolbar: search + New campaign on one line, then date range, then filters (was five stacked rows). */
   .am-subline{display:none;}
   .am-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
@@ -129,75 +128,6 @@
 }
 
 /* ── PHONE CAMPAIGN CREATOR: one question per screen (see BV_MS) ── */
-.ms-top{display:none;}
-@media(max-width:760px){
-  #bvBuilderOverlay .bv-builder-sidebar,#bvBuilderOverlay .wz-sub,#bvBuilderOverlay .wz-steps{display:none!important;}
-  #bvBuilderOverlay .ms-top{display:block;order:1;position:sticky;top:0;z-index:6;background:var(--bg);padding:12px 16px 4px;}
-  #bvBuilderOverlay .ms-bar{height:5px;border-radius:3px;background:var(--border);overflow:hidden;}
-  #bvBuilderOverlay .ms-bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .25s;}
-  #bvBuilderOverlay .ms-step{font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 2px;text-transform:uppercase;letter-spacing:.05em;}
-  #bvBuilderOverlay .ms-top h2{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin:0;}
-  #bvBuilderOverlay .ms-top p{font-size:14px;color:var(--text2);margin:6px 0 8px;line-height:1.4;}
-
-  /* head + sections are always "open"; each tagged group shows only on its own screen */
-  #bvBuilderOverlay:not([data-step="campaign"]) .bv-builder-head{display:block;}
-  #bvBuilderOverlay .bv-builder-head{padding:0 16px;}
-  #bvBuilderOverlay .bv-builder-section{display:block!important;}
-  #bvBuilderOverlay .bv-builder-section > *:not([data-ms]){display:none!important;}
-  #bvBuilderOverlay [data-ms]{display:none!important;}
-  #bvBuilderOverlay[data-mscur="dest"] [data-ms~="dest"],#bvBuilderOverlay[data-mscur="name"] [data-ms~="name"],
-  #bvBuilderOverlay[data-mscur="who"] [data-ms~="who"],#bvBuilderOverlay[data-mscur="budget"] [data-ms~="budget"],
-  #bvBuilderOverlay[data-mscur="budget"] [data-ms~="budget2"],#bvBuilderOverlay[data-mscur="media"] [data-ms~="media"],
-  #bvBuilderOverlay[data-mscur="copy"] [data-ms~="copy"],#bvBuilderOverlay[data-mscur="adv"] [data-ms~="adv"]{display:block!important;}
-  /* shared cards lose their box/title and only show the pieces tagged for the current screen */
-  #bvBuilderOverlay .ms-split > :not([data-ms]){display:none!important;}
-  #bvBuilderOverlay[data-mscur="copy"] #bvSection-ad{display:flex!important;flex-direction:column;}
-  #bvBuilderOverlay[data-mscur="copy"] .ms-copycard{order:-1;display:flex!important;flex-direction:column;}
-  #bvBuilderOverlay .fg[data-ms~="who"]{display:grid!important;grid-template-columns:1fr 1fr;gap:0 12px;}
-  #bvBuilderOverlay[data-mscur]:not([data-mscur="who"]) .fg[data-ms~="who"]{display:none!important;}
-  #bvBuilderOverlay .fg[data-ms~="who"] > .field:first-child{grid-column:1/-1;}
-  /* anything the form itself hides for this destination (WhatsApp box on a website ad, the button on a chat ad) stays hidden */
-  #bvBuilderOverlay [data-ms][style*="display: none"]{display:none!important;}
-  #bvBuilderOverlay .field:has(#f_cta:disabled){display:none!important;}
-  /* the goal was already chosen on the first screen */
-  #bvBuilderOverlay .field:has(#f_objective){display:none!important;}
-  #bvBuilderOverlay .bv-section-card{border:0;background:none;box-shadow:none;padding:0;}
-  #bvBuilderOverlay .bv-section-card-title{display:none!important;}
-  /* with several ad sets, each card must say which one it is */
-  #bvBuilderOverlay #adSetRows .bv-section-card-title{display:flex!important;font-size:15px;font-weight:700;margin:6px 0 12px;padding-top:12px;border-top:1px solid var(--border);}
-  #bvBuilderOverlay #adSetRows .ms-split:first-child .bv-section-card-title{border-top:0;padding-top:0;}
-  #bvBuilderOverlay .field{margin-bottom:16px;}
-  #bvBuilderOverlay .field label{font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;display:block;}
-  #bvBuilderOverlay .fg{grid-template-columns:1fr;gap:0;}
-  #bvBuilderOverlay input:not([type=checkbox]):not([type=radio]):not([type=file]),#bvBuilderOverlay select,#bvBuilderOverlay textarea{min-height:50px;border-radius:12px;padding:12px 14px;width:100%;}
-  #bvBuilderOverlay textarea{min-height:110px;}
-  /* Daily budget: the one big number on its screen */
-  #bvBuilderOverlay[data-mscur="budget"] [data-ms~="budget"] input[type=number]{font-size:28px;font-weight:700;min-height:64px;}
-
-  /* destination cards */
-  #bvBuilderOverlay .ms-opt{display:flex!important;align-items:center;gap:14px;padding:14px;margin:0 0 10px;border:1.5px solid var(--border);border-radius:16px;background:var(--panel);cursor:pointer;font-weight:400;}
-  #bvBuilderOverlay .ms-opt[hidden]{display:none!important;}
-  #bvBuilderOverlay .ms-opt input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;}
-  #bvBuilderOverlay .ms-opt:has(input:checked){border-color:var(--accent);background:var(--accentBg);box-shadow:0 0 0 3px var(--accentBg);}
-  #bvBuilderOverlay .ms-opt-ic{font-size:26px;flex:none;width:44px;text-align:center;}
-  #bvBuilderOverlay .ms-opt-tx b{display:block;font-size:16px;color:var(--text);}
-  #bvBuilderOverlay .ms-opt-tx small{display:block;font-size:13px;color:var(--text2);margin-top:2px;line-height:1.35;}
-  #bvBuilderOverlay .field[data-ms~="dest"] > div:first-of-type{display:block!important;}
-  #bvBuilderOverlay .field[data-ms~="dest"] > label:first-child{display:none!important;}
-
-  /* footer: Back + Next on every screen; Review & Launch only on the last */
-  #bvBuilderOverlay[data-mscur="dest"] #bvTabBackBtn{display:none;}
-  #bvBuilderOverlay #bvDraftStatus{display:none;}
-  #bvBuilderOverlay #bvTabBackBtn{display:flex!important;visibility:visible!important;}
-  #bvBuilderOverlay #bvTabNextBtn{display:flex!important;visibility:visible!important;}
-  #bvBuilderOverlay[data-mscur="review"] #bvTabNextBtn{display:none!important;}
-  #bvBuilderOverlay[data-mscur="review"] .bv-builder-summary{display:block;}
-  #bvBuilderOverlay:not([data-mscur="review"]) .bv-builder-summary{display:none!important;}
-  #bvBuilderOverlay #uploadBtn{display:none;}
-  #bvBuilderOverlay[data-mscur="review"] #uploadBtn{display:flex;flex:1;align-items:center;}
-  #bvBuilderOverlay[data-mscur="review"] .bv-builder-foot > div{flex:0 0 auto;}
-  #bvBuilderOverlay #uploadMsg{order:5;position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:7;padding:0 16px 8px!important;}
-}
 
 /* ── AD SETUP SCREENS (ad accounts, Pages, datasets) ── */
 .more-h1{font-size:28px;letter-spacing:-.02em;margin:0 4px 14px;}

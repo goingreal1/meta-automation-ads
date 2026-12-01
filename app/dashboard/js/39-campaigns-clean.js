@@ -261,6 +261,7 @@
     const acts = real ? [
       l === "ads" ? act(ic.edit, "Message", `amOpenMsgEdit('${r.id}')`) : act(ic.money, "Budget", `cpEditBudget('${l}','${r.id}')`),
       act(ic.copy, "Duplicate", `cpDuplicate('${l}','${r.id}')`),
+      act(ic.edit, "Rename", `cpRename('${l}','${r.id}')`),
       l === "ads" ? act(ic.eye, "Preview", `amPreviewAd('${r.id}')`) : "",
       `<a class="cx-act" href="${esc(cpMetaUrl(l, r.id))}" target="_blank" rel="noopener"><i>${ic.ext}</i>On Meta</a>`,
     ].join("") : "";

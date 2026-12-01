@@ -350,103 +350,11 @@ document.addEventListener("click", (e) => {
   bvOpenOrderScreen(tr.dataset.orderRow);
 });
 
-// ── PHONE CAMPAIGN CREATOR: one clear question per screen ───────────────────
-// The same form (and the same launch code) runs underneath; on phones each group of fields is tagged
-// with the screen it belongs to (data-ms) and only the current screen is shown.
-const BV_MS = [
-  ["dest", "Where should people go?", "Pick what happens when someone taps your ad."],
-  ["name", "Name your campaign", "Only you see this. Pick the product it sells, if any."],
-  ["who", "Who should see it?", "Where they live, their age and gender."],
-  ["budget", "How much do you want to spend?", "A daily amount. You can change or pause it any time."],
-  ["media", "Add your photo or video", "This is what people see in their feed."],
-  ["copy", "Write your ad", "A few short lines. Say what you sell and why they should tap."],
-  ["adv", "More options", "Optional. The defaults work well, so you can skip this."],
-  ["review", "Check and launch", "Check everything, then tap Launch. Your ad goes live right away, or tick the draft option to keep it paused."],
-];
-const BV_MS_FROM_WZ = { goal: "dest", product: "name", audience: "who", creative: "media", budget: "budget", review: "review" };
-const BV_MS_TAB = { dest: "campaign", name: "campaign", who: "adset", budget: "adset", media: "ad", copy: "ad", adv: "ad", review: "ad" };
-// Which places each goal can send people (chat/lead-form ads cannot be Traffic or Awareness).
-const BV_MS_DEST_BY_GOAL = {
-  OUTCOME_SALES: ["whatsapp", "website", "messenger", "instagram"],
-  OUTCOME_LEADS: ["form", "messenger", "instagram", "website"],
-  OUTCOME_ENGAGEMENT: ["website", "messenger", "instagram"],
-  OUTCOME_TRAFFIC: ["website"],
-  OUTCOME_AWARENESS: ["website"],
-};
-const BV_MS_DEST_COPY = {
-  whatsapp: ["chat", "WhatsApp chat", "Customers message you on WhatsApp. Best for orders in Nigeria."],
-  website: ["globe", "Your website", "People tap through to a page you choose."],
-  messenger: ["msg", "Messenger chat", "Customers message your Facebook Page."],
-  instagram: ["camera", "Instagram message", "Customers send you an Instagram DM."],
-  form: ["form", "Instant form", "People fill in a form without leaving Facebook or Instagram."],
-};
-function bvMsStep(delta) {
-  const ov = document.getElementById("bvBuilderOverlay"); if (!ov) return;
-  const i = BV_MS.findIndex(x => x[0] === (ov.dataset.mscur || "dest"));
-  if (delta > 0) { const err = bvMsCheck(BV_MS[i][0]); if (err) { bvMsErr(err); return; } }
-  bvMsErr("");
-  const n = Math.max(0, Math.min(BV_MS.length - 1, i + delta));
-  bvMsGo(BV_MS[n][0]);
-}
-function bvMsErr(t) {
-  const m = document.getElementById("uploadMsg"); if (!m) return;
-  m.innerHTML = t ? `<div class="msg err" style="display:block;">${escH(t)}</div>` : "";
-}
-function bvMsCheck(step) {
-  const v = id => (document.getElementById(id)?.value || "").trim();
-  const dest = document.querySelector('input[name="f_destination"]:checked')?.value;
-  if (step === "dest") {
-    if (dest === "whatsapp" && !v("f_whatsapp_number")) return "Enter the WhatsApp number customers should message.";
-    if (dest === "website" && !v("f_landing_url")) return "Enter the website link people should land on.";
-  }
-  if (step === "name" && !v("f_campaign_name")) return "Give your campaign a name.";
-  if (step === "media" && !document.getElementById("f_file")?.files?.[0] && !bvReuseAsset && !bvStagedCopies.length) return "Add a photo or video, or reuse one you already uploaded.";
-  if (step === "copy" && !v("f_primary") && !bvStagedCopies.length) return "Write the main text of your ad.";
-  return "";
-}
-function bvMsGo(id) {
-  const ov = document.getElementById("bvBuilderOverlay"); if (!ov) return;
-  const i = Math.max(0, BV_MS.findIndex(x => x[0] === id)), st = BV_MS[i];
-  ov.dataset.mscur = st[0];
-  bvSwitchBuilderTab(BV_MS_TAB[st[0]]);
-  if (st[0] === "dest") bvMsDestCards();
-  document.getElementById("msTitle").textContent = st[1];
-  document.getElementById("msHint").textContent = st[2];
-  document.getElementById("msStep").textContent = `Step ${i + 1} of ${BV_MS.length}`;
-  document.getElementById("msBarFill").style.width = ((i + 1) / BV_MS.length * 100) + "%";
-  const next = document.getElementById("bvTabNextBtn");
-  if (next) next.textContent = st[0] === "adv" ? (bvMsAdvTouched() ? "Next" : "Skip") : st[0] === "copy" ? "Next" : "Next";
-  document.getElementById("uploadForm")?.scrollTo(0, 0);
-  bvMsErr("");
-}
-const bvMsAdvTouched = () => false;
-// Show only the places this goal can send people, as big tap cards with a one-line explanation.
-function bvMsDestCards() {
-  const goal = document.getElementById("f_objective")?.value || "OUTCOME_SALES";
-  const allowed = BV_MS_DEST_BY_GOAL[goal] || BV_MS_DEST_BY_GOAL.OUTCOME_SALES;
-  const radios = [...document.querySelectorAll('input[name="f_destination"]')];
-  radios.forEach(r => {
-    const lab = r.closest("label"); if (!lab) return;
-    lab.hidden = !allowed.includes(r.value);
-    const c = BV_MS_DEST_COPY[r.value];
-    if (c && !lab.dataset.msDone) { lab.dataset.msDone = "1"; lab.classList.add("ms-opt"); lab.innerHTML = ""; lab.appendChild(r); lab.insertAdjacentHTML("beforeend", `<span class="ms-opt-ic">${icon(c[0], 22)}</span><span class="ms-opt-tx"><b>${c[1]}</b><small>${c[2]}</small></span>`); }
-  });
-  const cur = radios.find(r => r.checked);
-  const ov = document.getElementById("bvBuilderOverlay");
-  // First visit: start on the best match for this goal; later visits keep the person's pick.
-  if (!ov?.dataset.msInit || !cur || cur.closest("label").hidden) {
-    if (ov) ov.dataset.msInit = "1";
-    const first = allowed.map(v => radios.find(r => r.value === v)).find(r => r && !r.closest("label").hidden);
-    if (first && first !== cur) first.click();
-  }
-  bvOnDestinationChange();
-}
-
 // ── PHONE AD SETUP: ad accounts, Pages and datasets, each on its own screen ─────────────────────
 // Reached from Settings > Ads setup. List -> one ad account -> its dataset / Page screens. The same backend
 // calls as the desktop Settings are used (events-manager, link-page, ad-account-pool, sync-partner-accounts).
-const BV_ADX_TITLES = { list: "Ad accounts", acct: "Ad account", buy: "Buy account", link: "Link account", pages: "Pages", page: "Link a Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New dataset", dslink: "Link dataset", pgadd: "Add a Page", pglink: "Link Page", auto: "Automation & alerts", autonotif: "Notifications", autowa: "WhatsApp alerts", autoemail: "Email", autokill: "Ad kill rules", autoai: "AI sales agent", autosec: "Sign-in security", autopage: "Page messages & comments" };
-const BV_ADX_BACK = { list: "Accounts", acct: "Account", buy: "Buy", link: "Link", pages: "Pages", page: "Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New", dslink: "Dataset", pgadd: "Add", pglink: "Page", auto: "Automation", autonotif: "Alerts", autowa: "Alerts", autoemail: "Alerts", autokill: "Rules", autoai: "AI agent", autosec: "Security", autopage: "Automation" };
+const BV_ADX_TITLES = { list: "Ad accounts", acct: "Ad account", link: "Link account", pages: "Pages", page: "Link a Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New dataset", dslink: "Link dataset", pgadd: "Add a Page", pglink: "Link Page", auto: "Automation & alerts", autonotif: "Notifications", autowa: "WhatsApp alerts", autoemail: "Email", autokill: "Ad kill rules", autoai: "AI sales agent", autosec: "Sign-in security", autopage: "Page messages & comments" };
+const BV_ADX_BACK = { list: "Accounts", acct: "Account", link: "Link", pages: "Pages", page: "Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New", dslink: "Dataset", pgadd: "Add", pglink: "Page", auto: "Automation", autonotif: "Alerts", autowa: "Alerts", autoemail: "Alerts", autokill: "Rules", autoai: "AI agent", autosec: "Security", autopage: "Automation" };
 let bvAdx = { screen: "list", id: null, stack: [] };
 function bvAdxOpen(screen, id) {
   document.getElementById("bvBuilderOverlay")?.remove();
@@ -488,7 +396,6 @@ async function renderAdx(c) {
   if (["list", "pages", "datasets", "acct", "page", "dataset", "dslink", "pglink"].includes(sc) && !bvAdx.fresh) { try { await loadAccounts(); } catch {} bvAdx.fresh = true; }
   if (sc === "list") return adxList(root);
   if (sc === "acct") return adxAccount(root);
-  if (sc === "buy") return adxBuy(root);
   if (sc === "link") return adxLink(root);
   if (sc === "pages") return adxPages(root);
   if (sc === "page") return adxPage(root);
@@ -515,12 +422,10 @@ function adxList(root) {
   const need = all.filter(a => !a.meta_pixel_id || !a.fb_page_id).length;
   root.innerHTML = `
     <div class="adx-actions">
-      <button type="button" class="adx-tile" onclick="bvAdxGo('buy')"><span class="adx-tile-ic" style="background:#34c759">＋</span><b>Buy an ad account</b><small>Ready to use. Paid from your wallet.</small></button>
       <button type="button" class="adx-tile" onclick="bvAdxGo('link')"><span class="adx-tile-ic" style="background:#1877f2">🔗</span><b>Link my own</b><small>Bring an ad account you already have.</small></button>
     </div>
     ${need ? `<div class="adx-note">${need} ad account${need === 1 ? "" : "s"} still need${need === 1 ? "s" : ""} a dataset or a Page before you can launch ads. Tap one to finish.</div>` : ""}
-    <div class="adx-h">Bought from Revora <span>${bought.length}</span></div>
-    ${bought.length ? bought.map(a => adxCard(a, "acct")).join("") : `<div class="adx-empty">You haven't bought an ad account yet.<button type="button" class="adx-btn" onclick="bvAdxGo('buy')">Buy an ad account</button></div>`}
+    ${bought.length ? `<div class="adx-h">Bought from Revora <span>${bought.length}</span></div>${bought.map(a => adxCard(a, "acct")).join("")}` : ""}
     <div class="adx-h">Your own accounts <span>${own.length}</span></div>
     ${own.length ? own.map(a => adxCard(a, "acct")).join("") : `<div class="adx-empty">No linked accounts yet.<button type="button" class="adx-btn" onclick="bvAdxGo('link')">Link my own</button></div>`}`;
 }
@@ -540,33 +445,6 @@ async function adxAccount(root) {
     ${isAdmin ? `<div class="adx-h">Who runs it</div><div class="adx-panel"><label class="adx-lbl">Media buyer</label>
       <select class="acctShare" data-id="${a.id}" onchange="bvShareAccount(this)"><option value="">Nobody (company)</option>${(buyers || []).filter(b => b.active !== false).map(b => `<option value="${b.id}" ${b.id === a.media_buyer_id ? "selected" : ""}>${escH(b.name)}</option>`).join("")}</select>
       <p class="adx-help">${a.billing_mode === "managed" ? "A Revora ad account is paid from the wallet of the buyer it is shared with." : "The media buyer who runs this account."}</p></div>` : ""}`;
-}
-async function adxBuy(root) {
-  root.innerHTML = `<div class="empty"><div class="spin" style="width:18px;height:18px;border-width:2px;"></div></div>`;
-  const av = await sbFn("ad-account-pool", { action: "availability" }).catch(() => ({ error: "Could not reach Revora. Try again." }));
-  const fee = Number(av.fee || 0), wallet = Math.max(0, Math.round(av.wallet || 0)), short = wallet < fee;
-  root.innerHTML = `
-    <div class="adx-intro"><b>A ready Meta ad account</b><p>Revora gives you an ad account that is already approved to run ads. The price comes out of your wallet.</p></div>
-    ${av.error ? bvAdxErr(av.error) : !av.available ? `<div class="adx-note">All Revora ad accounts are taken right now. Check back soon, or link one you already own.</div><button type="button" class="adx-btn" onclick="bvAdxGo('link')">Link my own instead</button>` : `
-    <div class="adx-panel">
-      <label class="adx-lbl" for="adxName">Name your ad account</label>
-      <input id="adxName" placeholder="e.g. Quality Herb Main" autocomplete="off">
-      <label class="adx-check"><input type="checkbox" id="adxPix" checked> Create its dataset (pixel) now</label>
-      <div class="adx-price"><span>Price</span><b>${fN(fee)}</b></div>
-      <div class="adx-price"><span>Your wallet</span><b class="${short ? "bad" : ""}">${fN(wallet)}</b></div>
-      ${short ? `<div class="adx-note warn">Your wallet is short by ${fN(fee - wallet)}. Add funds in Wallet first.</div>` : ""}
-      <div id="adxMsg"></div>
-      <button type="button" class="adx-btn" id="adxGo" ${short ? "disabled" : ""}>Buy ad account · ${fN(fee)}</button>
-    </div>`}`;
-  root.querySelector("#adxGo")?.addEventListener("click", async e => {
-    const btn = e.currentTarget, msg = root.querySelector("#adxMsg"), name = root.querySelector("#adxName").value.trim();
-    if (name.length < 2) { msg.innerHTML = `<div class="adx-note warn">Give the ad account a name.</div>`; return; }
-    btn.disabled = true; btn.textContent = "Setting it up…"; msg.innerHTML = "";
-    const r = await sbFn("ad-account-pool", { action: "claim", name, create_pixel: root.querySelector("#adxPix").checked }).catch(err => ({ error: err.message }));
-    if (r.error) { msg.innerHTML = bvAdxErr(r.error); btn.disabled = false; btn.textContent = `Buy ad account · ${fN(fee)}`; return; }
-    bvToast("Ad account bought and ready"); if (r.pixel_note) bvToast(r.pixel_note);
-    bvAdx.fresh = false; bvAdx.stack = []; bvAdx.screen = "list"; render();
-  });
 }
 async function adxLink(root) {
   root.innerHTML = `<div class="empty"><div class="spin" style="width:18px;height:18px;border-width:2px;"></div></div>`;
@@ -612,7 +490,7 @@ async function bvAdxAddFound(btn, connId, buyerId, actId, name) {
 function adxPickList(root, intro, target, sub) {
   const all = accountsList || [];
   root.innerHTML = `<div class="adx-intro"><p>${intro}</p></div>` + (all.length ? all.map(a => `<button type="button" class="adx-step" onclick="bvAdxGo('${target}','${a.id}')"><span class="adx-num ${sub(a).ok ? "done" : ""}">${sub(a).ok ? "✓" : "!"}</span><span class="adx-step-tx"><b>${escH(adxName(a))}</b><small>${escH(sub(a).text)}</small></span>${ADX_CHEV}</button>`).join("")
-    : `<div class="adx-empty">You have no ad accounts yet.<button type="button" class="adx-btn" onclick="bvAdxGo('buy')">Buy an ad account</button><button type="button" class="adx-btn ghost" onclick="bvAdxGo('link')">Link my own</button></div>`);
+    : `<div class="adx-empty">You have no ad accounts yet.<button type="button" class="adx-btn" onclick="bvAdxGo('link')">Link my own</button></div>`);
 }
 // ── Automation & alerts: one list, each item opens its own full screen ──
 function adxAuto(root) {

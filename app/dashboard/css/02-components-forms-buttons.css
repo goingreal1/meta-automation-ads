@@ -85,8 +85,6 @@ textarea{resize:vertical;min-height:80px;}
 .dz-ico{font-size:32px;margin-bottom:9px;opacity:.55;}
 .dz-txt{font-size:14px;color:var(--text2);margin-bottom:4px;}
 .dz-hint{font-size:12px;color:var(--muted);}
-.dz-prev{margin-top:13px;font-size:12px;color:var(--accent);font-weight:600;}
-.dz-thumb{max-height:72px;max-width:120px;border-radius:7px;margin-top:9px;border:1px solid var(--border);display:block;margin-left:auto;margin-right:auto;}
 
 /* ── CONVERSATIONS (Beoliv WhatsApp bot) ──────────────────────────────────── */
 .conv-wrap{display:grid;grid-template-columns:290px 1fr;gap:14px;align-items:start;}
@@ -331,14 +329,19 @@ textarea{resize:vertical;min-height:80px;}
 @keyframes rot{to{transform:rotate(360deg);}}
 
 /* ── TOAST ─────────────────────────────────────────────────────────────────── */
-.bv-toast-wrap{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;}
-.bv-toast{display:flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);pointer-events:auto;animation:bv-toast-in .18s ease-out;background:var(--panel);border:1px solid var(--border);color:var(--text);}
-.bv-toast.ok{background:var(--accentBg);border-color:var(--accentBdr);color:var(--accent);}
-.bv-toast.err{background:var(--dangerBg);border-color:var(--dangerBdr);color:var(--danger);}
+.bv-toast-wrap{position:fixed;top:76px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;width:min(400px,calc(100vw - 24px));pointer-events:none;}
+.bv-toast{display:flex;align-items:flex-start;gap:12px;padding:14px 12px 14px 14px;border-radius:10px;font-size:14px;font-weight:500;line-height:1.45;background:#fff;color:#111827;border:1px solid #e2e5ea;box-shadow:0 12px 32px rgba(17,24,39,.18),0 2px 6px rgba(17,24,39,.08);pointer-events:auto;animation:bv-toast-in .18s ease-out;}
+[data-theme="dark"] .bv-toast{background:var(--panel2);color:var(--text);border-color:var(--border);}
+.bv-toast-ico{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:#0f6a3c;}
+.bv-toast.err .bv-toast-ico{background:#b42318;}
+.bv-toast-ico svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;}
+.bv-toast-text{flex:1;min-width:0;padding-top:2px;overflow-wrap:anywhere;}
+.bv-toast-x{flex:none;width:28px;height:28px;margin-top:-2px;border:0;border-radius:6px;background:transparent;color:inherit;opacity:.6;font-size:13px;cursor:pointer;}
+.bv-toast-x:hover,.bv-toast-x:focus-visible{opacity:1;background:rgba(127,127,127,.16);}
 .bv-toast.closing{animation:bv-toast-out .18s ease-in forwards;}
-@keyframes bv-toast-in{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
-@keyframes bv-toast-out{from{opacity:1;transform:translateY(0);}to{opacity:0;transform:translateY(10px);}}
-
+@keyframes bv-toast-in{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
+@keyframes bv-toast-out{from{opacity:1;transform:translateY(0);}to{opacity:0;transform:translateY(-8px);}}
+@media (prefers-reduced-motion:reduce){.bv-toast,.bv-toast.closing{animation-duration:.01ms;}}
 
 /* ── INSTALLED-APP POLISH ─────────────────────────────────────────────────── */
 html{-webkit-text-size-adjust:100%;}

@@ -246,39 +246,18 @@ a{color:inherit;}
 .bv-modal-close:hover{color:var(--text);}
 
 /* ── CAMPAIGN BUILDER (big modal, tabbed like Meta Ads Manager) ──────────────── */
-.bv-overlay-xl{align-items:center;padding:20px;}
-.bv-modal-xl{max-width:1480px;width:100%;height:94vh;max-height:1100px;padding:0;display:flex;flex-direction:column;overflow:hidden;}
-.bv-builder-summary{width:260px;flex-shrink:0;border-left:1px solid var(--border);padding:20px 18px;overflow-y:auto;}
-.bv-builder-summary-card{border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;}
-.bv-builder-summary-title{font-size:12.5px;font-weight:700;margin-bottom:8px;}
-.bv-builder-summary dt{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-top:8px;}
-.bv-builder-summary dt:first-child{margin-top:0;}
-.bv-builder-summary dd{font-size:12.5px;color:var(--text);margin:2px 0 0;}
-.bv-builder-head{padding:18px 24px;border-bottom:1px solid var(--border);flex-shrink:0;}
+
 .bv-builder-tabs{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--border);flex-shrink:0;}
 .bv-tab-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-size:13px;font-weight:600;padding:12px 6px;margin-right:22px;cursor:pointer;display:flex;align-items:center;gap:7px;}
-.bv-tab-btn .bv-tab-num{width:18px;height:18px;border-radius:50%;background:var(--panel2);color:var(--muted);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+
 .bv-tab-btn.active{color:var(--text);border-bottom-color:var(--accent);}
-.bv-tab-btn.active .bv-tab-num{background:var(--accent);color:#fff;}
-.bv-builder-shell{flex:1;min-height:0;display:flex;overflow:hidden;}
-.bv-builder-sidebar{width:170px;flex-shrink:0;border-right:1px solid var(--border);padding:14px 10px;overflow-y:auto;}
-.bv-tree-item{font-size:12.5px;color:var(--muted);padding:9px 10px;border-radius:7px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.bv-tree-item.child{margin-left:16px;font-size:12px;}
-.bv-tree-item:hover{background:var(--panel2);}
-.bv-tree-item.active{background:var(--accentBg);color:var(--accent);font-weight:600;}
-.bv-builder-body{flex:1;overflow-y:auto;padding:22px 24px;min-width:0;}
-.bv-builder-section{display:none;}
-.bv-builder-section.active{display:block;}
-.bv-builder-foot{padding:14px 24px;border-top:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+
 .bv-objective-opt{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:8px;cursor:pointer;}
 .bv-objective-opt:hover{border-color:var(--accent);}
 .bv-objective-opt.disabled{opacity:.5;cursor:not-allowed;}
 .bv-objective-opt input{margin:0;flex-shrink:0;}
 .bv-objective-ico{font-size:20px;flex-shrink:0;}
-.bv-kebab-dropdown{position:absolute;top:calc(100% + 4px);left:0;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:20;min-width:190px;overflow:hidden;}
-.bv-kebab-dropdown button{display:block;width:100%;text-align:left;padding:8px 12px;font-size:12px;background:none;border:none;cursor:pointer;color:var(--text);}
-.bv-kebab-dropdown button:hover{background:var(--panel2);}
-.bv-kebab-dropdown button.danger{color:var(--danger);}
+
 .bv-pgrid{display:flex;flex-wrap:wrap;gap:6px 14px;}
 .bv-pcb{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:400;cursor:pointer;}
 .bv-pcb.off{opacity:.45;cursor:not-allowed;}
@@ -332,9 +311,7 @@ a{color:inherit;}
 .bv-reach{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--panel2);font-size:12.5px;color:var(--text2);}
 .bv-reach b{color:var(--text);font-size:14px;}
 .bv-reach small{display:block;color:var(--muted);font-size:11px;margin-top:2px;}
-.bv-section-card{border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:16px;background:var(--panel);box-shadow:0 1px 4px rgba(20,19,15,.05);}
-.bv-section-card-title{font-size:13px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:7px;}
-.bv-section-card-title .bv-ico{font-size:14px;}
+
 .bv-dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:13.5px;}
 .bv-dl dt{color:var(--muted);white-space:nowrap;}
 .bv-dl dd{color:var(--text);word-break:break-word;}
