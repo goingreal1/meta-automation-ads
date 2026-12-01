@@ -48,3 +48,4 @@ html{scroll-behavior:smooth}
 
 @media(max-width:900px){.nav{gap:14px;height:60px}.nav .btn.sm{height:38px;padding:0 16px}html{scroll-padding-top:70px}}
 @media(max-width:900px){.cta{flex-direction:column;align-items:stretch}.cta .btn{width:100%}}
+.nav a.logo{display:flex;align-items:center;gap:8px}.rlogo{width:46px;height:46px;display:block}

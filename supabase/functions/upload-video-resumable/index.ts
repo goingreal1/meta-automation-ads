@@ -220,6 +220,52 @@ async function handle(req) {
       accepts: l.purpose === "website" ? "png, jpg, webp" : "png, jpg, webp, mp4, mov, webm"
     });
   }
+  // -- ad copy for creatives uploaded through this link (same fields as the dashboard's creative editor) --
+  if (act === "copy_defaults") {
+    const { data: pr } = await admin.from("products").select("ad_headline, ad_primary_text, ad_description, ad_cta_type").eq("id", product.id).eq("company_id", l.company_id).maybeSingle();
+    return jres({
+      headline: pr?.ad_headline ?? "",
+      primary_text: pr?.ad_primary_text ?? "",
+      description: pr?.ad_description ?? "",
+      cta_type: pr?.ad_cta_type ?? "SHOP_NOW"
+    });
+  }
+  if (act === "copy_save") {
+    if (l.purpose !== "ads") return jres({
+      error: "This link is not for ad creatives."
+    }, 400);
+    const url = String(b?.public_url ?? "");
+    if (!url) return jres({
+      error: "Missing the file."
+    }, 400);
+    const clip = (v, n)=>{
+      const t = String(v ?? "").trim().slice(0, n);
+      return t || null;
+    };
+    const CTAS = [
+      "SHOP_NOW",
+      "ORDER_NOW",
+      "LEARN_MORE",
+      "SIGN_UP",
+      "GET_OFFER",
+      "CONTACT_US"
+    ];
+    const upd = {
+      primary_text: clip(b?.primary_text, 2000),
+      headline: clip(b?.headline, 255),
+      description: clip(b?.description, 255),
+      cta_type: CTAS.includes(String(b?.cta_type)) ? String(b.cta_type) : "SHOP_NOW"
+    };
+    const nm = clip(b?.name, 100);
+    if (nm) upd.display_name = nm;
+    const { data: done, error: ue } = await admin.from("creative_assets").update(upd).eq("company_id", l.company_id).eq("product_id", product.id).eq("public_url", url).eq("uploaded_by", "upload_link").select("id");
+    if (ue || !(done ?? []).length) return jres({
+      error: "Could not find that creative. Try again."
+    }, 404);
+    return jres({
+      ok: true
+    });
+  }
   if (!usable) return jres({
     error: "Direct uploads are not switched on for this link."
   }, 409);
