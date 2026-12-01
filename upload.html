@@ -47,6 +47,8 @@ li.cre{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:start;b
 li.cre .th{width:104px;height:104px;border-radius:8px;background:#101214;border:1px solid var(--border)}
 li.cre .th img,li.cre .th video{width:100%;height:100%;object-fit:cover}
 .cre .tn{font-size:10.5px;color:var(--muted);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:104px}
+.csh{border:1px solid var(--border);background:#faf9f7;border-radius:10px;padding:12px;margin-top:14px}
+.csh .shh{font-size:13px;font-weight:700;margin-bottom:8px}.csh .shh i{font-style:normal;font-weight:500;color:var(--muted);font-size:12px}
 .cre .field{display:flex;flex-direction:column;gap:5px;margin-bottom:9px}
 .cre .field label{font-size:12.5px;color:var(--text2);font-weight:600}
 .cre .field label i{font-style:normal;font-weight:500;color:var(--muted)}
@@ -105,6 +107,11 @@ li.cre .th img,li.cre .th video{width:100%;height:100%;object-fit:cover}
       '<div class="rules"><span>Accepts: ' + esc(info.accepts) + '</span>' +
       '<span>Images up to ' + info.image_max_mb + ' MB' + (website ? '' : ', videos up to ' + info.video_max_mb + ' MB') + '</span>' +
       '<span id="left"></span></div>' +
+      (website ? '' : '<div class="cre csh" id="shared"><div class="shh">Your ad text <i>used for every file you add</i></div>' +
+        '<div class="fg"><div class="field"><label>Headline</label><input data-s="headline" placeholder="Short bold hook"></div>' +
+        '<div class="field"><label>Button</label><select data-s="cta_type">' + CTAS.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join("") + '</select></div></div>' +
+        '<div class="field"><label>Primary text (ad copy)</label><textarea data-s="primary_text" rows="3" placeholder="The main text people read above your picture"></textarea></div>' +
+        '<div class="field"><label>Description <i>optional</i></label><input data-s="description" placeholder="Supporting line under the headline"></div></div>') +
       '<button class="pick" id="pick" type="button"><b>Choose files</b><span>or drop them here</span></button>' +
       '<input id="file" type="file" multiple hidden accept="' + (website ? "image/png,image/jpeg,image/webp" : "image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm") + '">' +
       '<ul id="list"></ul>' +
@@ -176,7 +183,7 @@ li.cre .th img,li.cre .th video{width:100%;height:100%;object-fit:cover}
   function attachForm(job, url, fileName) {
     var li = job.li, th = li.querySelector(".th").innerHTML;
     var stem = String(fileName || "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 80);
-    var d = defaults || {};
+    var d = {}; document.querySelectorAll("#shared [data-s]").forEach(function (el) { d[el.dataset.s] = el.value; });
     li.className = "cre";
     li.innerHTML =
       '<div><div class="th">' + th + '</div><div class="tn">' + esc(fileName || "") + '</div></div>' +
@@ -202,6 +209,7 @@ li.cre .th img,li.cre .th video{width:100%;height:100%;object-fit:cover}
       });
     });
     finishCheck();
+    btn.click();
   }
 
   function put(url, key, f, onProgress, r2) {
@@ -238,7 +246,7 @@ li.cre .th img,li.cre .th video{width:100%;height:100%;object-fit:cover}
   call({ action: "upload_info" }).then(function (r) {
     if (!r.ok || !r.j.product) { fail((r.j && r.j.error) || "This upload link is not valid. Ask your assistant for a new one."); return; }
     info = r.j; draw();
-    if (info.purpose === "ads") call2({ action: "copy_defaults" }).then(function (x) { if (x.ok) defaults = x.j; });
+    if (info.purpose === "ads") call2({ action: "copy_defaults" }).then(function (x) { if (x.ok) { defaults = x.j; document.querySelectorAll("#shared [data-s]").forEach(function (el) { if (!el.value && defaults[el.dataset.s]) el.value = defaults[el.dataset.s]; }); } });
   });
 })();
 </script>
