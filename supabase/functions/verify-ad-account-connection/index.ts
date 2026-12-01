@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { companyPages, metaList } from "../_shared/adAssets.ts";
 // Confirms a Facebook Page and a Meta Pixel are actually reachable from a
 // given ad account -- instead of trusting whatever ID someone typed into the
 // Settings form. Two Meta endpoints exist specifically for this:
@@ -123,8 +124,8 @@ Deno.serve(async (req)=>{
       error: "META_ACCESS_TOKEN secret is not set yet in Supabase."
     }, 500);
     const [pagesRes, pixelsRes] = await Promise.all([
-      fetch(`${META_GRAPH_BASE}/act_${metaAdAccountId}/promote_pages?fields=id,name&access_token=${encodeURIComponent(token)}`).then((r)=>r.json()),
-      fetch(`${META_GRAPH_BASE}/act_${metaAdAccountId}/adspixels?fields=id,name&access_token=${encodeURIComponent(token)}`).then((r)=>r.json())
+      metaList(`act_${metaAdAccountId}/promote_pages`, token),
+      metaList(`act_${metaAdAccountId}/adspixels`, token)
     ]);
     if (pagesRes.error) return json({
       error: `Couldn't reach this ad account's pages: ${pagesRes.error.message}`,
@@ -134,10 +135,8 @@ Deno.serve(async (req)=>{
       error: `Couldn't reach this ad account's pixels: ${pixelsRes.error.message}`,
       code: pixelsRes.error.code
     }, 400);
-    const pages = (pagesRes.data || []).map((p)=>({
-        id: p.id,
-        name: p.name
-      }));
+    // Partner-shared accounts are read with Revora's shared token: show each company only its own Pages.
+    const pages = await companyPages(supabase, accountRow, pagesRes.data, token, token !== META_ACCESS_TOKEN);
     const pixels = (pixelsRes.data || []).map((p)=>({
         id: p.id,
         name: p.name
@@ -169,7 +168,7 @@ Deno.serve(async (req)=>{
       pixels,
       current_fb_page_id: accountRow.fb_page_id || null,
       current_pixel_id: accountRow.meta_pixel_id || null,
-      page_connected: accountRow.fb_page_id ? pages.some((p)=>p.id === accountRow.fb_page_id) : null,
+      page_connected: accountRow.fb_page_id ? pagesRes.data.some((p)=>p.id === accountRow.fb_page_id) : null,
       pixel_connected: accountRow.meta_pixel_id ? pixels.some((p)=>p.id === accountRow.meta_pixel_id) : null
     });
   } catch (err) {

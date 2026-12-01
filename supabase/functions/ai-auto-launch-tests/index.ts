@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { checkDataset, checkPage } from "../_shared/adAssets.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const META_ACCESS_TOKEN = Deno.env.get("META_ACCESS_TOKEN") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -1180,9 +1181,38 @@ async function launchAdSetGroup(supabase, creativeGroup) {
   try {
     const rawAccountId = creative.ad_accounts?.meta_ad_account_id || "";
     const accountId = rawAccountId.replace("act_", "").match(/\d+/)?.[0] || rawAccountId.replace("act_", "");
-    const pixelId = creative.ad_accounts?.meta_pixel_id || Deno.env.get("META_PIXEL_ID") || "";
-    const pageId = creative.ad_accounts?.fb_page_id || "";
-    const igUserId = creative.ad_accounts?.ig_user_id || null;
+    // A campaign may pick another Page or dataset than the ad account's saved ones. Each choice is checked first.
+    const choice = (row, key)=>String(row[key] ?? "").replace(/\D/g, "");
+    const wantedPage = choice(creative, "ad_page_id"), wantedPixel = choice(creative, "ad_pixel_id");
+    if (creativeGroup.some((row)=>choice(row, "ad_page_id") !== wantedPage || choice(row, "ad_pixel_id") !== wantedPixel || row.ad_account_id !== creative.ad_account_id)) {
+      return {
+        error: "The ads in this campaign do not all use the same ad account, Facebook Page and dataset, so nothing was launched."
+      };
+    }
+    let pixelId = creative.ad_accounts?.meta_pixel_id || Deno.env.get("META_PIXEL_ID") || "";
+    let pageId = creative.ad_accounts?.fb_page_id || "";
+    let igUserId = creative.ad_accounts?.ig_user_id || null;
+    if (wantedPage || wantedPixel) {
+      if (!creative.ad_accounts || creative.ad_accounts.company_id !== creative.company_id) return {
+        error: "That ad account does not belong to this campaign's company, so nothing was launched."
+      };
+      try {
+        if (wantedPage) {
+          const checked = await checkPage(supabase, creative.ad_account_id, wantedPage, META_ACCESS_TOKEN, false);
+          // The saved Instagram account goes with the saved Page. With another Page, Instagram ads show as that Page.
+          if (checked !== String(pageId).replace(/\D/g, "")) igUserId = null;
+          pageId = checked;
+        }
+        if (wantedPixel) pixelId = await checkDataset(supabase, creative.ad_account_id, wantedPixel, META_ACCESS_TOKEN);
+      } catch (e) {
+        return {
+          error: `${e.message} Nothing was launched.`
+        };
+      }
+      if (wantedPage && creativeGroup.some((row)=>row.asset_type === "post" && row.meta_post_id && !String(row.meta_post_id).startsWith(`${pageId}_`))) return {
+        error: "An ad uses a post from a different Facebook Page than the one chosen, so nothing was launched."
+      };
+    }
     const rawDest = String(creative.destination_type || creative.products?.destination_type || "");
     const destinationType = MSG_DESTINATIONS.includes(rawDest) || rawDest === "form" ? rawDest : "website";
     const isForm = destinationType === "form";
@@ -1753,15 +1783,15 @@ Deno.serve(async (req)=>{
     } catch  {}
     let pendingQuery;
     if (requestedCreativeIds) {
-      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").in("id", requestedCreativeIds).order("uploaded_at", {
+      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(company_id, meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").in("id", requestedCreativeIds).order("uploaded_at", {
         ascending: true
       });
     } else if (requestedProductId) {
-      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("product_id", requestedProductId).order("uploaded_at", {
+      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(company_id, meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("product_id", requestedProductId).order("uploaded_at", {
         ascending: true
       }).limit(20);
     } else {
-      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products!inner(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("products.auto_post_enabled", true).order("uploaded_at", {
+      pendingQuery = supabase.from("creative_assets").select("*, ad_accounts(company_id, meta_ad_account_id, fb_page_id, meta_pixel_id, ig_user_id, media_buyer_id), products!inner(product_name, landing_page_url, auto_post_enabled, destination_type, whatsapp_number, special_ad_category)").eq("test_status", "untested").eq("products.auto_post_enabled", true).order("uploaded_at", {
         ascending: true
       }).limit(5);
     }

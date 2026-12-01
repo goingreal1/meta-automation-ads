@@ -27,7 +27,7 @@ const BC_EVENTS = [["PURCHASE", "Purchase"], ["ADD_TO_CART", "Add to cart"], ["I
 const BC_ATTRIBUTION = [["", "Meta's standard setting"], ["click7", "7-day click"], ["click1", "1-day click"], ["click7_view1", "7-day click, 1-day view"], ["click1_view1", "1-day click, 1-day view"]];
 const BC_CATEGORIES = [["", "None"], ["FINANCIAL_PRODUCTS_SERVICES", "Financial products and services"], ["EMPLOYMENT", "Employment"], ["HOUSING", "Housing"], ["ISSUES_ELECTIONS_POLITICS", "Social issues, elections or politics"]];
 const BC_LIMITED_CATEGORIES = ["FINANCIAL_PRODUCTS_SERVICES", "EMPLOYMENT", "HOUSING"]; // Meta limits their targeting
-const BC_BUDGETS = [["abo", "Ad set budget"], ["shared", "Ad set budgets that Meta may share"], ["cbo", "Campaign budget"]];
+const BC_BUDGETS = [["abo", "ABO: budget on each ad set"], ["cbo", "CBO: one budget for the campaign"], ["shared", "ABO with sharing: Meta may move budget between ad sets"]];
 const BC_CTAS = [["SHOP_NOW", "Shop now"], ["LEARN_MORE", "Learn more"], ["ORDER_NOW", "Order now"]];
 
 const bcWord = () => (BC_GOALS.find((g) => g.value === CB?.objective) || BC_GOALS[4]).word;
@@ -92,6 +92,45 @@ function bcMetaSettings(row) {
     ...(bcCanSetAttribution(row) && row.attribution ? { attribution: row.attribution } : {}),
     ...(bcDest() === "website" && CB.objective === "OUTCOME_SALES" && row.lifecycle === "new_customers" ? { lifecycle: "new_customers" } : {}),
   };
+}
+
+// ── the Facebook Page and dataset ──
+// A campaign starts with the ad account's saved Page and dataset and may pick others. CB.pageId and CB.pixelId stay
+// empty while the saved ones are used.
+const bcDigits = (v) => String(v || "").replace(/\D/g, "");
+const bcPageId = () => CB?.pageId || bcDigits(bcAccount()?.fb_page_id);
+const bcPixelId = () => CB?.pixelId || bcDigits(bcAccount()?.meta_pixel_id);
+// what Meta returned, plus the saved choice so it never disappears from the list
+function bcAssetList(kind) {
+  const account = bcAccount(), list = [...(CB.assets?.[kind] || [])];
+  const saved = kind === "pages" ? { id: bcDigits(account?.fb_page_id), name: account?.fb_page_name, whatsapp_number: account?.whatsapp_number }
+    : { id: bcDigits(account?.meta_pixel_id), name: account?.pixel_name };
+  if (saved.id && !list.some((x) => x.id === saved.id)) list.unshift(saved);
+  return list;
+}
+const bcPageInfo = () => bcAssetList("pages").find((p) => p.id === bcPageId()) || null;
+const bcPixelInfo = () => bcAssetList("pixels").find((p) => p.id === bcPixelId()) || null;
+async function bcLoadAssets() {
+  const mine = CB;
+  if (!mine || mine.assetState === "loading" || mine.assetState === "ready") return;
+  mine.assetState = "loading";
+  const r = activeAccountId ? await sbFn("verify-ad-account-connection", { ad_account_id: activeAccountId }) : { error: "Pick an ad account first." };
+  if (CB !== mine) return;
+  mine.assetState = r?.success ? "ready" : "error";
+  mine.assets = r?.success ? { pages: r.pages || [], pixels: r.pixels || [] } : null;
+  mine.assetError = r?.success ? "" : r?.error || "Meta did not return your Pages and datasets.";
+  bcRender();
+}
+function bcChoosePage(id) {
+  const before = bcPageInfo()?.whatsapp_number || "";
+  CB.pageId = id === bcDigits(bcAccount()?.fb_page_id) ? "" : id;
+  // the WhatsApp number follows the Page, unless the person typed their own
+  if (!CB.whatsappNumber || CB.whatsappNumber === before) CB.whatsappNumber = bcPageInfo()?.whatsapp_number || "";
+  CB.error = ""; bcRender(); bcChanged();
+}
+function bcChooseDataset(id) {
+  CB.pixelId = id === bcDigits(bcAccount()?.meta_pixel_id) ? "" : id;
+  CB.error = ""; bcRender(); bcChanged();
 }
 
 // ── the ad account's audiences ──
@@ -237,6 +276,7 @@ function bcOpen(objective) {
   CB = {
     objective: objective || "OUTCOME_SALES", destination: "", campaignName: "", productId: "", products: [], productsState: "loading", budgetType: "abo", paused: false,
     specialCategory: "", scheduled: "", endDate: "", whatsappNumber: bcAccount()?.whatsapp_number || "", landingUrl: "", ads: [], level: "campaign", setUid: null, adId: null, draftId: null,
+    pageId: "", pixelId: "", assets: null, assetState: "", assetError: "",
     audiences: null, audienceState: "", audienceError: "",
     renaming: null, menu: null, openLoc: false, openAud: false, mapOpen: false, error: "",
   };
@@ -249,6 +289,7 @@ function bcOpen(objective) {
   bcMount();
   bcRender();
   bcLoadProducts();
+  bcLoadAssets();
 }
 async function bcClose() {
   if (!CB) return;
@@ -261,6 +302,10 @@ async function bcClose() {
 // ── checks before Launch ──
 // returns null when ready, or { message, level, uid, adId } pointing at the screen to fix
 function bcFirstProblem() {
+  if (!bcPageId()) return { message: "Choose the Facebook Page this ad runs as.", level: "ad" };
+  if (bcDest() === "website" && ["OUTCOME_SALES", "OUTCOME_LEADS"].includes(CB.objective) && !bcPixelId()) return { message: "Choose the dataset that counts your results.", level: "adset" };
+  const otherPage = CB.ads.find((a) => a.reuse?.asset_type === "post" && a.reuse.meta_post_id && !String(a.reuse.meta_post_id).startsWith(bcPageId() + "_"));
+  if (otherPage) return { message: `${otherPage.name || "An ad"} uses a post from another Facebook Page. Choose that Page, or pick a different creative.`, level: "ad", adId: otherPage.id };
   if (bcIsWa() && !CB.whatsappNumber.trim()) return { message: "Enter the WhatsApp number to launch to.", level: "adset" };
   if (bcDest() === "website" && !CB.landingUrl.trim()) return { message: "Enter the website link to launch to.", level: "ad" };
   const poor = bvAdSetRows.find((r) => !(Number(r.budget_naira) > 0));
@@ -295,8 +340,9 @@ function bcReview() {
     <div class="ph-title" style="margin-bottom:12px;">Review &amp; launch</div>
     <div style="border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12.5px;line-height:1.7;">
       <div><b>${escH(label)}</b>: ${BC_DEST_NAME[bcDest()]} · ${bcWord()}</div>
+      <div>Page: <b>${escH(bcPageInfo()?.name || bcPageId())}</b>${bcDest() === "website" && bcPixelId() ? ` · Dataset: <b>${escH(bcPixelInfo()?.name || bcPixelId())}</b>` : ""}</div>
       <div>${bvAdSetRows.length} ad set${bvAdSetRows.length === 1 ? "" : "s"} · <b>${CB.ads.length} ad${CB.ads.length === 1 ? "" : "s"}</b> in total</div>
-      <div>₦${total.toLocaleString()}/day total budget${CB.budgetType === "shared" ? " · Meta may share between ad sets" : CB.budgetType === "cbo" ? " · one campaign budget" : ""}${CB.paused ? " · created paused" : ""}</div>
+      <div>₦${total.toLocaleString()}/day total budget${CB.budgetType === "shared" ? " · ABO with sharing" : CB.budgetType === "cbo" ? " · CBO" : " · ABO"}${CB.paused ? " · created paused" : ""}</div>
       ${bcCategory() ? `<div>Special ad category: <b>${escH(BC_CATEGORIES.find(([v]) => v === bcCategory())[1])}</b></div>` : ""}
       ${bvAdSetRows.map((r) => `<div style="color:var(--muted);">▦ <b style="color:var(--text2);">${escH(bvAdSetName(r))}</b> → ${bcAdsOf(r.uid).map((a) => escH(a.name || "unnamed ad")).join(", ")}</div>`).join("")}
       ${bcIsWa() ? `<div style="color:var(--muted);">Chat opens with: ${words("wa_greeting", "neutral default greeting")}</div><div style="color:var(--muted);">Pre-filled message: ${words("wa_prefill", "neutral default message")}</div>` : ""}
@@ -328,7 +374,7 @@ async function bcLaunch(scheduledIso) {
   const productId = CB.productId || null, isWa = bcIsWa(), dest = bcDest();
   let leadFormId = null;
   if (dest === "form") {
-    const r = await sbFn("page-tools", { action: "forms_create", ad_account_id: activeAccountId, name: (CB.campaignName.trim() || "Revora Instant Form").slice(0, 80) + " form" });
+    const r = await sbFn("page-tools", { action: "forms_create", ad_account_id: activeAccountId, ...(CB.pageId ? { page_id: CB.pageId } : {}), name: (CB.campaignName.trim() || "Revora Instant Form").slice(0, 80) + " form" });
     if (!r?.ok || !r.form_id) throw new Error("Could not set up the lead form: " + (r?.error || "no answer from Meta"));
     leadFormId = String(r.form_id);
   }
@@ -383,6 +429,8 @@ async function bcLaunch(scheduledIso) {
     budget_type: CB.budgetType === "cbo" ? "cbo" : "abo",
     ...(CB.budgetType === "shared" ? { budget_sharing: true } : {}),
     ...(bcCategory() ? { special_ad_category: bcCategory() } : {}),
+    ...(CB.pageId ? { ad_page_id: CB.pageId } : {}),
+    ...(CB.pixelId && dest === "website" ? { ad_pixel_id: CB.pixelId } : {}),
     scheduled_for: scheduledIso || null,
     campaign_end_date: CB.endDate ? new Date(CB.endDate).toISOString() : null,
     ...(batchId ? { launch_batch_id: batchId } : {}),
@@ -424,7 +472,7 @@ async function bcLaunch(scheduledIso) {
 
 // ── drafts: the builder saves itself a moment after every change, so it can be continued later on any device ──
 const bcDraft = { timer: null, busy: false, dirty: false };
-const BC_DRAFT_KEYS = ["objective", "destination", "campaignName", "productId", "budgetType", "specialCategory", "paused", "scheduled", "endDate", "whatsappNumber", "landingUrl", "level", "setUid", "adId"];
+const BC_DRAFT_KEYS = ["objective", "destination", "campaignName", "productId", "budgetType", "specialCategory", "paused", "scheduled", "endDate", "whatsappNumber", "landingUrl", "level", "setUid", "adId", "pageId", "pixelId"];
 const bcStatus = (text) => { if (CB) CB.draftText = text; const el = document.getElementById("cbDraft"); if (el) el.textContent = text; };
 function bcChanged() {
   if (!CB) return;

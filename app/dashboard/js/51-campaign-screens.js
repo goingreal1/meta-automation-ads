@@ -162,6 +162,19 @@ function bcRenderCrumb() {
   el.innerHTML = part("campaign", "campaign", bcCampaignTitle()) + "<i>›</i>" + part("adset", set.uid, bvAdSetName(set)) + "<i>›</i>" + part("ad", CB.level === "ad" ? CB.adId : bcAdsOf(set.uid)[0]?.id, CB.level === "ad" ? bcAdById(CB.adId)?.name || "Ad" : `${count} ${count === 1 ? "Ad" : "Ads"}`);
 }
 
+// ── the Facebook Page and dataset dropdowns ──
+function bcAssetField(label, kind, current, handler, empty) {
+  const list = bcAssetList(kind), choices = list.map((x) => [x.id, x.name || x.id]);
+  if (!current || !choices.length) choices.unshift(["", CB.assetState === "loading" ? "Loading from Meta…" : choices.length ? "Choose one…" : empty]);
+  const note = CB.assetState === "error" ? `<small>${escH(CB.assetError)} <a href="javascript:void(0)" onclick="CB.assetState='';bcLoadAssets();bcRender()">Try again</a></small>`
+    : CB.assetState === "loading" ? "<small>Loading the full list from Meta…</small>" : "";
+  return bcField(label, `<select data-k="${kind}" onchange="${handler}(this.value)">${bcOptions(current, choices)}</select>`) + note;
+}
+const bcPageField = () => bcAssetField("Facebook Page", "pages", bcPageId(), "bcChoosePage", "No Page found for this ad account")
+  + (CB.assetState === "ready" && !bcAssetList("pages").length ? `<p class="cb-warn">This ad account has no Facebook Page you can use. Add one in Settings, Pages and datasets.</p>` : "<small>Applies to every ad in this campaign.</small>");
+const bcDatasetField = (label) => bcAssetField(label, "pixels", bcPixelId(), "bcChooseDataset", "No dataset found for this ad account")
+  + "<small>Applies to every ad set in this campaign.</small>";
+
 // ── Campaign screen ──
 function bcCampaignHtml() {
   const products = CB.productsState === "loading" ? [["", "Loading your products…"]] : [["", "No product"], ...CB.products.map((p) => [p.id, p.product_name || "Unnamed product"])];
@@ -172,7 +185,7 @@ function bcCampaignHtml() {
       + bcField("Objective", `<select data-k="objective" onchange="bcChoose('campaign','objective',this.value)">${bcOptions(CB.objective, BC_GOALS.map((g) => [g.value, g.word]))}</select>`)
       + bcField("Product (optional)", `<select data-k="product" onchange="bcChoose('campaign','productId',this.value)">${bcOptions(CB.productId, products)}</select>`) + productNote)
     + bcCard("Budget", bcField("Budget strategy", `<select data-k="btype" onchange="bcChoose('campaign','budgetType',this.value)">${bcOptions(CB.budgetType, BC_BUDGETS)}</select>`)
-      + (CB.budgetType === "shared" ? "<small>Each ad set keeps its own budget, and Meta may move part of it to another ad set in this campaign that is doing better.</small>" : "")
+      + `<small>${CB.budgetType === "cbo" ? "CBO (campaign budget): Meta spreads one budget across your ad sets." : CB.budgetType === "shared" ? "Each ad set keeps its own budget, and Meta may move part of it to another ad set in this campaign that is doing better." : "ABO (ad set budget): you set how much each ad set spends."}</small>`
       + bcFixed("Daily budget", CB.budgetType === "cbo" ? "The ad set budgets added together" : "Typed on each Ad set screen")
       + bcFixed("Bid strategy", "Highest volume, or a cost goal set on the Ad set screen"))
     + bcCard(`A/B test ${bcSoon}`, "", "<span>Off</span>", "cb-off")
@@ -184,7 +197,8 @@ function bcCampaignHtml() {
 // ── Ad set screen ──
 function bcAdSetHtml() {
   const row = bcSetByUid(CB.setUid), i = bvAdSetRows.indexOf(row), dest = bcDest(), website = dest === "website", fixed = bvFixedOptimizationLabel(bcIsWa()), account = bcAccount();
-  const numberHint = account?.whatsapp_number && account.whatsapp_number !== CB.whatsappNumber ? `<button type="button" class="cb-link" onclick="bcChoose('campaign','whatsappNumber','${escH(account.whatsapp_number)}')">Use ${escH(account.whatsapp_number)}</button>` : "";
+  const pageNumber = bcPageInfo()?.whatsapp_number || "";
+  const numberHint = pageNumber && pageNumber !== CB.whatsappNumber ? `<button type="button" class="cb-link" onclick="bcChoose('campaign','whatsappNumber','${escH(pageNumber)}')">Use ${escH(pageNumber)}</button>` : "";
   const sales = CB.objective === "OUTCOME_SALES", goal = row.optimization_goal || "OFFSITE_CONVERSIONS", audiences = CB.audiences;
   const audienceNote = CB.audienceState === "error" ? `<small>${escH(CB.audienceError)} <a href="javascript:void(0)" onclick="CB.audienceState='';bcLoadAudiences();bcRender()">Try again</a></small>` : "";
   const savedList = !audiences ? [["", CB.audienceState === "error" ? "Not available" : "Loading your saved audiences…"]]
@@ -196,7 +210,7 @@ function bcAdSetHtml() {
       + (bcIsWa() ? bcField("WhatsApp number", `<input data-k="wa" inputmode="tel" placeholder="e.g. 2348012345678" value="${escH(CB.whatsappNumber)}" oninput="bcType('campaign','whatsappNumber',this.value)">`) + numberHint : "")
       + bcField("Performance goal", fixed ? `<input value="${escH(fixed)}" disabled>` : `<select data-k="goal" onchange="bcChoose('set','optimization_goal',this.value)">${bcOptions(goal, BC_GOAL_OPTIONS)}</select>`)
       + (goal === "VALUE" && !fixed ? "<small>Meta can only do this when your purchase events send an amount.</small>" : "")
-      + (website ? bcFixed("Dataset", account?.pixel_name || account?.meta_pixel_id || "No dataset connected to this ad account") : "")
+      + (website ? bcDatasetField("Dataset") : "")
       + (bcTracksEvent() ? bcField("Conversion event", `<select data-k="event" onchange="bcChoose('set','conversion_event',this.value)">${bcOptions(row.conversion_event || (sales ? "PURCHASE" : "LEAD"), BC_EVENTS)}</select>`) : "")
       + (bcCanSetAttribution(row) ? bcField("Attribution", `<select data-k="attribution" onchange="bcChoose('set','attribution',this.value)">${bcOptions(row.attribution || "", BC_ATTRIBUTION)}</select>`) : website ? bcFixed("Attribution", "Meta's standard setting for this goal") : "")
       + bcField("Cost per result goal (₦, optional)", `<input data-k="cost" type="number" min="1" placeholder="None" value="${row.bid_strategy === "COST_CAP" ? escH(row.bid_amount_naira) : ""}" onchange="bcCostGoal(this.value)">`)
@@ -227,10 +241,9 @@ function bcPlaceAudienceControls() {
 // ── Ad screen ──
 function bcAdHtml() {
   const ad = bcAdById(CB.adId), account = bcAccount(), dest = bcDest(), kind = ad.reuse?.asset_type === "carousel" ? "carousel" : ad.reuse?.asset_type === "post" ? "post" : "single";
-  const page = account?.fb_page_id ? escH(account.fb_page_name || account.fb_page_id) : "";
   const words = (key, label, max, placeholder, area) => bcField(label, area ? `<textarea data-k="${key}" rows="3" maxlength="${max}" placeholder="${placeholder}" oninput="bcType('ad','${key}',this.value)">${escH(ad[key])}</textarea>` : `<input data-k="${key}" maxlength="${max}" placeholder="${placeholder}" value="${escH(ad[key])}" oninput="bcType('ad','${key}',this.value)">`);
   return bcCard("Ad name", `<input class="cb-i" data-k="name" aria-label="Ad name" maxlength="120" value="${escH(ad.name)}" oninput="bcType('ad','name',this.value)">`)
-    + bcCard("Identity", (page ? bcFixed("Facebook Page", account.fb_page_name || account.fb_page_id) : `<p class="cb-warn">No Facebook Page is connected to this ad account. Add one in Settings, Pages and datasets, before launching.</p>`)
+    + bcCard("Identity", bcPageField()
       + bcFixed("Instagram profile", "Use Facebook Page") + (bcIsWa() ? bcFixed("WhatsApp number", CB.whatsappNumber || "Type it on the Ad set screen") : ""))
     + bcCard("Ad setup", `<select class="cb-i" data-k="setup" aria-label="How do you want to make this ad?" onchange="if(this.value==='post'){bcOpenPicker('post')}else if(bcAdById(CB.adId).reuse&&bcAdById(CB.adId).reuse.asset_type==='post'){bcRemoveCreative()}">${bcOptions(kind === "post" ? "post" : "new", [["new", "Create ad"], ["post", "Use existing posts or a Post ID"]])}</select><strong class="cb-sub">Format</strong>`
       + bcRadio("format", kind === "single", "Single image or video", "", "bcOpenPicker()") + bcRadio("format", kind === "carousel", "Carousel", "", "bcOpenPicker('carousel')") + bcRadio("format", false, "Catalog", "", null))
@@ -239,7 +252,7 @@ function bcAdHtml() {
       + (dest === "website" ? bcField("Call to action", `<select data-k="cta" onchange="bcChoose('ad','cta_type',this.value)">${bcOptions(ad.cta_type, BC_CTAS)}</select>`) : bcFixed("Call to action", dest === "form" ? "Sign up" : "Meta's message button"))
       + (bcIsWa() ? words("wa_greeting", "WhatsApp greeting (optional)", 300, "What the customer sees when the chat opens", true) + words("wa_prefill", "Pre-filled message (optional)", 500, "Already typed for the customer", true) : ""), "", "cb-creative")
     + bcCard("Destination", bcFixed("Main destination", BC_DEST_NAME[dest]) + (dest === "website" ? bcField("Website link", `<input data-k="url" type="url" placeholder="https://" value="${escH(CB.landingUrl)}" oninput="bcType('campaign','landingUrl',this.value)">`) + "<small>The link applies to every ad in this campaign.</small>" : "<small>Change it on the Ad set screen.</small>"))
-    + bcCard("Tracking", bcFixed("Website events", account?.pixel_name || account?.meta_pixel_id || "No dataset connected to this ad account") + bcFixed("URL parameters", "Added by Revora automatically"));
+    + bcCard("Tracking", bcDatasetField("Website events") + bcFixed("URL parameters", "Added by Revora automatically"));
 }
 
 // ── the right-hand panel ──
@@ -254,6 +267,6 @@ function bcRenderAside() {
   } else {
     const ad = bcAdById(CB.adId), dest = bcDest(), account = bcAccount();
     const button = dest === "website" ? (BC_CTAS.find((c) => c[0] === ad.cta_type) || BC_CTAS[0])[1] : dest === "form" ? "Sign up" : "Send message";
-    el.innerHTML = bcCard("", `<strong>Ad preview</strong><div class="cb-preview"><div class="cb-previewtop"><b>${escH(account?.fb_page_name || account?.nickname || "Your Page")}</b><small>Sponsored</small><p>${escH(ad.primary_text || "Your primary text shows here.")}</p></div><div class="cb-previewmedia">${bcMediaHtml(ad, "cb-previewpic") || "Add media to see your ad"}</div><div class="cb-previewfoot"><span><b>${escH(ad.headline || "Your headline")}</b><small>${escH(ad.description)}</small></span><i>${escH(button)}</i></div></div>${ad.file && ad.file.type.startsWith("image/") ? `<button type="button" class="cb-btn cb-small" onclick="bcMetaPreview()">See Meta's preview</button>` : ""}`);
+    el.innerHTML = bcCard("", `<strong>Ad preview</strong><div class="cb-preview"><div class="cb-previewtop"><b>${escH(bcPageInfo()?.name || account?.nickname || "Your Page")}</b><small>Sponsored</small><p>${escH(ad.primary_text || "Your primary text shows here.")}</p></div><div class="cb-previewmedia">${bcMediaHtml(ad, "cb-previewpic") || "Add media to see your ad"}</div><div class="cb-previewfoot"><span><b>${escH(ad.headline || "Your headline")}</b><small>${escH(ad.description)}</small></span><i>${escH(button)}</i></div></div>${ad.file && ad.file.type.startsWith("image/") ? `<button type="button" class="cb-btn cb-small" onclick="bcMetaPreview()">See Meta's preview</button>` : ""}`);
   }
 }

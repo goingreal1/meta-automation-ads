@@ -310,7 +310,12 @@
     target.classList.add("sx-pop");
     const bar = document.createElement("div"); bar.className = "sx-pop-bar";
     bar.innerHTML = `${opts.note ? `<span>${opts.note}</span>` : ""}<button type="button" class="sx-btn ${opts.quiet ? "" : "primary"}">${opts.button}</button>`;
-    target.before(bar);
+    // A panel that is a whole tab section hands its tab to the button row, or the row would show on every tab.
+    // The wrapper takes the tab's show and hide, so the row inside keeps its own layout.
+    if (target.dataset.sec) {
+      const tab = document.createElement("div"); tab.dataset.sec = target.dataset.sec;
+      tab.appendChild(bar); target.before(tab);
+    } else target.before(bar);
     bar.querySelector("button").addEventListener("click", () => popOpen(target, opts.title || opts.button, opts.sub));
   }
 

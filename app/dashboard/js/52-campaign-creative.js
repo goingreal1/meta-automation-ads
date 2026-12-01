@@ -48,7 +48,7 @@ async function bcMetaPreview() {
   try {
     const url = ad.file.__previewUrl || await bvUploadFitted(ad.file);
     ad.file.__previewUrl = url;
-    const r = await amCall({ action: "ad_preview", ad_account_id: activeAccountId, spec: { image_url: url, message: ad.primary_text, headline: ad.headline, description: ad.description, destination: bcDest(), link: CB.landingUrl, cta: ad.cta_type } });
+    const r = await amCall({ action: "ad_preview", ad_account_id: activeAccountId, spec: { ...(CB.pageId ? { page_id: CB.pageId } : {}), image_url: url, message: ad.primary_text, headline: ad.headline, description: ad.description, destination: bcDest(), link: CB.landingUrl, cta: ad.cta_type } });
     if (!r?.ok) throw new Error(r?.error || "Meta could not draw a preview.");
     bvShowPreviewSheet(CB.campaignName, r.previews, ad.fit && ad.file === ad.fit.fitted ? "Your image was fitted so Meta shows all of it." : "", { image: url, message: ad.primary_text, cta: bcIsWa() ? "Chat on WhatsApp" : "Learn more" });
   } catch (e) {
@@ -134,7 +134,7 @@ function bcPickerUse() {
 }
 async function bcPickerMyPosts() {
   bcPicker.busy = "Reading your Page posts…"; bcPickerDraw();
-  const r = await sbFn("ads-manager", { action: "page_posts", ad_account_id: activeAccountId }).catch((e) => ({ error: e.message }));
+  const r = await sbFn("ads-manager", { action: "page_posts", ad_account_id: activeAccountId, ...(CB.pageId ? { page_id: CB.pageId } : {}) }).catch((e) => ({ error: e.message }));
   bcPicker.busy = "";
   if (r?.ok) bcPicker.posts = r.posts || []; else bvToast(r?.error || "Could not read your Page posts.", "err");
   bcPickerDraw();
@@ -143,7 +143,7 @@ async function bcPickerAddPost(value) {
   const post = String(value || "").trim();
   if (!post) { bvToast("Enter a post ID or paste the post link.", "err"); return; }
   bcPicker.busy = "Adding the post…"; bcPickerDraw();
-  const r = await sbFn("ads-manager", { action: "add_page_post", ad_account_id: activeAccountId, post_id: post, ...(CB.productId ? { product_id: CB.productId } : {}) }).catch((e) => ({ error: e.message }));
+  const r = await sbFn("ads-manager", { action: "add_page_post", ad_account_id: activeAccountId, ...(CB.pageId ? { page_id: CB.pageId } : {}), post_id: post, ...(CB.productId ? { product_id: CB.productId } : {}) }).catch((e) => ({ error: e.message }));
   bcPicker.busy = "";
   if (!r?.ok) { bvToast(r?.error || "Meta could not read that post.", "err"); bcPickerDraw(); return; }
   Object.assign(bcPicker, { posts: null, product: "" });

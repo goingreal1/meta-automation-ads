@@ -1,4 +1,5 @@
 import { planCascade, planCaps } from "../_shared/autooff.ts";
+import { checkPage } from "../_shared/adAssets.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
@@ -1555,26 +1556,29 @@ function readIframe(html) {
   };
 }
 // -- Page posts: list the Page's published posts, and save one as a launchable "post" creative --
-async function pageTokenFor(admin, account, token) {
-  const { data: acc } = await admin.from("ad_accounts").select("fb_page_id").eq("id", account.id).maybeSingle();
-  if (!acc?.fb_page_id) throw new HttpError(400, "This ad account has no Facebook Page connected yet.");
-  let pageToken = token;
+// The Page a request works with: the ad account's saved one, or the one the campaign chose (checked first).
+async function pageFor(admin, account, wanted, token) {
+  const pageId = await checkPage(admin, account.id, wanted, token, token !== SHARED_META_TOKEN).catch((e)=>{
+    throw new HttpError(400, e.message);
+  });
+  if (!pageId) throw new HttpError(400, "This ad account has no Facebook Page connected yet.");
+  return pageId;
+}
+async function pageTokenFor(pageId, token) {
   try {
-    const pt = await graphGet(acc.fb_page_id, {
+    const pt = await graphGet(pageId, {
       fields: "access_token"
     }, token);
-    if (pt?.access_token) pageToken = pt.access_token;
+    if (pt?.access_token) return pt.access_token;
   } catch  {}
-  return {
-    pageId: acc.fb_page_id,
-    pageToken
-  };
+  return token;
 }
 async function handlePagePosts(userClient, body) {
   const { account } = await getAccount(userClient, body.ad_account_id);
   const admin = createClient(SUPABASE_URL, SERVICE_KEY);
   const token = await resolveToken(admin, account);
-  const { pageId, pageToken } = await pageTokenFor(admin, account, token);
+  const pageId = await pageFor(admin, account, body.page_id, token);
+  const pageToken = await pageTokenFor(pageId, token);
   const d = await graphGet(`${pageId}/published_posts`, {
     fields: "id,message,created_time,full_picture,permalink_url,attachments{media_type}",
     limit: String(Math.min(Number(body.limit) || 15, 40))
@@ -1597,17 +1601,17 @@ async function handleAddPagePost(userClient, body) {
   const admin = createClient(SUPABASE_URL, SERVICE_KEY);
   const raw = String(body.post_id ?? "").trim();
   // Accept "pageid_postid", a bare post id (page id is added), or a facebook.com post link.
-  const { data: acc } = await admin.from("ad_accounts").select("fb_page_id").eq("id", account.id).maybeSingle();
+  const token = await resolveToken(admin, account);
+  const pageId = await pageFor(admin, account, body.page_id, token);
   let postId = raw;
   const m = raw.match(/(?:posts|videos|photos)\/(?:pfbid[\w]+|\d+)/);
-  if (/^\d+$/.test(raw) && acc?.fb_page_id) postId = `${acc.fb_page_id}_${raw}`;
+  if (/^\d+$/.test(raw)) postId = `${pageId}_${raw}`;
   else if (!/^\d+_\d+$/.test(raw) && m) {
     const id = m[0].split("/")[1];
-    if (/^\d+$/.test(id) && acc?.fb_page_id) postId = `${acc.fb_page_id}_${id}`;
+    if (/^\d+$/.test(id)) postId = `${pageId}_${id}`;
   }
   if (!/^\d+_\d+$/.test(postId)) throw new HttpError(400, "Send the post id (like 1234567890_9876543210) or pick a post from page_posts.");
-  const token = await resolveToken(admin, account);
-  const { pageToken } = await pageTokenFor(admin, account, token);
+  const pageToken = await pageTokenFor(pageId, token);
   const post = await graphGet(postId, {
     fields: "id,message,full_picture,permalink_url,created_time"
   }, pageToken).catch((e)=>{
@@ -1734,13 +1738,14 @@ async function handleAdPreview(userClient, body) {
     const image = String(sp.image_url ?? "");
     if (!isOurImage(image)) throw new HttpError(400, "Preview needs an image uploaded from the dashboard.");
     const { data: acc } = await admin.from("ad_accounts").select("fb_page_id, ig_user_id").eq("id", account.id).maybeSingle();
-    if (!acc?.fb_page_id) throw new HttpError(400, "This ad account has no Facebook Page connected yet.");
+    const pageId = await pageFor(admin, account, sp.page_id, token);
+    const igUserId = pageId === String(acc?.fb_page_id ?? "").replace(/\D/g, "") ? acc?.ig_user_id : null;
     const wa = sp.destination !== "website";
     creativeParam = JSON.stringify({
       object_story_spec: {
-        page_id: acc.fb_page_id,
-        ...acc.ig_user_id ? {
-          instagram_user_id: acc.ig_user_id
+        page_id: pageId,
+        ...igUserId ? {
+          instagram_user_id: igUserId
         } : {},
         link_data: {
           picture: image,
