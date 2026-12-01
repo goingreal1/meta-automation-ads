@@ -379,6 +379,8 @@ function readWaMessage(creative) {
   }
 }
 // -- list --
+// Meta records what each copy was made from ("0" = not a copy). It stays the same when the copy is renamed.
+const copiedFrom = (v)=>/^[1-9]\d*$/.test(String(v ?? "")) ? String(v) : null;
 async function loadAccountObjects(actId, token, range, needLifetimeAds, factor = 1, status = "all") {
   const eff = (level) => { const set = statusSet(status, level); return set ? { effective_status: JSON.stringify(set) } : {}; };
   // In the "Live" view an ad that was paused (by you or the kill rules) after it earned results must still show up under its ad set,
@@ -387,15 +389,15 @@ async function loadAccountObjects(actId, token, range, needLifetimeAds, factor =
   const adInsStatus = status === "live" ? "all" : status;
   const [campaigns, adsets, liveAds, cIns, sIns, aIns, aLife, pausedAds] = await Promise.all([
     graphGetAll(`act_${actId}/campaigns`, {
-      fields: "id,name,objective,status,effective_status,daily_budget,lifetime_budget,created_time",
+      fields: "id,name,objective,status,effective_status,daily_budget,lifetime_budget,created_time,source_campaign_id",
       ...eff("campaign")
     }, token),
     graphGetAll(`act_${actId}/adsets`, {
-      fields: "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,destination_type,created_time,start_time",
+      fields: "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,destination_type,created_time,start_time,source_adset_id",
       ...eff("adset")
     }, token),
     graphGetAll(`act_${actId}/ads`, {
-      fields: "id,name,adset_id,campaign_id,status,effective_status,created_time,creative{id,thumbnail_url,object_story_spec}",
+      fields: "id,name,adset_id,campaign_id,status,effective_status,created_time,source_ad_id,creative{id,thumbnail_url,object_story_spec}",
       ...eff("ad")
     }, token),
     insightsByLevel(actId, "campaign", range, token, factor, status),
@@ -403,7 +405,7 @@ async function loadAccountObjects(actId, token, range, needLifetimeAds, factor =
     insightsByLevel(actId, "ad", range, token, factor, adInsStatus),
     needLifetimeAds ? insightsByLevel(actId, "ad", "lifetime", token, factor, adInsStatus) : Promise.resolve(null),
     status === "live" ? graphGetAll(`act_${actId}/ads`, {
-      fields: "id,name,adset_id,campaign_id,status,effective_status,created_time,creative{id,thumbnail_url,object_story_spec}",
+      fields: "id,name,adset_id,campaign_id,status,effective_status,created_time,source_ad_id,creative{id,thumbnail_url,object_story_spec}",
       effective_status: JSON.stringify(STATUS_SETS.paused.ad)
     }, token) : Promise.resolve([])
   ]);
@@ -473,6 +475,7 @@ async function handleList(userClient, profile, body) {
       id: a.id,
       name: a.name,
       campaign_id: a.campaign_id,
+      source_id: copiedFrom(a.source_adset_id),
       status: a.status,
       effective_status: a.effective_status,
       daily_budget: a.daily_budget ? Math.round(num(a.daily_budget) * factor) / 100 : null,
@@ -491,6 +494,7 @@ async function handleList(userClient, profile, body) {
       id: c.id,
       name: c.name,
       objective: c.objective,
+      source_id: copiedFrom(c.source_campaign_id),
       status: c.status,
       effective_status: c.effective_status,
       daily_budget: c.daily_budget ? Math.round(num(c.daily_budget) * factor) / 100 : null,
@@ -516,6 +520,7 @@ async function handleList(userClient, profile, body) {
       name: a.name,
       adset_id: a.adset_id,
       campaign_id: a.campaign_id,
+      source_id: copiedFrom(a.source_ad_id),
       status: a.status,
       effective_status: a.effective_status,
       kind,
@@ -1442,6 +1447,45 @@ async function handleSetStatus(userClient, profile, body) {
     cascaded
   };
 }
+// -- rename --
+async function handleRename(userClient, body) {
+  const level = String(body.level);
+  const objectId = String(body.object_id ?? "");
+  const name = String(body.name ?? "").trim();
+  if (![
+    "campaign",
+    "adset",
+    "ad"
+  ].includes(level)) throw new HttpError(400, "level must be campaign, adset or ad.");
+  if (!/^\d+$/.test(objectId)) throw new HttpError(400, "Invalid object_id.");
+  if (!name || name.length > 255) throw new HttpError(400, "Type a name of up to 255 characters.");
+  const { account, actId } = await getAccount(userClient, body.ad_account_id);
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+  const token = await resolveToken(admin, account);
+  const obj = await graphGet(objectId, {
+    fields: "account_id"
+  }, token);
+  if (String(obj.account_id ?? "").replace(/^act_/, "") !== actId) throw new HttpError(403, "That item is not in this ad account.");
+  const res = await fetch(`${GRAPH}/${objectId}`, {
+    method: "POST",
+    body: new URLSearchParams({
+      name,
+      access_token: token
+    })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error || data.success === false) throw new HttpError(502, data?.error?.error_user_msg || data?.error?.message || "Meta refused the new name.");
+  if (level === "campaign") await admin.from("campaigns").update({
+    campaign_name: name
+  }).eq("meta_campaign_id", objectId);
+  if (level === "adset") await admin.from("ad_sets").update({
+    adset_name: name
+  }).eq("meta_adset_id", objectId);
+  return {
+    ok: true,
+    name
+  };
+}
 // -- set_budget (scale) --
 async function handleSetBudget(userClient, profile, body) {
   const level = String(body.level);
@@ -1843,6 +1887,35 @@ async function resolveRegionKeys(names, token) {
   }));
   return keys.filter(Boolean);
 }
+// The ad account's own audiences, for the campaign builder: custom audiences to include or leave out, and saved
+// audiences (Meta lets apps read these but not create them).
+async function handleAudienceOptions(userClient, body) {
+  const { account, actId } = await getAccount(userClient, body.ad_account_id);
+  const token = await resolveToken(createClient(SUPABASE_URL, SERVICE_KEY), account);
+  const [custom, saved] = await Promise.allSettled([
+    graphGetAll(`act_${actId}/customaudiences`, {
+      fields: "id,name",
+      limit: "200"
+    }, token, 5),
+    graphGetAll(`act_${actId}/saved_audiences`, {
+      fields: "id,name,targeting",
+      limit: "100"
+    }, token, 3)
+  ]);
+  if (custom.status === "rejected" && saved.status === "rejected") throw new HttpError(502, String(custom.reason?.message ?? "Meta did not return your audiences."));
+  return {
+    ok: true,
+    custom: custom.status === "fulfilled" ? custom.value.map((a)=>({
+        id: String(a.id),
+        name: a.name
+      })) : null,
+    saved: saved.status === "fulfilled" ? saved.value.map((a)=>({
+        id: String(a.id),
+        name: a.name,
+        targeting: a.targeting ?? {}
+      })) : null
+  };
+}
 async function handleTargetingSearch(userClient, body) {
   const q = String(body.q ?? "").trim().slice(0, 60);
   if (q.length < 2) return {
@@ -1867,6 +1940,21 @@ async function handleTargetingSearch(userClient, body) {
           key: String(x.key ?? x.id),
           name: x.name,
           region: x.region ?? ""
+        }))
+    };
+  }
+  if (body.kind === "locale") {
+    // languages for targeting.locales
+    const d = await graphGet("search", {
+      type: "adlocale",
+      q,
+      limit: "10"
+    }, token);
+    return {
+      ok: true,
+      results: (d.data ?? []).map((x)=>({
+          key: Number(x.key),
+          name: x.name
         }))
     };
   }
@@ -2071,7 +2159,21 @@ async function handleReachEstimate(userClient, body) {
       id: String(x.id),
       name: String(x.name ?? "")
     }));
+  const audienceIds = (list)=>(Array.isArray(list) ? list : []).filter((x)=>/^\d+$/.test(String(x?.id))).map((x)=>({
+        id: String(x.id)
+      }));
+  const included = audienceIds(body.custom_audiences), excluded = audienceIds(body.excluded_custom_audiences);
+  const locales = (Array.isArray(body.locales) ? body.locales : []).map(Number).filter((n)=>Number.isInteger(n) && n > 0);
   const spec = {
+    ...included.length ? {
+      custom_audiences: included
+    } : {},
+    ...excluded.length ? {
+      excluded_custom_audiences: excluded
+    } : {},
+    ...locales.length ? {
+      locales
+    } : {},
     geo_locations: geo,
     age_min: Math.min(Math.max(Number(body.age_min) || 18, 13), 65),
     age_max: Math.min(Math.max(Number(body.age_max) || 65, 13), 65),
@@ -3809,7 +3911,9 @@ Deno.serve(async (req)=>{
     if (body.action === "balances") return json(await handleBalances(userClient, body));
     if (body.action === "set_ad_message") return json(await handleSetAdMessage(userClient, body));
     if (body.action === "set_status") return json(await handleSetStatus(userClient, profile, body));
+    if (body.action === "rename") return json(await handleRename(userClient, body));
     if (body.action === "set_budget") return json(await handleSetBudget(userClient, profile, body));
+    if (body.action === "audience_options") return json(await handleAudienceOptions(userClient, body));
     if (body.action === "targeting_search") return json(await handleTargetingSearch(userClient, body));
     if (body.action === "reach_estimate") return json(await handleReachEstimate(userClient, body));
     if (body.action === "ad_preview") return json(await handleAdPreview(userClient, body));

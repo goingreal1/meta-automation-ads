@@ -15,7 +15,7 @@
   }
   function installBlock(url) {
     var u = escH(url);
-    return '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">' +
+    return '<div class="ai-install" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">' +
       '<div style="font-weight:600;font-size:13px;margin-bottom:6px;">Connect an AI app</div>' +
       '<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Add Revora as a connector in your AI app, then sign in with your Revora login when it asks. The app cannot be connected from here: you approve it inside the AI app.</div>' +
       '<div style="display:flex;gap:6px;align-items:center;margin-bottom:12px;"><code id="aiConnUrl" style="flex:1;min-width:0;overflow:auto;white-space:nowrap;background:var(--panel2);padding:7px 9px;border-radius:8px;font-size:12px;">' + u + '</code><button type="button" class="btn btn-g" id="aiCopyUrl" style="padding:6px 12px;font-size:11px;">Copy</button></div>' +
@@ -31,14 +31,14 @@
     if (!r.ok) { el.innerHTML = '<div class="ph"><div class="ph-title">AI apps</div></div><div class="msg err" style="display:block;">' + escH(r.j.error || "Could not load your connected apps.") + '</div>'; return; }
     var apps = r.j.apps || [], url = r.j.connector_url || CONNECTOR_FALLBACK;
     var list = apps.length ? apps.map(function (a) {
-      return '<div style="display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
+      return '<div class="ai-card" style="display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
         '<div style="width:34px;height:34px;border-radius:9px;background:var(--accentBg);color:var(--accent);display:grid;place-items:center;font-weight:700;">' + escH(String(a.name || "?").slice(0, 1).toUpperCase()) + '</div>' +
         '<div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:13px;">' + escH(a.name) + '</div><div style="font-size:11px;color:var(--muted);">Connected ' + escH(when(a.connected_at)) + ' · last active ' + escH(ago(a.last_active)) + '</div></div>' +
         '<button type="button" class="btn btn-g aiDisc" data-name="' + escH(a.name) + '" style="padding:5px 12px;font-size:11px;">Disconnect</button></div>';
     }).join("") : '<div class="empty"><div class="empty-ico">🔌</div>No AI app is connected to your Revora login yet.</div>';
     el.innerHTML = '<div class="ph"><div class="ph-title">AI apps</div><div class="ph-count">' + apps.length + ' connected</div></div>' +
       '<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;">AI apps you have allowed to use Revora as you. Disconnecting removes the app’s access straight away: it cannot see or change anything until you connect it again. Only you can see and remove your own connections.</div>' +
-      list + (apps.length > 1 ? '<div style="margin-top:4px;"><button type="button" class="btn btn-g" id="aiDiscAll" style="padding:5px 12px;font-size:11px;">Disconnect all</button></div>' : "") +
+      '<div class="ai-list">' + list + '</div>' + (apps.length > 1 ? '<div style="margin-top:4px;"><button type="button" class="btn btn-g" id="aiDiscAll" style="padding:5px 12px;font-size:11px;">Disconnect all</button></div>' : "") +
       installBlock(url);
     async function run(appName, label) {
       if (!confirm("Disconnect " + label + "? It will stop working until you connect it again.")) return;

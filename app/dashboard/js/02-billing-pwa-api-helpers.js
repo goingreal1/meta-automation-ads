@@ -85,7 +85,7 @@ function bvRenderBillingPanel() {
   const toast = window.bvBillToast; delete window.bvBillToast;
   el.innerHTML = `<div class="ph"><div class="ph-title">Billing</div><div class="ph-count">${escH(b.company || "")}</div></div>
     ${toast ? `<div class="msg ${toast.ok ? "ok" : "err"}" style="display:block;margin-bottom:12px;">${toast.ok ? "✅" : "❌"} ${escH(toast.text)}</div>` : ""}
-    <div style="font-size:13.5px;margin-bottom:4px"><b>${escH(status)}</b></div>
+    <div class="bill-status ${b.state === "expired" ? "off" : ""}" style="font-size:13.5px;margin-bottom:4px"><b>${escH(status)}</b></div>
     ${b.state === "comped" ? '<div style="font-size:12px;color:var(--muted)">Your workspace is on the house.</div>' : `<div style="font-size:12px;color:var(--muted)">Pay for 1, 3, 6 or 12 months at a time. We remind you before it ends and never delete your data.</div><div class="bvPlansSlot">${bvPlanCards(b)}</div>`}`;
 }
 
@@ -556,4 +556,16 @@ async function sbFn(name, body = null, method = "POST") {
     });
     return await res.json();
   } catch(e) { return { error: e.message }; }
+}
+// ── pop-up sheets used across the dashboard ──
+function bvCloseSheet(id) { document.getElementById(id)?.remove(); }
+function bvOpenSheet(id, innerHtml, maxWidth = 720) {
+  bvCloseSheet(id);
+  const ov = document.createElement("div");
+  ov.id = id;
+  ov.className = "bv-overlay bv-sheet-ov";
+  ov.onclick = e => { if (e.target === ov) ov.querySelector("[data-sheet-close]")?.click(); };
+  ov.innerHTML = `<div class="bv-modal bv-sheet" style="max-width:${maxWidth}px;">${innerHtml}</div>`;
+  document.body.appendChild(ov);
+  return ov;
 }

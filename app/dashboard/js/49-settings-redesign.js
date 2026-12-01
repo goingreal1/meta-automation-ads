@@ -1,0 +1,408 @@
+// Laptop Settings redesign. renderSettings (20-settings-core.js) builds the same panels as before, then calls
+// rvSettingsRedesign: it adds a header to every section and rebuilds Ad accounts, Pages & datasets and
+// Automation & alerts. Phones are left alone (they have their own ad setup screens).
+(function () {
+  "use strict";
+
+  const HEAD = {
+    accounts: ["Ad accounts", "Connect your Meta accounts and choose what each one uses."],
+    pages: ["Pages and datasets", "The Facebook Page your ads run as, and the dataset that counts your orders."],
+    domains: ["Domains", "Put your sales pages on your own web address."],
+    whatsapp: ["WhatsApp", "Your WhatsApp numbers and messages."],
+    aiapps: ["AI apps", "Use Revora from ChatGPT or Claude, and see what is connected."],
+    business: ["Company and team", "Your company, your people and what each person can do."],
+    billing: ["Billing", "Your plan and payments."],
+    automation: ["Automation and alerts", "Control your ad rules and the updates you receive."],
+    security: ["Security", "Keep your account and your money safe."],
+    help: ["Help and support", "Talk to the Revora team."],
+  };
+  const ICON = {
+    fb: '<path d="M14 8.5h2.5V5.2c-.4-.1-1.5-.2-2.8-.2-2.800 0-4.2 1.7-4.2 4.5V12H6.800v3.600h2.700V22h3.600v-6.400h2.800l.5-3.600h-3.300V9.900c0-.9.300-1.400 1.700-1.400z" fill="currentColor" stroke="none"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.500l2.700 2.700L16 9.700"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v6M12 16.800v.200"/>',
+    wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.500h2"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6l8-3z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  };
+  const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ""}</svg>`;
+
+  const nameOf = (a) => a?.nickname || a?.name || "Ad account";
+  const viaFacebook = (a) => !!a.meta_connection_id || a.connected_via === "oauth";
+  const sourceOf = (a) => (viaFacebook(a) ? "Facebook login" : a.billing_mode === "managed" ? "Revora account" : "Partner shared");
+  const ready = (a) => !!(a.fb_page_id && a.meta_pixel_id);
+  const initials = (a) => nameOf(a).replace(/[^A-Za-z0-9 ]/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "AD";
+  const actDigits = (v) => String(v || "").replace(/\D/g, "");
+
+  let ctx = { isAdmin: false, buyers: [] };
+
+  function statusPill(a) {
+    if (a.status && a.status !== "active") return `<span class="sx-pill off">${escH(a.status)}</span>`;
+    return ready(a) ? '<span class="sx-pill ok">Ready</span>' : '<span class="sx-pill todo">Needs setup</span>';
+  }
+  const valueOrTodo = (value, todo) => (value ? `<span class="sx-val">${escH(value)}</span>` : `<span class="sx-todo">${todo}</span>`);
+
+  // ── Section header ────────────────────────────────────────────────────────
+  function showHeader(body) {
+    let h = body.querySelector(":scope > .sx-head");
+    if (!h) {
+      h = document.createElement("header"); h.className = "sx-head";
+      h.innerHTML = '<div class="sx-head-tx"><h1></h1><p></p></div><div class="sx-head-act"></div>';
+      body.prepend(h);
+    }
+    const id = body.dataset.active, t = HEAD[id] || ["Settings", ""];
+    h.querySelector("h1").textContent = t[0];
+    h.querySelector("p").textContent = t[1];
+    h.querySelector(".sx-head-act").innerHTML = id === "accounts" && document.getElementById("sxAccounts")
+      ? '<button type="button" class="sx-btn primary" data-sx="connect" disabled>' + svg("fb") + "Continue with Facebook</button>" : "";
+    if (id === "accounts") wireConnectButton();
+  }
+
+  // ── Ad accounts ───────────────────────────────────────────────────────────
+  let fb = { buyers: [], conns: [], buyer: null, loaded: false };
+
+  function wireConnectButton() {
+    const b = document.querySelector('.sx-head [data-sx="connect"]');
+    if (!b) return;
+    const conn = fb.conns.find((c) => c.media_buyer_id === fb.buyer);
+    b.disabled = !fb.buyer;
+    b.innerHTML = svg("fb") + (conn ? "Reconnect Facebook" : "Continue with Facebook");
+    b.onclick = () => { if (fb.buyer) bvFbStart(fb.buyer); };
+  }
+
+  async function loadConnection() {
+    const host = document.getElementById("sxConn");
+    if (!host) return;
+    const mine = window.myProfile?.media_buyer_id;
+    const [buyers, conns] = await Promise.all([
+      sbQuery("media_buyers", "select=id,name,code&order=code.asc").catch(() => []),
+      sbQuery("meta_connections_public", "select=*&status=eq.active&order=connected_at.desc").catch(() => []),
+    ]);
+    const list = ctx.isAdmin ? buyers || [] : (buyers || []).filter((x) => x.id === mine);
+    const wanted = window.bvFbBuyer || mine;
+    fb = { buyers: list, conns: conns || [], buyer: list.some((x) => x.id === wanted) ? wanted : list[0]?.id || null, loaded: true };
+    window.bvFbBuyer = fb.buyer;
+    if (document.getElementById("sxConn") === host) paintConnection(host);
+  }
+
+  function paintConnection(host) {
+    const conn = fb.conns.find((c) => c.media_buyer_id === fb.buyer);
+    const have = new Set((accountsList || []).map((a) => actDigits(a.meta_ad_account_id)));
+    const found = (conn?.discovered_ad_accounts || []).filter((a) => !have.has(String(a.account_id)));
+    const pick = ctx.isAdmin && fb.buyers.length > 1
+      ? `<label class="sx-inline">Connecting for <select data-sx="buyer">${fb.buyers.map((x) => `<option value="${x.id}" ${x.id === fb.buyer ? "selected" : ""}>${escH(x.name)} [${escH(x.code)}]</option>`).join("")}</select></label>` : "";
+    const title = !fb.buyer ? "Add a media buyer first" : conn ? `Connected as ${escH(conn.fb_user_name || "a Facebook user")}` : "Connect your Facebook";
+    const sub = !fb.buyer ? "Add one under Company and team, then come back here."
+      : conn ? "You choose what Revora can access. You can remove access at any time." : "Facebook login is still waiting for Meta's approval, so it may not work for you yet. Use partner sharing below.";
+    host.innerHTML = `<div class="sx-conn ${conn ? "on" : ""}"><span class="sx-conn-ic">${svg(conn ? "shield" : "fb")}</span>
+        <div class="sx-conn-tx"><b>${title}</b><span>${sub}</span></div>${pick}</div>
+      ${found.length ? `<div class="sx-card sx-found"><div class="sx-card-h"><b>Ad accounts we found</b><span>Add the ones you want to use.</span></div>
+        ${found.map((a) => `<div class="sx-found-row"><div><b>${escH(a.name || a.account_id)}</b><small>${escH(a.business_name || "")} act_${escH(a.account_id)}</small></div>
+          <button type="button" class="sx-btn primary" data-sx="add" data-id="${escH(String(a.account_id))}">Add</button></div>`).join("")}</div>` : ""}`;
+    host.querySelector('[data-sx="buyer"]')?.addEventListener("change", (e) => { fb.buyer = window.bvFbBuyer = e.target.value; paintConnection(host); });
+    host.querySelectorAll('[data-sx="add"]').forEach((btn) => btn.addEventListener("click", async () => {
+      const a = found.find((x) => String(x.account_id) === btn.dataset.id);
+      const buyer = fb.buyer;
+      await bvFbAddAccount(btn, conn.id, buyer, String(a.account_id), String(a.name || ""));
+      const added = (accountsList || []).find((x) => actDigits(x.meta_ad_account_id) === String(a.account_id));
+      if (added) openDrawer(added.id);
+    }));
+    wireConnectButton();
+  }
+
+  const stat = (icon, tone, label, value) => `<div class="sx-stat ${tone}"><span class="sx-stat-ic">${svg(icon)}</span><div><span>${label}</span><b>${value}</b></div></div>`;
+
+  function buildAccounts(body) {
+    // The older blocks: keep the Business Manager and add-by-ID forms (tucked away), drop the duplicated lists.
+    const keep = [];
+    const bm = body.querySelector('[data-sec="accounts"] #bvBmHost')?.closest(".panel");
+    const byId = body.querySelector("#acctForm")?.closest(".panel");
+    if (bm) keep.push(bm);
+    if (byId) keep.push(byId);
+    const admin = body.querySelector("#revoraAcctPanel");
+    body.querySelectorAll(':scope > [data-sec="accounts"]').forEach((el) => { if (!keep.includes(el) && el !== admin) el.remove(); });
+
+    const list = accountsList || [];
+    const total = list.reduce((t, a) => t + (Number(a.balance_naira) || 0), 0);
+    const nReady = list.filter(ready).length;
+    const root = document.createElement("div");
+    root.id = "sxAccounts"; root.dataset.sec = "accounts";
+    root.innerHTML = `
+      <div id="sxConn"><div class="sx-conn"><span class="sx-conn-ic">${svg("fb")}</span><div class="sx-conn-tx"><b>Checking your Facebook connection…</b></div></div></div>
+      ${keep.length ? '<div class="sx-more"><div class="sx-more-body"></div></div>' : ""}
+      ${list.length ? `<div class="sx-stats">${stat("grid", "", "Ad accounts", list.length)}${stat("check", "ok", "Ready for ads", nReady)}${stat("alert", list.length - nReady ? "todo" : "", "Need setup", list.length - nReady)}${stat("wallet", "", "Total balance", fN(total))}</div>` : ""}
+      <div class="sx-card">
+        <div class="sx-card-h"><b>Your ad accounts</b><button type="button" class="sx-btn quiet" id="refreshBalBtn" data-sx="refresh">Refresh balances</button></div>
+        ${list.length ? `<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Facebook Page</th><th>Dataset</th><th class="num">Balance</th><th>Status</th><th><span class="sx-sr">Actions</span></th></tr></thead><tbody>
+          ${list.map((a) => `<tr>
+            <td><div class="sx-who"><span class="sx-avatar">${escH(initials(a))}</span><div><b>${escH(nameOf(a))}</b><small>${escH(sourceOf(a))} · ${escH(a.meta_ad_account_id || "")}</small></div></div></td>
+            <td>${valueOrTodo(a.fb_page_id ? a.fb_page_name || a.fb_page_id : "", "Choose a Page")}</td>
+            <td>${valueOrTodo(a.meta_pixel_id ? a.pixel_name || a.meta_pixel_id : "", "Choose a dataset")}</td>
+            <td class="num">${fN(a.balance_naira)}</td>
+            <td>${statusPill(a)}</td>
+            <td class="act"><button type="button" class="sx-btn ${ready(a) ? "" : "primary"}" data-sx="manage" data-id="${a.id}">${ready(a) ? "Manage" : "Finish setup"}</button></td>
+          </tr>`).join("")}</tbody></table></div>`
+        : `<div class="sx-empty"><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Click Connect by partner sharing above, then finish each ad account's setup.</p></div>`}
+      </div>`;
+    body.insertBefore(root, body.querySelector(':scope > [data-sec="accounts"]') || body.querySelector(":scope > .panel"));
+    const more = root.querySelector(".sx-more-body");
+    if (more) { keep.forEach((el) => more.appendChild(el)); popout(more, { button: "Connect by partner sharing", title: "Connect by partner sharing", sub: "Share your ad account with Revora's Business Manager.", note: "<b>Use this for now.</b> Share your ad account with Revora's Business Manager as a partner, or add a shared ad account by its ID." }); }
+    root.querySelectorAll('[data-sx="manage"]').forEach((b) => b.addEventListener("click", () => openDrawer(b.dataset.id)));
+    root.querySelector('[data-sx="refresh"]').addEventListener("click", () => window.refreshBalances && window.refreshBalances());
+    loadConnection();
+  }
+
+  // ── Side panel: choose the Page and dataset ───────────────────────────────
+  let lastFocus = null;
+  function closeDrawer() {
+    document.getElementById("sxDrawer")?.remove();
+    document.removeEventListener("keydown", onKey);
+    lastFocus?.focus?.();
+  }
+  function onKey(e) { if (e.key === "Escape") closeDrawer(); }
+
+  function openDrawer(accountId) {
+    const a = (accountsList || []).find((x) => x.id === accountId);
+    if (!a) return;
+    document.getElementById("sxDrawer")?.remove();
+    lastFocus = document.activeElement;
+    const shareOptions = '<option value="">Nobody (company)</option>' + (ctx.buyers || []).filter((x) => x.active !== false).map((x) => `<option value="${x.id}" ${x.id === a.media_buyer_id ? "selected" : ""}>${escH(x.name)}</option>`).join("");
+    const wrap = document.createElement("div");
+    wrap.id = "sxDrawer"; wrap.className = "sx-drawer-wrap";
+    wrap.innerHTML = `<aside class="sx-drawer" role="dialog" aria-modal="true" aria-labelledby="sxDrawerTitle">
+      <div class="sx-drawer-h"><span class="sx-avatar">${escH(initials(a))}</span><div><h2 id="sxDrawerTitle">${escH(nameOf(a))}</h2><small>${escH(sourceOf(a))} · ${escH(a.meta_ad_account_id || "")}</small></div>
+        <button type="button" class="sx-x" aria-label="Close">${svg("x")}</button></div>
+      <div class="sx-drawer-b">
+        <div class="sx-assets" aria-live="polite"><div class="sx-loading">Getting your Pages and datasets from Meta…</div></div>
+        <div class="sx-opt-row"><div><b>Switch off ads when balance is low</b><span>For prepaid accounts. Below ₦50 ads switch off; at ₦1,000 or more they come back on.</span></div>
+          <label class="switch"><input type="checkbox" data-sx="guard" aria-label="Switch off ads when balance is low" ${a.auto_pause_low_balance ? "checked" : ""}><span class="sw-track"></span></label></div>
+        ${ctx.isAdmin ? `<label class="sx-field"><span>Shared with</span><select class="acctShare" data-id="${a.id}" data-sx="share">${shareOptions}</select></label>` : ""}
+        <button type="button" class="sx-btn danger" data-sx="remove">Remove this ad account</button>
+      </div>
+      <div class="sx-drawer-f"><button type="button" class="sx-btn" data-sx="cancel">Cancel</button><button type="button" class="sx-btn primary" data-sx="save" disabled>Save</button></div>
+    </aside>`;
+    document.body.appendChild(wrap);
+    document.addEventListener("keydown", onKey);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeDrawer(); });
+    wrap.querySelector(".sx-x").addEventListener("click", closeDrawer);
+    wrap.querySelector('[data-sx="cancel"]').addEventListener("click", closeDrawer);
+    wrap.querySelector('[data-sx="guard"]').addEventListener("change", (e) => bvToggleBalanceGuard(a.id, e.target.checked, e.target));
+    wrap.querySelector('[data-sx="share"]')?.addEventListener("change", (e) => bvShareAccount(e.target));
+    wrap.querySelector('[data-sx="remove"]').addEventListener("click", async () => { await deleteAccount(a.id); if (!(accountsList || []).some((x) => x.id === a.id)) closeDrawer(); });
+    wrap.querySelector(".sx-x").focus();
+    loadAssets(wrap, a);
+  }
+
+  async function loadAssets(wrap, a) {
+    const host = wrap.querySelector(".sx-assets"), save = wrap.querySelector('[data-sx="save"]');
+    const r = await sbFn("verify-ad-account-connection", { ad_account_id: a.id }).catch((e) => ({ error: e.message }));
+    if (!wrap.isConnected) return;
+    if (!r || r.error) {
+      host.innerHTML = `<div class="sx-error"><b>We could not get your Pages and datasets</b><p>${escH(r?.error || "Please try again.")}</p>
+        <div><button type="button" class="sx-btn" data-sx="retry">Try again</button>${viaFacebook(a) ? "" : '<button type="button" class="sx-btn quiet" data-sx="byid">Link a Page by ID</button>'}</div></div>`;
+      host.querySelector('[data-sx="retry"]').addEventListener("click", () => { host.innerHTML = '<div class="sx-loading">Trying again…</div>'; loadAssets(wrap, a); });
+      host.querySelector('[data-sx="byid"]')?.addEventListener("click", () => { closeDrawer(); bvLinkPage(a.id); });
+      return;
+    }
+    const options = (items, current) => {
+      const chosen = current || (items.length === 1 ? items[0].id : "");
+      let out = '<option value="">Choose…</option>' + items.map((p) => `<option value="${escH(p.id)}" ${p.id === chosen ? "selected" : ""}>${escH(p.name || p.id)}</option>`).join("");
+      if (current && !items.some((p) => p.id === current)) out += `<option value="${escH(current)}" selected>${escH(current)} (not found on this ad account)</option>`;
+      return out;
+    };
+    host.innerHTML = `
+      <label class="sx-field"><span>1. Facebook Page</span><select data-sx="page">${options(r.pages || [], a.fb_page_id)}</select>
+        <small>${(r.pages || []).length ? "Your ads run as this Page." : "Meta listed no Page for this ad account."}</small></label>
+      <label class="sx-field"><span>2. Dataset (pixel)</span><select data-sx="pixel">${options(r.pixels || [], a.meta_pixel_id)}</select>
+        <small>${(r.pixels || []).length ? "Meta uses it to count the orders your ads bring." : "This ad account has no dataset yet."}</small></label>
+      ${(r.pixels || []).length ? "" : '<button type="button" class="sx-btn" data-sx="newds">Create a new dataset</button>'}`;
+    host.querySelector('[data-sx="newds"]')?.addEventListener("click", async (e) => { await bvMakeDataset(e.currentTarget, a.id); if ((accountsList || []).find((x) => x.id === a.id)?.meta_pixel_id) openDrawer(a.id); });
+    save.disabled = false;
+    save.onclick = async () => {
+      const pageId = host.querySelector('[data-sx="page"]').value || null;
+      const pixelId = host.querySelector('[data-sx="pixel"]').value || null;
+      const patch = { connection_verified_at: new Date().toISOString() };
+      const page = (r.pages || []).find((p) => p.id === pageId), pixel = (r.pixels || []).find((p) => p.id === pixelId);
+      // Only touch what Meta just confirmed or what the person cleared; an unchanged unlisted value keeps its saved name.
+      if (page || !pageId) Object.assign(patch, { fb_page_id: pageId, fb_page_name: page?.name || null, whatsapp_number: page?.whatsapp_number || null });
+      if (pixel || !pixelId) Object.assign(patch, { meta_pixel_id: pixelId, pixel_name: pixel?.name || null });
+      save.disabled = true; save.textContent = "Saving…";
+      const { error } = await supabaseClient.from("ad_accounts").update(patch).eq("id", a.id);
+      if (error) { save.disabled = false; save.textContent = "Save"; bvToast("Couldn't save: " + error.message, "err"); return; }
+      closeDrawer(); bvToast("Saved");
+      await loadAccounts(); if (activeTab === "settings") render();
+    };
+  }
+
+  // ── Pages and datasets ────────────────────────────────────────────────────
+  function buildPages(body) {
+    const old = body.querySelector("#pagesPanel");
+    if (!old || old.dataset.sxPop) return;
+    const list = accountsList || [];
+    const root = document.createElement("div");
+    root.dataset.sec = "pages"; root.className = "sx-card";
+    root.innerHTML = `<div class="sx-card-h"><b>What each ad account uses</b></div>
+      ${list.length ? `<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Facebook Page</th><th>Dataset</th><th>WhatsApp number</th><th><span class="sx-sr">Actions</span></th></tr></thead><tbody>
+        ${list.map((a) => `<tr><td><div class="sx-who"><span class="sx-avatar">${escH(initials(a))}</span><div><b>${escH(nameOf(a))}</b><small>${escH(sourceOf(a))}</small></div></div></td>
+          <td>${valueOrTodo(a.fb_page_id ? a.fb_page_name || a.fb_page_id : "", "Choose a Page")}</td>
+          <td>${valueOrTodo(a.meta_pixel_id ? a.pixel_name || a.meta_pixel_id : "", "Choose a dataset")}</td>
+          <td>${a.whatsapp_number ? escH(a.whatsapp_number) : '<span class="sx-none">None</span>'}</td>
+          <td class="act"><button type="button" class="sx-btn" data-sx="manage" data-id="${a.id}">${ready(a) ? "Change" : "Set up"}</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="sx-empty"><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Add an ad account first, then choose its Page and dataset.</p></div>`}`;
+    old.before(root);
+    popout(old, { button: "Share a Page as partner", title: "Facebook Pages", sub: "Share your Page with Revora's Business Manager, then link it to an ad account.", note: "<b>Connecting as a partner?</b> Share your Page with Revora, then link it here." });
+    root.querySelectorAll('[data-sx="manage"]').forEach((b) => b.addEventListener("click", () => openDrawer(b.dataset.id)));
+  }
+
+  // ── Automation and alerts: three tabs ─────────────────────────────────────
+  const AUTO_TABS = [["alerts", "Notifications"], ["rules", "Ad rules"], ["ai", "AI sales agent"]];
+  function buildAutomation(body) {
+    const panels = [...body.querySelectorAll(':scope > .panel[data-sec="automation"]')];
+    if (panels.length < 2) return;
+    panels.forEach((p) => { p.dataset.sxtab = p.id === "killRulesPanel" ? "rules" : p.id === "aiAgentPanel" ? "ai" : "alerts"; });
+    const tabs = AUTO_TABS.filter(([id]) => panels.some((p) => p.dataset.sxtab === id));
+    if (tabs.length < 2) return;
+    const bar = document.createElement("div");
+    bar.className = "sx-tabs"; bar.dataset.sec = "automation"; bar.setAttribute("role", "tablist");
+    bar.innerHTML = tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join("");
+    body.insertBefore(bar, panels[0]);
+    const show = (id) => {
+      window.sxAutoTab = id;
+      bar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
+      panels.forEach((p) => p.classList.toggle("sx-hide", p.dataset.sxtab !== id));
+    };
+    bar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
+    show(tabs.some(([id]) => id === window.sxAutoTab) ? window.sxAutoTab : tabs[0][0]);
+  }
+
+  // ── Pop-out forms: the existing form opens as a side panel. It is not moved or copied, so its own save code keeps working. ──
+  let popClose = null;
+  function popDone() {
+    document.querySelectorAll(".sx-pop.sx-open").forEach((el) => el.classList.remove("sx-open"));
+    document.getElementById("sxShade")?.remove();
+    document.removeEventListener("keydown", popKey);
+    popClose = null;
+  }
+  function popKey(e) { if (e.key === "Escape") (popClose || popDone)(); }
+  function popOpen(target, title, sub, onClose) {
+    popDone();
+    let head = target.querySelector(":scope > .sx-pop-h");
+    if (!head) {
+      head = document.createElement("div"); head.className = "sx-pop-h";
+      head.innerHTML = `<div><h2></h2><p></p></div><button type="button" class="sx-x" aria-label="Close">${svg("x")}</button>`;
+      target.prepend(head);
+    }
+    head.querySelector("h2").textContent = title;
+    head.querySelector("p").textContent = sub || "";
+    popClose = () => { popDone(); onClose?.(); };
+    head.querySelector("button").onclick = () => popClose();
+    const shade = document.createElement("div"); shade.id = "sxShade"; shade.className = "sx-shade";
+    shade.onclick = () => popClose();
+    document.body.appendChild(shade);
+    target.classList.add("sx-pop", "sx-open");
+    target.setAttribute("role", "dialog"); target.setAttribute("aria-label", title);
+    document.addEventListener("keydown", popKey);
+    (target.querySelector("input:not([type=hidden]),select,textarea") || head.querySelector("button")).focus();
+  }
+  function popout(target, opts) {
+    if (!target || target.dataset.sxPop) return;
+    target.dataset.sxPop = "1";
+    target.classList.add("sx-pop");
+    const bar = document.createElement("div"); bar.className = "sx-pop-bar";
+    bar.innerHTML = `${opts.note ? `<span>${opts.note}</span>` : ""}<button type="button" class="sx-btn ${opts.quiet ? "" : "primary"}">${opts.button}</button>`;
+    target.before(bar);
+    bar.querySelector("button").addEventListener("click", () => popOpen(target, opts.title || opts.button, opts.sub));
+  }
+
+  // ── Tabs inside a section ─────────────────────────────────────────────────
+  // list: [id, label, [elements]]
+  function tabsFor(body, sec, key, list) {
+    const usable = list.filter(([, , els]) => els.filter(Boolean).length);
+    if (usable.length < 2) return;
+    const bar = document.createElement("div");
+    bar.className = "sx-tabs"; bar.dataset.sec = sec; bar.setAttribute("role", "tablist");
+    bar.innerHTML = usable.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}">${label}</button>`).join("");
+    usable[0][2].find(Boolean).before(bar);
+    const show = (id) => {
+      window[key] = id;
+      bar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
+      usable.forEach(([tid, , els]) => els.filter(Boolean).forEach((el) => el.classList.toggle("sx-hide", tid !== id)));
+    };
+    bar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
+    show(usable.some(([id]) => id === window[key]) ? window[key] : usable[0][0]);
+  }
+
+  // ── Company and team: Team, Media buyers, Payment accounts ────────────────
+  function buildCompany(body) {
+    const pay = body.querySelector("#transferNamesPanel");
+    const buyersPanel = body.querySelector("#buyerForm")?.closest(".panel");
+    const team = [...body.querySelectorAll(':scope > .panel[data-sec="business"]')].find((p) => p !== pay && p !== buyersPanel);
+    if (buyersPanel && !buyersPanel.querySelector(".sx-buyers")) {
+      const rows = (ctx.buyers || []).map((b) => `<tr><td><b>${escH(b.name)}</b></td><td><code>[${escH(b.code)}]</code></td></tr>`).join("");
+      if (rows) buyersPanel.insertAdjacentHTML("beforeend", `<div class="sx-scroll sx-buyers"><table class="sx-table"><thead><tr><th>Media buyer</th><th>Code</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    }
+    tabsFor(body, "business", "sxCompanyTab", [["team", "Team", [team]], ["buyers", "Media buyers", [buyersPanel]], ["pay", "Payment accounts", [pay]]]);
+  }
+
+  // ── Security: sign-in protection lives here ───────────────────────────────
+  function moveSignIn(body) {
+    const sign = body.querySelector("#securityPanel"), first = body.querySelector("#pinPanel") || body.querySelector("#pwPanel");
+    if (sign && first) { sign.dataset.sec = "security"; first.before(sign); }
+  }
+
+  // ── Help: a clear way into the support chat ───────────────────────────────
+  function enhanceHelp(panel) {
+    const card = panel.querySelector(".set-card");
+    if (!card || panel.querySelector(".sx-hero")) return;
+    const first = card.querySelector(".set-item"), open = first?.querySelector("button");
+    if (!open) return;
+    first.classList.add("sx-sr"); open.tabIndex = -1;
+    const intro = card.previousElementSibling;
+    if (intro && !intro.classList.contains("ph") && !intro.querySelector("button,a,input")) intro.classList.add("sx-sr");
+    const topics = [["Ad accounts", "Connecting or setting up an ad account."], ["Facebook Page", "Choosing the Page your ads run as."], ["Wallet", "Top-ups and payments."], ["WhatsApp", "Your WhatsApp number and messages."]];
+    card.insertAdjacentHTML("beforebegin", `<div class="sx-hero"><h3>How can we help?</h3><p>Start a chat at any time and reply later. Your messages are saved, so you can come back to them.</p><button type="button" class="sx-btn" data-sx="chat">Open support chat</button></div>
+      <h4 class="sx-sub">What do you need help with?</h4>
+      <div class="sx-topics">${topics.map(([t, d]) => `<button type="button" class="sx-topic" data-sx="chat"><b>${t}</b><span>${d}</span><em>Ask the team</em></button>`).join("")}</div>`);
+    panel.querySelectorAll('[data-sx="chat"]').forEach((b) => b.addEventListener("click", () => open.click()));
+    if (!card.querySelector(".set-item:not(.sx-sr)")) card.classList.add("sx-sr");
+  }
+
+  // Panels fill in after Settings is drawn (and redraw after saving), so this runs again whenever they change.
+  function enhance(body) {
+    popout(body.querySelector("#inviteForm"), { button: "Invite teammate", sub: "They join only your company.", note: "Invite someone to work with you." });
+    popout(body.querySelector("#domAddForm"), { button: "Connect domain", sub: "Use a web address you own.", note: "Show a website on your own address." });
+    const pinSave = body.querySelector("#pinSave");
+    if (pinSave) popout(body.querySelector("#pinForm"), { button: pinSave.textContent.trim(), title: pinSave.textContent.trim(), sub: "Your Transfer PIN is 4 to 6 digits.", quiet: true });
+    popout(body.querySelector("#pwSave")?.parentElement, { button: "Change password", sub: "We check your current password first.", note: "Use a password you do not use anywhere else.", quiet: true });
+    const sec = body.querySelector("#secBox");
+    if (sec && sec.querySelector("#secVerifyBtn") && !sec.classList.contains("sx-open")) popOpen(sec, "Authenticator app", "A stronger second step when you sign in.", () => bvRenderSecurityPanel());
+    const help = body.querySelector("#helpPanel");
+    if (help) enhanceHelp(help);
+    if (document.getElementById("sxShade") && !document.querySelector(".sx-pop.sx-open")) popDone();
+  }
+
+  let watcher = null;
+
+  window.rvSettingsRedesign = function (opts) {
+    document.getElementById("sxDrawer")?.remove();
+    popDone();
+    watcher?.disconnect(); watcher = null;
+    if (mobileMq.matches) return;
+    const body = document.getElementById("setBody"), wrap = body?.closest(".set-wrap");
+    if (!body || !wrap) return;
+    ctx = { isAdmin: !!opts?.isAdmin, buyers: opts?.buyers || [] };
+    fb = { buyers: [], conns: [], buyer: null, loaded: false };
+    wrap.classList.add("sx");
+    document.querySelector("#mainContent > .sh")?.classList.add("sx-sr");
+    if (["owner", "admin", "buyer"].includes(window.myProfile?.role)) { buildAccounts(body); buildPages(body); }
+    moveSignIn(body);
+    buildAutomation(body);
+    buildCompany(body);
+    showHeader(body);
+    document.querySelectorAll("#setNav .set-nav-btn").forEach((b) => b.addEventListener("click", () => { if (!b.dataset.link) { popDone(); showHeader(body); } }));
+    enhance(body);
+    let due = false;
+    watcher = new MutationObserver(() => { if (due) return; due = true; setTimeout(() => { due = false; if (body.isConnected) enhance(body); }, 60); });
+    watcher.observe(body, { childList: true, subtree: true });
+  };
+})();

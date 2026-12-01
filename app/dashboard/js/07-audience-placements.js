@@ -1,73 +1,4 @@
-// Revora dashboard, part 07 of 23: DUPLICATE AD SET(S) MODAL · PLACEMENTS: where the ad may show · helpers for the audience/reach below · WHERE + WHO: states, cities, audience presets, live potential reach
-
-// ── DUPLICATE AD SET(S) MODAL ────────────────────────────────────────────────
-// Mirrors Meta's own "Duplicate" flow: pick how many copies, and whether the
-// copies keep or drop Advantage+ audience expansion -- a real, visible choice
-// instead of a single blind-click button.
-function bvOpenDuplicateAdSetModal() {
-  const last = bvAdSetRows[bvAdSetRows.length - 1];
-  const overlay = document.createElement("div");
-  overlay.id = "bvDupModalOverlay";
-  overlay.className = "bv-overlay";
-  overlay.innerHTML = `
-    <div class="bv-modal" style="max-width:420px;">
-      <button class="bv-modal-close" onclick="this.closest('.bv-overlay').remove()">✕</button>
-      <div class="ph-title" style="margin-bottom:12px;">Duplicate "${escH(bvAdSetName(last))}"</div>
-      <div class="field"><label>Number of copies</label>
-        <input type="number" id="dupCount" min="1" max="20" value="1">
-      </div>
-      <div class="field" style="margin-top:12px;"><label>Name for the copies <span style="font-weight:400;color:var(--muted);">(optional)</span></label>
-        <input id="dupName" maxlength="120" placeholder="e.g. Lagos women 25-45" value="">
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">With several copies they are numbered (… 1, … 2). Leave blank to name them later in View all.</div>
-      </div>
-      <label style="display:flex;align-items:center;gap:7px;margin-top:14px;font-size:12px;font-weight:400;cursor:pointer;">
-        <input type="checkbox" id="dupKeepAdvantage" ${last.advantage_audience !== false ? "checked" : ""}>
-        Keep Advantage+ audience expansion on the duplicate(s)
-      </label>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Uncheck to turn off Advantage+ on the duplicated ad set(s) only — "${last.label}" itself is unchanged.</div>
-      <button type="button" class="btn btn-a btn-full" style="margin-top:16px;" onclick="bvConfirmDuplicateAdSets()">Duplicate</button>
-    </div>`;
-  document.body.appendChild(overlay);
-}
-
-function bvConfirmDuplicateAdSets() {
-  const count = Math.max(1, Math.min(20, Number(document.getElementById("dupCount").value) || 1));
-  const keepAdvantage = document.getElementById("dupKeepAdvantage").checked;
-  const last = bvAdSetRows[bvAdSetRows.length - 1];
-  const typed = document.getElementById("dupName")?.value.trim() || "";
-  bvCommitFormCopy(); // an ad typed in the form is saved first, so it is copied along
-  const used = bvAdSetRows.map(r => r.display_name || "");
-  for (let n = 0; n < count; n++) {
-    const seed = typed ? (count > 1 ? `${typed} ${n + 1}` : typed) : (last.display_name || "");
-    const name = bvNextName(seed, used);
-    used.push(name);
-    const fresh = {
-      ...last,
-      device_platforms: [...(last.device_platforms || [])],
-      states: [...bvStatesOf(last)], cities: (last.cities || []).map(c => ({ ...c })),
-      presets: [...(last.presets || [])], interests: (last.interests || []).map(x => ({ ...x })), placements: [...(last.placements || [])],
-      advantage_audience: keepAdvantage,
-      display_name: name,
-      label: `Ad Set ${bvAdSetRows.length + 1}`,
-      uid: bvUid(),
-    };
-    bvAdSetRows.push(fresh);
-    bvCloneAdsToAdSet(last.uid, fresh.uid); // duplicating an ad set duplicates its ads too
-  }
-  document.getElementById("bvDupModalOverlay")?.remove();
-  bvRenderAdSetRows();
-  bvToast(`${count} ad set cop${count === 1 ? "y" : "ies"} added — see them all with "View all ad sets".`);
-}
-
-function bvRemoveAdSetRow(i) {
-  const gone = bvAdSetRows[i];
-  const n = gone ? bvStagedOf(gone.uid).length : 0;
-  if (n && !confirm(`Remove this ad set and its ${n} ad${n === 1 ? "" : "s"}?`)) return;
-  if (gone) bvStagedCopies = bvStagedCopies.filter(c => c.adset_uid !== gone.uid);
-  bvAdSetRows.splice(i, 1);
-  bvAdSetRows.forEach((row, idx) => { row.label = `Ad Set ${idx + 1}`; });
-  bvRenderAdSetRows();
-}
+// Revora dashboard: LOCATION, AUDIENCE, PLACEMENTS and potential reach for the campaign builder (50-52-campaign-*.js).
 
 // ── PLACEMENTS: where the ad may show ────────────────────────────────────────
 // Meta's own rules (checked live): Marketplace / Search / Profile need Facebook feed; Facebook Stories needs
@@ -131,16 +62,12 @@ function bvPlacementsHtml(row, i, isWa) {
   const on = new Set(row.placements || []);
   const blocked = () => false;
   return `
-      <div class="field"><label>Where your ad shows</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
-          <button type="button" class="bv-preset ${!manual ? "on" : ""}" onclick="bvPlaceSetMode(${i}, false)">✨ Automatic <span style="font-weight:400;">(Meta chooses · broadest)</span></button>
-          <button type="button" class="bv-preset ${manual ? "on" : ""}" onclick="bvPlaceSetMode(${i}, true)">☑ Choose placements</button>
-        </div>
+      <div>
         ${manual ? `
         <div style="margin-top:8px;">${BV_PLACE_PRESETS.map(([label, keys]) => `<button type="button" class="bv-preset" onclick='bvPlaceApplyPreset(${i}, ${JSON.stringify(keys)})'>${label}</button>`).join("")}</div>
         ${BV_PLACE_GROUPS.map(g => `<div style="margin-top:8px;"><div style="font-size:11.5px;font-weight:700;color:var(--text2);margin-bottom:3px;">${g.title}</div>
           <div class="bv-pgrid">${g.items.map(([k, label]) => `<label class="bv-pcb ${blocked(k) ? "off" : ""}" title="${blocked(k) ? "Meta doesn't offer this for WhatsApp-chat ads" : ""}"><input type="checkbox" ${on.has(k) ? "checked" : ""} ${blocked(k) ? "disabled" : ""} onchange="bvPlaceToggle(${i}, '${k}', this.checked)"> ${label}</label>`).join("")}</div></div>`).join("")}
-        ` : `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">Meta places the ad wherever it gets you the most ${isWa ? "conversations" : "results"} for your budget${isWa ? " (Facebook and Instagram feeds, Reels and search)" : ""}.</div>`}
+        ` : ""}
       </div>`;
 }
 
@@ -210,8 +137,42 @@ function bvAddInterest(i, id, name) {
   bvRenderAdSetRows();
 }
 function bvRemoveInterest(i, id) { const row = bvAdSetRows[i]; row.interests = (row.interests || []).filter(x => x.id !== id); bvRenderAdSetRows(); }
+function bvToggleAdSetAdvantage(i, checked) {
+  bvAdSetRows[i].advantage_audience = checked;
+  bvRenderAdSetRows();
+}
 
-// Search box (city / interest): results fill the list under the input without re-drawing the card.
+// The ad account's own custom audiences (include or leave out) and languages. Both are lists on the ad set.
+const bvChips = (list, remove) => (list || []).map((x) => `<span class="bv-chip">${escH(x.name)}<button type="button" onclick="${remove(x)}" aria-label="Remove ${escH(x.name)}">✕</button></span>`).join("");
+function bvAudiencePickerHtml(row, i, key, label, options) {
+  const chosen = row[key] || [], free = (options || []).filter((o) => !chosen.some((c) => c.id === o.id));
+  const empty = !options ? "Your audiences are loading…" : !options.length ? "This ad account has no custom audiences yet" : free.length ? "Add an audience…" : "All your audiences are added";
+  return `<div class="field"><label>${label}</label><select data-k="${key}" ${free.length ? "" : "disabled"} onchange="bvAddAudience(${i}, '${key}', this.value)"><option value="">${empty}</option>${free.map((o) => `<option value="${escH(o.id)}">${escH(o.name)}</option>`).join("")}</select>
+    <div>${bvChips(chosen, (x) => `bvRemoveAudience(${i}, '${key}', '${escH(x.id)}')`)}</div></div>`;
+}
+function bvAddAudience(i, key, id) {
+  const found = (CB?.audiences?.custom || []).find((a) => a.id === id); if (!found) return;
+  const row = bvAdSetRows[i];
+  row[key] = [...(row[key] || []).filter((a) => a.id !== id), { id: found.id, name: found.name }];
+  // an audience cannot be both included and left out
+  const other = key === "custom_audiences" ? "excluded_custom_audiences" : "custom_audiences";
+  row[other] = (row[other] || []).filter((a) => a.id !== id);
+  bvRenderAdSetRows();
+}
+function bvRemoveAudience(i, key, id) { const row = bvAdSetRows[i]; row[key] = (row[key] || []).filter((a) => a.id !== id); bvRenderAdSetRows(); }
+function bvLanguagesHtml(row, i) {
+  return `<div class="field"><label>Languages <span style="font-weight:400;color:var(--muted);">(leave empty for all languages)</span></label>
+    <div style="position:relative;"><input data-k="lang" placeholder="Search a language (English, Yoruba, Hausa…)" oninput="bvTargetSearch(this, ${i}, 'locale')" autocomplete="off"><div class="bv-res"></div></div>
+    <div>${bvChips(row.locales, (x) => `bvRemoveLocale(${i}, ${Number(x.key)})`)}</div></div>`;
+}
+function bvAddLocale(i, key, name) {
+  const row = bvAdSetRows[i];
+  row.locales = [...(row.locales || []).filter((l) => Number(l.key) !== Number(key)), { key: Number(key), name }];
+  bvRenderAdSetRows();
+}
+function bvRemoveLocale(i, key) { const row = bvAdSetRows[i]; row.locales = (row.locales || []).filter((l) => Number(l.key) !== Number(key)); bvRenderAdSetRows(); }
+
+// Search box (city / interest / language): results fill the list under the input without re-drawing the card.
 const bvSearchTimers = new WeakMap();
 function bvTargetSearch(input, i, kind) {
   clearTimeout(bvSearchTimers.get(input));
@@ -225,7 +186,9 @@ function bvTargetSearch(input, i, kind) {
     if (input.value.trim() !== q) return;
     if (!r?.ok) { box.innerHTML = `<button type="button" disabled>Couldn't search right now</button>`; return; }
     if (!r.results.length) { box.innerHTML = `<button type="button" disabled>No match</button>`; return; }
-    box.innerHTML = r.results.map(x => kind === "city"
+    box.innerHTML = r.results.map(x => kind === "locale"
+      ? `<button type="button" data-k="${Number(x.key)}" data-n="${escH(x.name)}" onclick="bvAddLocale(${i}, this.dataset.k, this.dataset.n)">${escH(x.name)}</button>`
+      : kind === "city"
       ? `<button type="button" data-k="${escH(x.key)}" data-n="${escH(x.name)}" data-r="${escH(x.region)}" onclick="bvAddCity(${i}, this.dataset.k, this.dataset.n, this.dataset.r)">${escH(x.name)}<small>${escH(x.region)}</small></button>`
       : `<button type="button" data-k="${escH(x.id)}" data-n="${escH(x.name)}" onclick="bvAddInterest(${i}, this.dataset.k, this.dataset.n)">${escH(x.name)}<small>${escH(x.path || "")}${x.size_lower ? ` · ${bvCompact(x.size_lower)}–${bvCompact(x.size_upper)} people` : ""}</small></button>`).join("");
   }, 350));
@@ -279,13 +242,15 @@ function bvGeoAudienceHtml(row, i) {
 const bvReachCache = new Map();
 let bvReachTimer = null;
 function bvReachPayload(row, baseline = false) {
-  const isWa = document.querySelector('input[name="f_destination"]:checked')?.value === "whatsapp";
+  const isWa = bcIsWa();
   const a = bvAudienceOf(row), specific = row.geo_type === "states" && !baseline;
   return {
     states: specific ? bvStatesOf(row) : [],
     cities: specific ? (row.cities || []).map(c => ({ key: c.key, radius: Number(row.city_radius) || 17 })) : [],
-    age_min: baseline ? 18 : (Number(row.age_min) || 18), age_max: baseline ? 65 : (Number(row.age_max) || 65), gender: baseline ? "all" : (row.gender || "all"),
-    interests: baseline ? [] : a.interests, behaviors: baseline ? [] : a.behaviors,
+    age_min: baseline || bcLimited() ? 18 : (Number(row.age_min) || 18), age_max: baseline || bcLimited() ? 65 : (Number(row.age_max) || 65), gender: baseline || bcLimited() ? "all" : (row.gender || "all"),
+    interests: baseline || bcLimited() ? [] : a.interests, behaviors: baseline || bcLimited() ? [] : a.behaviors,
+    custom_audiences: baseline ? [] : row.custom_audiences || [], excluded_custom_audiences: baseline ? [] : row.excluded_custom_audiences || [],
+    locales: baseline ? [] : (row.locales || []).map((l) => l.key),
     placements: bvEffectivePlacements(row, isWa), devices: row.device_platforms?.length ? row.device_platforms : ["mobile"],
     optimization_goal: isWa ? "CONVERSATIONS" : (row.optimization_goal || "OFFSITE_CONVERSIONS"),
   };
@@ -322,8 +287,7 @@ async function bvRunReach() {
 // Only a Sales ad to a website lets you choose what Meta optimises for. Every other goal / destination has one
 // correct setting that Meta (and the launch code) fixes, so say that instead of showing a dropdown that is ignored.
 function bvFixedOptimizationLabel(isWhatsappDest) {
-  const dest = document.querySelector('input[name="f_destination"]:checked')?.value || "whatsapp";
-  const obj = document.getElementById("f_objective")?.value;
+  const dest = bcDest(), obj = CB?.objective;
   if (isWhatsappDest) return "Conversations (fixed for WhatsApp ads)";
   if (dest === "form") return "Lead form submissions (fixed for instant forms)";
   if (dest === "messenger" || dest === "instagram") return "Conversations (fixed for chat ads)";
@@ -332,128 +296,4 @@ function bvFixedOptimizationLabel(isWhatsappDest) {
   if (obj === "OUTCOME_AWARENESS") return "Reach (fixed for Awareness)";
   if (obj === "OUTCOME_LEADS") return "Conversions (fixed for Leads)";
   return "";
-}
-function bvAdSetCardHtml(row, i, isWhatsappDest, inModal = false) {
-  return `
-    <div class="bv-section-card ms-split" data-ms="who budget adv">
-      <div class="bv-section-card-title" style="justify-content:space-between;margin-bottom:10px;">
-        <span><span class="bv-ico">▦</span> <span data-astitle="${i}">${escH(bvAdSetName(row))}</span>${i === 0 ? " (original)" : " (copy)"}</span>
-        ${i > 0 && !inModal ? `<button type="button" onclick="bvRemoveAdSetRow(${i})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:12px;font-weight:400;">✕ Remove</button>` : ""}
-      </div>
-      <div class="field" data-ms="who" style="margin-bottom:14px;"><label>Ad set name <span style="font-weight:400;color:var(--muted);">(shown on Meta exactly as you type it)</span></label>
-        <input value="${escH(row.display_name || "")}" maxlength="120" placeholder="${escH(row.label)} — type your own name" oninput="bvSetAdSetName(${i}, this.value)">
-      </div>
-
-      <div data-ms="budget" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text2);margin-bottom:8px;">Budget</div>
-      <div class="fg" data-ms="budget">
-        <div class="field"><label>Daily budget (₦)</label><input type="number" min="100" step="100" value="${row.budget_naira}" onchange="bvUpdateAdSetRow(${i}, 'budget_naira', this.value)"></div>
-      </div>
-
-      <div data-ms="who" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text2);margin:14px 0 8px;">Audience</div>
-      <div class="fg" data-ms="who">
-        <div class="field"><label>Gender</label>
-          <select onchange="bvUpdateAdSetRow(${i}, 'gender', this.value)">
-            <option value="all" ${row.gender === "all" ? "selected" : ""}>All</option>
-            <option value="male" ${row.gender === "male" ? "selected" : ""}>Male only</option>
-            <option value="female" ${row.gender === "female" ? "selected" : ""}>Female only</option>
-          </select>
-        </div>
-        <div class="field"><label>Age min</label><input type="number" min="13" max="65" value="${row.age_min}" onchange="bvUpdateAdSetRow(${i}, 'age_min', this.value)"></div>
-        <div class="field"><label>Age max</label><input type="number" min="13" max="65" value="${row.age_max}" onchange="bvUpdateAdSetRow(${i}, 'age_max', this.value)"></div>
-      </div>
-      <div data-ms="who">${bvGeoAudienceHtml(row, i)}</div>
-
-      <div data-ms="adv" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text2);margin:14px 0 8px;">Placements</div>
-      <div data-ms="adv">${bvPlacementsHtml(row, i, isWhatsappDest)}</div>
-      <div class="field" data-ms="adv" style="margin-top:8px;"><label>Devices</label>
-        <div style="display:flex;gap:14px;margin-top:4px;">
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:400;cursor:pointer;">
-            <input type="checkbox" ${!row.device_platforms?.length || row.device_platforms.includes("mobile") ? "checked" : ""} onchange="bvToggleAdSetDevice(${i}, 'mobile', this.checked)"> Mobile
-          </label>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:400;cursor:pointer;">
-            <input type="checkbox" ${row.device_platforms?.includes("desktop") ? "checked" : ""} onchange="bvToggleAdSetDevice(${i}, 'desktop', this.checked)"> Desktop
-          </label>
-        </div>
-      </div>
-
-      <div class="bv-reach" data-ms="who budget" data-uid="${row.uid}">${bvReachHtml(row)}</div>
-
-      <div data-ms="adv" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text2);margin:14px 0 8px;">Optimization & bidding</div>
-      <div class="field" data-ms="adv"><label>Optimization goal <span style="font-weight:400;color:var(--muted);">(what Meta tries to get you the most of)</span></label>
-        ${bvFixedOptimizationLabel(isWhatsappDest)
-          ? `<input value="${escH(bvFixedOptimizationLabel(isWhatsappDest))}" disabled style="color:var(--muted);">`
-          : `<select onchange="bvUpdateAdSetRow(${i}, 'optimization_goal', this.value)">
-              <option value="OFFSITE_CONVERSIONS" ${row.optimization_goal === "OFFSITE_CONVERSIONS" || !row.optimization_goal ? "selected" : ""}>Conversions (recommended)</option>
-              <option value="LINK_CLICKS" ${row.optimization_goal === "LINK_CLICKS" ? "selected" : ""}>Link clicks</option>
-              <option value="LANDING_PAGE_VIEWS" ${row.optimization_goal === "LANDING_PAGE_VIEWS" ? "selected" : ""}>Landing page views</option>
-            </select>`}
-      </div>
-      <div class="fg" data-ms="adv" style="margin-top:8px;">
-        <div class="field"><label>Bid strategy</label>
-          <select onchange="bvUpdateAdSetRow(${i}, 'bid_strategy', this.value)">
-            <option value="LOWEST_COST_WITHOUT_CAP" ${row.bid_strategy === "LOWEST_COST_WITHOUT_CAP" ? "selected" : ""}>Lowest cost (no cap) — recommended</option>
-            <option value="LOWEST_COST_WITH_BID_CAP" ${row.bid_strategy === "LOWEST_COST_WITH_BID_CAP" ? "selected" : ""}>Lowest cost with bid cap</option>
-            <option value="COST_CAP" ${row.bid_strategy === "COST_CAP" ? "selected" : ""}>Cost cap</option>
-          </select>
-        </div>
-        <div class="field"><label>Billing event</label>
-          <select onchange="bvUpdateAdSetRow(${i}, 'billing_event', this.value)">
-            <option value="IMPRESSIONS" ${row.billing_event === "IMPRESSIONS" ? "selected" : ""}>Impressions</option>
-            <option value="LINK_CLICKS" ${row.billing_event === "LINK_CLICKS" ? "selected" : ""}>Link clicks</option>
-          </select>
-        </div>
-      </div>
-      ${row.bid_strategy && row.bid_strategy !== "LOWEST_COST_WITHOUT_CAP" ? `
-      <div class="field" data-ms="adv" style="margin-top:8px;"><label>Bid amount (₦) <span style="font-weight:400;color:var(--muted);">(max you'll pay per optimization event)</span></label>
-        <input type="number" min="1" step="1" value="${row.bid_amount_naira || ""}" placeholder="e.g. 500" onchange="bvUpdateAdSetRow(${i}, 'bid_amount_naira', this.value)">
-      </div>` : ""}
-    </div>
-  `;
-}
-
-function bvRenderAdSetRows() {
-  const wrap = document.getElementById("adSetRows");
-  if (!wrap) return;
-  const totalBudget = bvAdSetRows.reduce((s, r) => s + (Number(r.budget_naira) || 0), 0);
-  // Optimization goal is a real choice for a website-destination ad; WhatsApp
-  // ads are always optimized for CONVERSATIONS -- Meta requires that for
-  // Click-to-WhatsApp under Sales, not something ai-auto-launch-tests can
-  // override no matter what's picked here (see its own comment on this).
-  const isWhatsappDest = document.querySelector('input[name="f_destination"]:checked')?.value === "whatsapp";
-
-  // WhatsApp ads are always Sales/Conversations under the hood (a real Meta
-  // requirement for Click-to-WhatsApp) no matter what's picked in the
-  // objective select -- lock it visibly instead of letting the user choose
-  // something ai-auto-launch-tests will silently override.
-  const objSelect = document.getElementById("f_objective");
-  const objNote = document.getElementById("f_objectiveNote");
-  const destNow = document.querySelector('input[name="f_destination"]:checked')?.value || "whatsapp";
-  if (objSelect) {
-    objSelect.disabled = isWhatsappDest || destNow === "form";
-    if (isWhatsappDest) objSelect.value = "OUTCOME_SALES";
-    if (destNow === "form") objSelect.value = "OUTCOME_LEADS";
-    // Messenger / Instagram chats can only be Sales, Leads or Engagement.
-    const chatOnly = destNow === "messenger" || destNow === "instagram";
-    for (const o of objSelect.options) o.hidden = chatOnly && !["OUTCOME_SALES", "OUTCOME_LEADS", "OUTCOME_ENGAGEMENT"].includes(o.value);
-    if (chatOnly && ["OUTCOME_TRAFFIC", "OUTCOME_AWARENESS"].includes(objSelect.value)) objSelect.value = "OUTCOME_SALES";
-  }
-  if (objNote) {
-    objNote.textContent = isWhatsappDest
-      ? "WhatsApp ads are always Sales/Conversations — Meta requires this for Click-to-WhatsApp."
-      : destNow === "form" ? "Instant form ads are always Leads: people fill a form without leaving Facebook or Instagram."
-      : (destNow === "messenger" || destNow === "instagram") ? "Chat ads can be Sales, Leads or Engagement." : "";
-  }
-
-  wrap.innerHTML = bvAdSetRows.map((row, i) => bvAdSetCardHtml(row, i, isWhatsappDest)).join("") + `
-    <div data-ms="who budget adv" style="margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-g" style="width:auto;padding:6px 12px;font-size:12px;" onclick="bvOpenDuplicateAdSetModal()">⧉ Duplicate ad set…</button>
-      <button type="button" class="btn btn-g" style="width:auto;padding:6px 12px;font-size:12px;" onclick="bvOpenAdSetListModal()">☰ View all ad sets (${bvAdSetRows.length})</button>
-      <span style="font-size:11px;color:var(--muted);">${bvAdSetRows.length} ad set${bvAdSetRows.length === 1 ? "" : "s"} will launch • ₦${totalBudget.toLocaleString()}/day total</span>
-    </div>`;
-  bvRenderBuilderSummary();
-  bvRefreshAdSetEdit();
-  bvRefreshAdSetList();
-  bvRenderAdTabs();
-  bvScheduleReach();
-  bvDraftSoon();
 }

@@ -59,6 +59,30 @@ async function getCaller(req, admin) {
   } catch  {}
   return null;
 }
+// Which Meta token may read this ad account's Pages and datasets.
+// An account added with "Continue with Facebook" is read ONLY with that person's own login -- never Revora's
+// shared token, so they see exactly what they connected. Accounts shared with Revora's Business (no Facebook
+// login) keep using the shared token. Returns null when a Facebook-login account has no working login left.
+async function tokenFor(account, adAccountId) {
+  if (!account.meta_connection_id && account.connected_via !== "oauth") return META_ACCESS_TOKEN;
+  const works = (c)=>c?.status === "active" && !!c.access_token && c.company_id === account.company_id;
+  const fields = "id, access_token, status, company_id, discovered_ad_accounts";
+  if (account.meta_connection_id) {
+    const { data } = await supabase.from("meta_connections").select(fields).eq("id", account.meta_connection_id).maybeSingle();
+    if (works(data)) return data.access_token;
+  }
+  if (!account.media_buyer_id) return null;
+  // Reconnecting replaces the old login: move the account to the buyer's newer one, if it shared this ad account.
+  const { data: newer } = await supabase.from("meta_connections").select(fields).eq("media_buyer_id", account.media_buyer_id).eq("company_id", account.company_id).eq("status", "active").order("connected_at", {
+    ascending: false
+  });
+  const hit = (newer ?? []).find((c)=>works(c) && (c.discovered_ad_accounts ?? []).some((a)=>String(a.account_id) === adAccountId));
+  if (!hit) return null;
+  await supabase.from("ad_accounts").update({
+    meta_connection_id: hit.id
+  }).eq("id", account.id);
+  return hit.access_token;
+}
 Deno.serve(async (req)=>{
   if (req.method === "OPTIONS") {
     return new Response("ok", {
@@ -72,9 +96,6 @@ Deno.serve(async (req)=>{
   if (req.method !== "POST") return json({
     error: "POST only"
   }, 405);
-  if (!META_ACCESS_TOKEN) return json({
-    error: "META_ACCESS_TOKEN secret is not set yet in Supabase."
-  }, 500);
   try {
     const caller = await getCaller(req, supabase);
     if (!caller) return json({
@@ -94,9 +115,16 @@ Deno.serve(async (req)=>{
     // turned every Graph URL below into a dead endpoint. Pull just the
     // digits out instead of trusting whatever got stored.
     const metaAdAccountId = String(accountRow.meta_ad_account_id).trim().replace(/^act_/, "").match(/\d+/)?.[0] || String(accountRow.meta_ad_account_id).trim().replace(/^act_/, "");
+    const token = await tokenFor(accountRow, metaAdAccountId);
+    if (token === null) return json({
+      error: "The Facebook login for this ad account is no longer active. Click Continue with Facebook, share this ad account, then try again."
+    }, 400);
+    if (!token) return json({
+      error: "META_ACCESS_TOKEN secret is not set yet in Supabase."
+    }, 500);
     const [pagesRes, pixelsRes] = await Promise.all([
-      fetch(`${META_GRAPH_BASE}/act_${metaAdAccountId}/promote_pages?fields=id,name&access_token=${META_ACCESS_TOKEN}`).then((r)=>r.json()),
-      fetch(`${META_GRAPH_BASE}/act_${metaAdAccountId}/adspixels?fields=id,name&access_token=${META_ACCESS_TOKEN}`).then((r)=>r.json())
+      fetch(`${META_GRAPH_BASE}/act_${metaAdAccountId}/promote_pages?fields=id,name&access_token=${encodeURIComponent(token)}`).then((r)=>r.json()),
+      fetch(`${META_GRAPH_BASE}/act_${metaAdAccountId}/adspixels?fields=id,name&access_token=${encodeURIComponent(token)}`).then((r)=>r.json())
     ]);
     if (pagesRes.error) return json({
       error: `Couldn't reach this ad account's pages: ${pagesRes.error.message}`,
@@ -123,7 +151,7 @@ Deno.serve(async (req)=>{
     // isn't a failure for the rest of the pages.
     const pagesWithWhatsapp = await Promise.all(pages.map(async (p)=>{
       try {
-        const r = await fetch(`${META_GRAPH_BASE}/${p.id}?fields=whatsapp_number&access_token=${META_ACCESS_TOKEN}`).then((r)=>r.json());
+        const r = await fetch(`${META_GRAPH_BASE}/${p.id}?fields=whatsapp_number&access_token=${encodeURIComponent(token)}`).then((r)=>r.json());
         return {
           ...p,
           whatsapp_number: r.whatsapp_number || null

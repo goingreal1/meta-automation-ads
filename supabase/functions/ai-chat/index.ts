@@ -1037,35 +1037,48 @@ async function copyAdByHand(adId, targetAdsetId, token, status, igUserId = null)
   return na.id;
 }
 const isEnhancementError = (r)=>/standard.?enhancement|deprecat|instagram account/i.test(String(r?.error?.error_user_msg || "") + " " + String(r?.error?.message || ""));
-async function duplicateObject(body, p) {
-  const level = body?.level === "adset" ? "adset" : "ad";
-  const objectId = String(body?.object_id ?? "");
-  if (!/^\d+$/.test(objectId)) throw new Error("Invalid id.");
-  let q = supabase.from("ad_accounts").select("id, meta_connection_id, media_buyer_id, ig_user_id").eq("id", String(body?.ad_account_id ?? "")).eq("company_id", p.companyId);
-  if (p.role === "buyer") q = q.eq("media_buyer_id", p.mediaBuyerId);
-  const { data: acct } = await q.maybeSingle();
-  if (!acct) throw new Error("That ad account is not yours.");
-  const token = await tokenForAccount(acct, p.companyId);
+const COPY_NAMING = JSON.stringify({
+  rename_suffix: " - Copy"
+});
+const metaWhy = (r)=>String(r?.error?.error_user_msg || r?.error?.message || "could not duplicate").slice(0, 200);
+// The item (and the place the copy goes) must live in the chosen ad account: the token alone does not prove that.
+async function mustBeInAccount(id, accountId, token) {
+  const o = await graphJson("GET", id, {
+    fields: "account_id"
+  }, token);
+  if (String(o.account_id) !== accountId) throw new Error("That item is not in this ad account.");
+}
+// One copy of one ad or ad set. parentId puts it in another ad set / campaign; empty keeps it beside the original.
+async function copyAdOrAdSet(level, objectId, parentId, startLive, token, igUserId) {
   const form = new URLSearchParams({
     access_token: token,
-    status_option: body?.start_paused === false ? "INHERITED_FROM_SOURCE" : "PAUSED"
+    status_option: startLive ? "INHERITED_FROM_SOURCE" : "PAUSED",
+    rename_options: COPY_NAMING
   });
   if (level === "adset") form.set("deep_copy", "true");
+  if (parentId) form.set(level === "adset" ? "campaign_id" : "adset_id", parentId);
   const r = await fetch(`${GRAPH}/${objectId}/copies`, {
     method: "POST",
     body: form
   }).then((x)=>x.json()).catch(()=>null);
   let newId = null;
-  const status = body?.start_paused === false ? "ACTIVE" : "PAUSED";
+  let status = startLive ? "ACTIVE" : "PAUSED";
   if (r && isEnhancementError(r)) {
+    // The hand-made copy must also keep what was off in the original switched off.
+    const sourceOn = async (id)=>(await graphJson("GET", id, {
+        fields: "status"
+      }, token)).status === "ACTIVE";
+    if (startLive && !await sourceOn(objectId)) status = "PAUSED";
     // Fallback: copy by hand without the retired field.
-    if (level === "ad") newId = await copyAdByHand(objectId, null, token, status, acct.ig_user_id || null);
+    if (level === "ad") newId = await copyAdByHand(objectId, parentId, token, status, igUserId);
     else {
       const sf = new URLSearchParams({
         access_token: token,
         status_option: "PAUSED",
-        deep_copy: "false"
+        deep_copy: "false",
+        rename_options: COPY_NAMING
       });
+      if (parentId) sf.set("campaign_id", parentId);
       const sr = await fetch(`${GRAPH}/${objectId}/copies`, {
         method: "POST",
         body: sf
@@ -1073,17 +1086,87 @@ async function duplicateObject(body, p) {
       newId = sr?.copied_adset_id || sr?.ad_object_ids?.[0]?.copied_id || null;
       if (!newId) throw new Error("Meta: " + String(sr?.error?.error_user_msg || sr?.error?.message || "could not duplicate").slice(0, 200));
       const ads = await graphJson("GET", `${objectId}/ads`, {
-        fields: "id",
+        fields: "id,status",
         limit: "50"
       }, token);
-      for (const a of ads.data ?? [])await copyAdByHand(a.id, newId, token, status, acct.ig_user_id || null);
+      for (const a of ads.data ?? [])await copyAdByHand(a.id, newId, token, startLive && a.status === "ACTIVE" ? "ACTIVE" : "PAUSED", igUserId);
       if (status === "ACTIVE") await graphJson("POST", newId, {
         status: "ACTIVE"
       }, token).catch(()=>{});
     }
   } else {
-    if (!r || r.error) throw new Error("Meta: " + (r?.error?.error_user_msg || r?.error?.message || "could not duplicate").slice(0, 200));
+    if (!r || r.error) throw new Error("Meta: " + metaWhy(r));
     newId = r.copied_ad_id || r.copied_adset_id || r.ad_object_ids?.[0]?.copied_id || null;
+  }
+  return newId;
+}
+// A whole campaign: copy the shell, then each ad set (with its ads) into it. Meta refuses big one-step deep copies.
+// The new campaign stays paused until everything is inside, so a half-made copy can never spend.
+async function copyCampaign(campaignId, startLive, token, igUserId) {
+  const sets = await graphJson("GET", `${campaignId}/adsets`, {
+    fields: "id,name,status",
+    limit: "200"
+  }, token);
+  if (sets.paging?.next) throw new Error("This campaign has more than 200 ad sets. Copy it in Ads Manager.");
+  const source = await graphJson("GET", campaignId, {
+    fields: "status"
+  }, token);
+  const r = await fetch(`${GRAPH}/${campaignId}/copies`, {
+    method: "POST",
+    body: new URLSearchParams({
+      access_token: token,
+      status_option: "PAUSED",
+      deep_copy: "false",
+      rename_options: COPY_NAMING
+    })
+  }).then((x)=>x.json()).catch(()=>null);
+  const newId = r?.copied_campaign_id || r?.ad_object_ids?.[0]?.copied_id || null;
+  if (!newId) throw new Error("Meta: " + metaWhy(r));
+  const failed = [];
+  for (const s of sets.data ?? []){
+    try {
+      await copyAdOrAdSet("adset", s.id, newId, startLive, token, igUserId);
+    } catch (e) {
+      failed.push(`"${s.name}": ${e.message}`);
+    }
+  }
+  if (failed.length) throw new Error(`The new campaign was made and left paused, but ${failed.length} ad set(s) could not be copied into it. Check it before turning it on. ${failed.join(" | ").slice(0, 300)}`);
+  if (startLive && source.status === "ACTIVE") await graphJson("POST", newId, {
+    status: "ACTIVE"
+  }, token);
+  return newId;
+}
+async function duplicateObject(body, p) {
+  const level = [
+    "campaign",
+    "adset",
+    "ad"
+  ].includes(body?.level) ? body.level : null;
+  if (!level) throw new Error("Choose a campaign, ad set or ad to duplicate.");
+  const objectId = String(body?.object_id ?? "");
+  if (!/^\d+$/.test(objectId)) throw new Error("Invalid id.");
+  const parentId = level !== "campaign" && body?.target_id ? String(body.target_id) : null;
+  if (parentId && !/^\d+$/.test(parentId)) throw new Error("Invalid place for the copy.");
+  const copies = Math.min(Math.max(Math.floor(Number(body?.copies) || 1), 1), 5);
+  let q = supabase.from("ad_accounts").select("id, meta_ad_account_id, meta_connection_id, media_buyer_id, ig_user_id").eq("id", String(body?.ad_account_id ?? "")).eq("company_id", p.companyId);
+  if (p.role === "buyer") q = q.eq("media_buyer_id", p.mediaBuyerId);
+  const { data: acct } = await q.maybeSingle();
+  if (!acct) throw new Error("That ad account is not yours.");
+  const token = await tokenForAccount(acct, p.companyId);
+  const accountId = String(acct.meta_ad_account_id).replace(/^act_/, "");
+  await mustBeInAccount(objectId, accountId, token);
+  if (parentId) await mustBeInAccount(parentId, accountId, token);
+  const startLive = body?.start_paused === false;
+  const newIds = [];
+  let stopped = null;
+  for(let i = 0; i < copies; i++){
+    try {
+      newIds.push(level === "campaign" ? await copyCampaign(objectId, startLive, token, acct.ig_user_id || null) : await copyAdOrAdSet(level, objectId, parentId, startLive, token, acct.ig_user_id || null));
+    } catch (e) {
+      if (!newIds.length) throw e;
+      stopped = e.message;
+      break;
+    }
   }
   await supabase.from("ad_kill_log").insert({
     company_id: p.companyId,
@@ -1095,10 +1178,13 @@ async function duplicateObject(body, p) {
     source: "ai_chat",
     reason: "Duplicated by the AI media buyer after the person tapped it"
   }).then(()=>{}, ()=>{});
+  const how = startLive ? "Copied with the same on/off settings as the original." : "Copied as paused. Turn it on when you are ready.";
   return {
     ok: true,
-    new_id: newId,
-    note: "Copied as paused. Turn it on when you are ready."
+    new_id: newIds[0],
+    new_ids: newIds,
+    note: stopped ? `Made ${newIds.length} of ${copies} copies. ${stopped}` : how,
+    partial: !!stopped
   };
 }
 async function planAction(body, p) {

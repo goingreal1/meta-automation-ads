@@ -32,7 +32,7 @@ function bvSettingsSections(isAdmin) {
   const pro = ["owner", "admin", "buyer"].includes(r);
   return [
     ...(phone ? [] : [{ id: "accounts", group: "Connections", label: "Ad accounts" }]),
-    ...(!phone && pro ? [{ id: "pages", group: "Connections", label: "Pages & pixels" }] : []),
+    ...(!phone && pro ? [{ id: "pages", group: "Connections", label: "Pages and datasets" }] : []),
     { id: "domains", group: "Connections", label: "Domains" },
     ...(BV_SHOW_WHATSAPP && pro ? [{ id: "whatsapp", group: "Connections", label: "WhatsApp" }] : []),
     ...(pro ? [{ id: "aiapps", group: "Connections", label: "AI apps" }] : []),
@@ -137,6 +137,8 @@ async function renderSettings(el) {
     <div class="set-body" id="setBody" data-active="${bvSettingsSec}">
 
     ${oauthToast ? `<div class="msg ${oauthToast.ok ? "ok" : "err"}" style="display:block;margin-bottom:14px;">${oauthToast.ok ? "✅" : "❌"} ${escH(oauthToast.detail)}</div>` : ""}
+
+    ${["owner", "admin", "buyer"].includes(window.myProfile?.role) ? '<div class="panel" data-sec="accounts" id="fbConnectPanel"></div>' : ""}
 
     ${accountsList.length ? `<div class="set-group" data-sec="accounts">
       <div class="set-lbl">Your ad accounts</div>
@@ -304,6 +306,7 @@ async function renderSettings(el) {
     </div></div>`;
   bvSettingsWire();
   try { window.rvSettingsPolish && window.rvSettingsPolish(); } catch (e) {}
+  try { window.rvSettingsRedesign && window.rvSettingsRedesign({ isAdmin, buyers }); } catch (e) { console.error("Settings redesign:", e); }
   bvUpdateAppBar();
   bvRenderSetupSlot();
   bvRenderTransferNames();

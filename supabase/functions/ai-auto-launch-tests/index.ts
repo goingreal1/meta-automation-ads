@@ -676,10 +676,34 @@ const VALID_BILLING_EVENTS = [
   "IMPRESSIONS",
   "LINK_CLICKS"
 ];
+// Settings picked per ad set in the campaign builder (Meta Marketing API: Ad Set reference and Promoted Object reference).
+const CONVERSION_EVENTS = ["PURCHASE", "ADD_TO_CART", "INITIATED_CHECKOUT", "ADD_PAYMENT_INFO", "ADD_TO_WISHLIST", "CONTENT_VIEW", "SEARCH", "LEAD", "COMPLETE_REGISTRATION", "CONTACT", "SCHEDULE", "SUBMIT_APPLICATION", "SUBSCRIBE", "START_TRIAL"];
+const attributionWindow = (event_type, window_days)=>({
+    event_type,
+    window_days
+  });
+// "standard" (or nothing) sends no attribution_spec, so Meta uses its own setting.
+const ATTRIBUTION_SPECS = {
+  click1: [attributionWindow("CLICK_THROUGH", 1)],
+  click7: [attributionWindow("CLICK_THROUGH", 7)],
+  click1_view1: [attributionWindow("CLICK_THROUGH", 1), attributionWindow("VIEW_THROUGH", 1)],
+  click7_view1: [attributionWindow("CLICK_THROUGH", 7), attributionWindow("VIEW_THROUGH", 1)]
+};
+// Meta's customer lifecycle strategy (ad_set_goal.type): 0 = all audiences, 2 = leave out existing customers.
+const LIFECYCLE_GOAL_TYPE = {
+  broad: 0,
+  new_customers: 2
+};
+const idList = (list)=>(Array.isArray(list) ? list : []).filter((x)=>/^\d+$/.test(String(x?.id))).map((x)=>({
+      id: String(x.id)
+    }));
 const VALID_WEBSITE_OPTIMIZATION_GOALS = [
   "OFFSITE_CONVERSIONS",
   "LINK_CLICKS",
-  "LANDING_PAGE_VIEWS"
+  "LANDING_PAGE_VIEWS",
+  "VALUE",
+  "IMPRESSIONS",
+  "REACH"
 ];
 const VALID_DEVICE_PLATFORMS = [
   "mobile",
@@ -853,8 +877,16 @@ const OBJECTIVE_CONFIG = {
 };
 const VALID_OBJECTIVES = Object.keys(OBJECTIVE_CONFIG);
 // Special ad categories (housing, employment, financial products): Meta requires the campaign to declare them.
-// A plan's category (ai_plans.plan.special_ad_category) wins; otherwise the product's default (products.special_ad_category) is used.
+// A plan's category (ai_plans.plan.special_ad_category) wins, then the one chosen in the campaign builder
+// (creative_assets.special_ad_category), then the product's default (products.special_ad_category).
 const SPECIAL_CATEGORIES = [
+  "HOUSING",
+  "EMPLOYMENT",
+  "FINANCIAL_PRODUCTS_SERVICES",
+  "ISSUES_ELECTIONS_POLITICS"
+];
+// Meta limits who these can target. Politics is declared too, but does not carry these targeting limits.
+const TARGETING_LIMITED_CATEGORIES = [
   "HOUSING",
   "EMPLOYMENT",
   "FINANCIAL_PRODUCTS_SERVICES"
@@ -1083,6 +1115,12 @@ async function buildTargetingFromConfig(config, destinationType, restricted = fa
       advantage_audience: 0
     };
   }
+  // The person's own audiences and languages. With Advantage+ on, Meta treats included audiences as a suggestion.
+  const included = idList(config.custom_audiences), excluded = idList(config.excluded_custom_audiences);
+  if (included.length) targeting.custom_audiences = included;
+  if (excluded.length) targeting.excluded_custom_audiences = excluded;
+  const locales = (Array.isArray(config.locales) ? config.locales : []).map((x)=>Number(x?.key)).filter((n)=>Number.isInteger(n) && n > 0);
+  if (locales.length) targeting.locales = locales;
   if (restricted) {
     // Special ad categories: Meta fixes age 18-65, all genders, no detailed targeting and a wide city radius.
     targeting.age_min = 18;
@@ -1125,8 +1163,10 @@ function buildAdSetPayload(opts) {
   else if (opts.objective === "OUTCOME_ENGAGEMENT") payload.destination_type = "ON_POST";
   else if (opts.destinationType === "website" && (opts.objective === "OUTCOME_SALES" || opts.objective === "OUTCOME_LEADS")) payload.destination_type = "WEBSITE";
   if (opts.destinationType === "website" && opts.objective === "OUTCOME_SALES" && opts.lifecycle !== "none") payload.ad_set_goal = {
-    type: 0
+    type: LIFECYCLE_GOAL_TYPE[opts.lifecycle] ?? 0
   };
+  const attribution = ATTRIBUTION_SPECS[opts.attribution];
+  if (attribution) payload.attribution_spec = attribution;
   if (opts.budgetType === "abo") {
     payload.daily_budget = Math.round(opts.budgetNaira * 100);
   }
@@ -1264,7 +1304,12 @@ async function launchAdSetGroup(supabase, creativeGroup) {
     // Special ad category: the plan's own choice wins, then the product's default, otherwise none.
     const planCat = String(planMeta?.special_ad_category ?? "").toUpperCase();
     const prodCat = String(creative.products?.special_ad_category ?? "").toUpperCase();
-    const specialCategory = SPECIAL_CATEGORIES.includes(planCat) ? planCat : SPECIAL_CATEGORIES.includes(prodCat) ? prodCat : null;
+    const chosenCat = String(creative.special_ad_category ?? "").toUpperCase();
+    const specialCategory = [
+      planCat,
+      chosenCat,
+      prodCat
+    ].find((c)=>SPECIAL_CATEGORIES.includes(c)) ?? null;
     if (destinationType === "instagram" && !igUserId) {
       const msg = `Creative ${creative.id} is set to Instagram messages but this ad account has no Instagram account linked.`;
       console.error(msg);
@@ -1313,7 +1358,8 @@ async function launchAdSetGroup(supabase, creativeGroup) {
       const planSet = planMeta?.adsets?.[cfg0.sort_order ?? idx];
       const cfg = {
         ...cfg0,
-        lifecycle: planSet?.lifecycle === "none" ? "none" : "broad"
+        // a plan's "none" leaves it blank; otherwise the builder's choice, and "all audiences" when nothing was chosen
+        lifecycle: planSet?.lifecycle === "none" ? "none" : cfg0.lifecycle === "new_customers" ? "new_customers" : "broad"
       };
       if (currency !== "NGN") {
         const amt = Number(planSet?.budget_naira);
@@ -1378,7 +1424,8 @@ async function launchAdSetGroup(supabase, creativeGroup) {
       campaignPayload.daily_budget = Math.round(totalBudgetNaira * 100);
       campaignPayload.bid_strategy = VALID_BID_STRATEGIES.includes(adSetConfigs[0]?.bid_strategy) ? adSetConfigs[0].bid_strategy : REAL_BID_STRATEGY;
     } else {
-      campaignPayload.is_adset_budget_sharing_enabled = false;
+      // ad set budgets stay fixed unless the builder asked Meta to share them between ad sets
+      campaignPayload.is_adset_budget_sharing_enabled = creative.budget_sharing === true;
     }
     const campaignRes = await fetch(`${META_GRAPH_BASE}/act_${accountId}/campaigns`, {
       method: "POST",
@@ -1498,7 +1545,7 @@ async function launchAdSetGroup(supabase, creativeGroup) {
     const createdAdSets = [];
     const adSetErrors = [];
     for (const config of adSetConfigs){
-      const targeting = await buildTargetingFromConfig(config, destinationType, !!specialCategory);
+      const targeting = await buildTargetingFromConfig(config, destinationType, TARGETING_LIMITED_CATEGORIES.includes(specialCategory));
       const label = config.label;
       if (targeting?.error) {
         console.error(`Ad set "${label}" skipped:`, targeting.error);
@@ -1521,7 +1568,11 @@ async function launchAdSetGroup(supabase, creativeGroup) {
             budgetNaira: Number(config.budget_naira || 5e3),
             budgetType,
             targeting,
-            promotedObject,
+            // the pixel event chosen for this ad set (website campaigns only)
+            promotedObject: destinationType === "website" && promotedObject?.pixel_id && CONVERSION_EVENTS.includes(config.conversion_event) ? {
+              ...promotedObject,
+              custom_event_type: config.conversion_event
+            } : promotedObject,
             optimizationGoal,
             bidStrategy,
             bidAmountNaira: config.bid_amount_naira ? Number(config.bid_amount_naira) : null,
@@ -1529,6 +1580,7 @@ async function launchAdSetGroup(supabase, creativeGroup) {
             destinationType,
             objective: campaignObjective,
             lifecycle: config.lifecycle,
+            attribution: destinationType === "website" ? config.attribution : null,
             status: liveStatus,
             startTime,
             endTime

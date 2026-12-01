@@ -8,6 +8,26 @@ const cpAlive = (r) => !["DELETED", "ARCHIVED"].includes(r.effective_status);
 // Meta names a duplicate "<name> – Copy" (and "– Copy 2"); that is the only signal we have, so it is only used as a label.
 const cpCopy = (n) => { const m = String(n || "").match(/[–—-]\s*copy(?:\s*(\d+))?\s*$/i); return m ? (m[1] ? "COPY " + m[1] : "COPY") : ""; };
 const cpName = (n) => String(n || "").replace(/\s*[–—-]\s*copy(?:\s*\d+)?\s*$/i, "") || String(n || "");
+// Like Meta: every copy sits directly under its original (in the same list), oldest first. Meta tells us what each copy was made
+// from (source_id), so renaming a copy does not move it. The "– Copy" name is only the fallback for copies Meta gives no source for.
+function cpUnderOriginals(list, rec = (x) => x, parentOf = () => "") {
+  const key = (r, n) => parentOf(r) + "|" + String(n || "").trim().toLowerCase(), byName = new Map(), byId = new Map();
+  list.forEach((x) => { const r = rec(x); byId.set(r.id, x); if (!cpCopy(r.name) && !byName.has(key(r, r.name))) byName.set(key(r, r.name), x); });
+  const rootOf = (n) => { let s = String(n || ""); while (cpCopy(s)) { const next = cpName(s); if (next === s) break; s = next; } return s; };
+  const madeFrom = (x) => {
+    const r = rec(x), src = r.source_id ? byId.get(r.source_id) : null;
+    if (src && src !== x && parentOf(rec(src)) === parentOf(r)) return src;
+    if (r.source_id || !cpCopy(r.name)) return null;
+    return byName.get(key(r, rootOf(r.name))) || null;
+  };
+  const kids = new Map(), top = [];
+  list.forEach((x) => { const from = madeFrom(x); if (!from) { top.push(x); return; } if (!kids.has(from)) kids.set(from, []); kids.get(from).push(x); });
+  const made = (x) => String(rec(x).created_time || "") + "|" + String((cpCopy(rec(x).name).match(/\d+/) || [1])[0]).padStart(4, "0");
+  const out = [], seen = new Set();
+  const add = (x) => { if (seen.has(x)) return; seen.add(x); out.push(x); (kids.get(x) || []).sort((p, q) => made(p).localeCompare(made(q))).forEach(add); };
+  top.forEach(add); list.forEach(add);
+  return out;
+}
 const cpDot = (r) => { const c = amStatusWord(r.effective_status || r.status)[1]; return c === "active" ? "" : (c === "paused" || c === "off") ? "p" : c === "rejected" ? "b" : "w"; };
 const cpPillClass = (c) => ({ active: "ok", paused: "", off: "", pending: "warn", watch: "warn", rejected: "bad" }[c] ?? "");
 const cpMoney = (n) => "₦" + ovShort(n || 0);
@@ -20,9 +40,10 @@ function cpGroups() {
   sets.forEach((s) => { const k = campIds.has(s.campaign_id) ? s.campaign_id : "__none"; if (!byCamp.has(k)) byCamp.set(k, []); byCamp.get(k).push(s); });
   ads.forEach((a) => { if (!bySet.has(a.adset_id)) bySet.set(a.adset_id, []); bySet.get(a.adset_id).push(a); });
   const order = (a, b) => (b.status === "ACTIVE") - (a.status === "ACTIVE") || (b.spend || 0) - (a.spend || 0);
-  let groups = camps.map((c) => ({ c, sets: (byCamp.get(c.id) || []).sort(order) })).sort((x, y) => order(x.c, y.c));
+  bySet.forEach((list, k) => bySet.set(k, cpUnderOriginals(list)));
+  let groups = cpUnderOriginals(camps.map((c) => ({ c, sets: cpUnderOriginals((byCamp.get(c.id) || []).sort(order)) })).sort((x, y) => order(x.c, y.c)), (g) => g.c);
   const loose = byCamp.get("__none") || [];
-  if (loose.length) groups.push({ c: { id: "__none", name: "Ad sets without a campaign", status: "PAUSED", effective_status: "PAUSED", spend: loose.reduce((t, s) => t + (s.spend || 0), 0), __none: true }, sets: loose.sort(order) });
+  if (loose.length) groups.push({ c: { id: "__none", name: "Ad sets without a campaign", status: "PAUSED", effective_status: "PAUSED", spend: loose.reduce((t, s) => t + (s.spend || 0), 0), __none: true }, sets: cpUnderOriginals(loose.sort(order)) });
   if (q) {
     groups = groups.map((g) => {
       const campHit = hit(g.c);
@@ -131,6 +152,7 @@ function cpDetailHtml() {
     <div class="rv-row rv-hdr"><div style="min-width:0"><h2>${escH(cpCopy(r.name) ? cpName(r.name) : r.name)}${cpCopy(r.name) ? ` <span class="rv-cp2">${cpCopy(r.name)}</span>` : ""}</h2><div class="rv-row" style="margin-top:8px;flex-wrap:wrap">${busy ? '<span class="spin"></span>' : cpStatusPill(r)}${r.daily_budget ? `<span class="rv-mut3">${fN(r.daily_budget)} a day</span>` : ""}</div></div><div class="rv-sp"></div>
     ${real ? `<div class="rv-act">${l !== "ads" || true ? `<label class="switch am-sw" title="${on ? "Pause on Meta" : "Turn on in Meta"}"><input type="checkbox" ${on ? "checked" : ""} ${busy ? "disabled" : ""} onchange="amSwitch('${lvl}','${r.id}',this)"><span class="sw-track"></span></label>` : ""}
       <button type="button" class="rv-btn s" onclick="cpDuplicate('${l}','${r.id}')">Duplicate</button>
+      <button type="button" class="rv-btn s" onclick="cpRename('${l}','${r.id}')">Rename</button>
       ${l === "ads" && typeof JYC !== "undefined" && JYC.map[r.id] ? `<button type="button" class="rv-btn s" onclick="jyAdPanel('${r.id}')">Visitors (${JYC.map[r.id].n})</button>` : ""}${l === "ads" ? `<button type="button" class="rv-btn s" onclick="amOpenMsgEdit('${r.id}')">Edit message</button>` : `<button type="button" class="rv-btn s" onclick="cpEditBudget('${l}','${r.id}')">Edit budget</button>`}
       <a class="rv-btn s" href="${escH(cpMetaUrl(l, r.id))}" target="_blank" rel="noopener">Open on Meta</a></div>` : ""}</div></div>
     <div class="rv-tabs">${tabs.map((t) => `<a class="${CP.tab === t[0] ? "on" : ""}" onclick="cpTab('${t[0]}')">${t[1]}</a>`).join("")}</div><div style="padding-top:18px">${body}</div>`;
@@ -165,19 +187,48 @@ async function cpSaveBudget(l, id) {
   const res = await amCall({ action: "set_budget", ad_account_id: activeAccountId, level: l === "campaigns" ? "campaign" : "adset", object_id: id, daily_budget: v, reason: "Edited in the dashboard" });
   if (res && res.ok) { const r = amFind(cpL[l], id); if (r) r.daily_budget = v; bvToast("Budget updated on Meta."); amDraw(); amQuietRefresh(); } else bvToast(res?.error || "Meta did not accept that change.", "err");
 }
-function cpDuplicate(l, id) {
+function cpRename(l, id) {
   const f = cpFindSel(); if (!f) return;
-  bvModal("Duplicate " + (cpL[l] === "adset" ? "ad set" : cpL[l]), `<div style="font-size:13px;color:var(--text2);margin-bottom:12px"><b>${escH(f.r.name)}</b><br>A copy is made on Meta, with everything inside it.</div>
+  const word = cpL[l] === "adset" ? "ad set" : cpL[l];
+  bvModal("Rename " + word, `<div class="field"><label>Name</label><input type="text" id="cpNewName" maxlength="255" value="${escH(f.r.name)}"></div>
+    <div style="font-size:12.5px;color:var(--text2)">The new name is saved on Meta too.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-g" onclick="bvCloseModal()">Cancel</button><button class="btn btn-a" id="cpRenameGo" onclick="cpSaveName('${l}','${id}')">Save name</button></div>`);
+}
+async function cpSaveName(l, id) {
+  const name = String(document.getElementById("cpNewName")?.value || "").trim(), b = document.getElementById("cpRenameGo");
+  if (!name) { bvToast("Type a name.", "err"); return; }
+  if (b) { b.disabled = true; b.textContent = "Saving…"; }
+  const res = await sbFn("ads-manager", { action: "rename", ad_account_id: activeAccountId, level: cpL[l], object_id: id, name }).catch((e) => ({ error: e.message }));
+  bvCloseModal();
+  if (res && res.ok) { const r = amFind(cpL[l], id); if (r) r.name = res.name; bvToast("Name saved on Meta."); amDraw(); amQuietRefresh(); } else bvToast(res?.error || "Meta did not accept the new name.", "err");
+}
+function cpDuplicate(l, id) {
+  const f = cpFindSel(), d = am.data; if (!f) return;
+  const word = cpL[l] === "adset" ? "ad set" : cpL[l], r = f.r;
+  // where an ad set or ad copy can go: beside the original, or inside another campaign / ad set of this account
+  const campName = (cid) => d.campaigns.find((c) => c.id === cid)?.name || "";
+  const places = l === "adsets" ? d.campaigns.filter((c) => cpAlive(c) && c.id !== r.campaign_id).map((c) => [c.id, c.name])
+    : l === "ads" ? d.adsets.filter((s) => cpAlive(s) && s.id !== r.adset_id).map((s) => [s.id, [campName(s.campaign_id), s.name].filter(Boolean).join(" › ")]) : [];
+  const parentWord = l === "adsets" ? "campaign" : "ad set";
+  const inside = l === "campaigns" ? "Its ad sets and ads are copied too." : l === "adsets" ? "Its settings and ads are copied too." : "The same ad is copied.";
+  bvModal("Duplicate " + word, `<div style="font-size:13px;color:var(--text2);margin-bottom:12px"><b>${escH(r.name)}</b><br>${inside} The copy keeps the original's Meta settings.</div>
+    ${places.length ? `<div class="field"><label>Where should the copy go?</label><select id="cpDupTo"><option value="">Same ${parentWord}, under the original</option>${places.map(([v, n]) => `<option value="${escH(v)}">${escH(n)}</option>`).join("")}</select></div>` : ""}
+    <div class="field"><label>Number of copies</label><select id="cpDupN">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n}</option>`).join("")}</select></div>
     <label class="rv-opt"><input type="radio" name="cpDup" value="paused" checked> <span><b>Start paused</b><small>Safe. Nothing spends until you turn it on.</small></span></label>
-    <label class="rv-opt"><input type="radio" name="cpDup" value="live"> <span><b>Start live</b><small>The copy begins delivering right away.</small></span></label>
+    <label class="rv-opt"><input type="radio" name="cpDup" value="live"> <span><b>Same on/off as the original</b><small>Anything that is on in the original starts delivering, and spending, right away.</small></span></label>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-g" onclick="bvCloseModal()">Cancel</button><button class="btn btn-a" id="cpDupGo" onclick="cpDoDuplicate('${l}','${id}')">Duplicate</button></div>`);
 }
 async function cpDoDuplicate(l, id) {
   const f = cpFindSel(), live = document.querySelector('input[name="cpDup"]:checked')?.value === "live", b = document.getElementById("cpDupGo");
+  const target = document.getElementById("cpDupTo")?.value || "", copies = Number(document.getElementById("cpDupN")?.value || 1);
   if (b) { b.disabled = true; b.textContent = "Duplicating…"; }
-  const res = await sbFn("ai-chat", { action: "duplicate", ad_account_id: activeAccountId, level: cpL[l], object_id: id, object_name: f?.r?.name || "", start_paused: !live }).catch((e) => ({ error: e.message }));
+  const res = await sbFn("ai-chat", { action: "duplicate", ad_account_id: activeAccountId, level: cpL[l], object_id: id, object_name: f?.r?.name || "", start_paused: !live, copies, ...(target ? { target_id: target } : {}) }).catch((e) => ({ error: e.message }));
   bvCloseModal();
-  if (res && res.ok) { bvToast("Duplicated on Meta" + (live ? "." : " (paused).")); amFetch(); } else bvToast(res?.error || "Meta did not accept the copy.", "err");
+  if (res && res.ok) {
+    const n = (res.new_ids || [res.new_id]).length;
+    if (res.partial) bvToast(res.note, "err"); else bvToast((n > 1 ? n + " copies made on Meta" : "Duplicated on Meta") + (live ? "." : " (paused)."));
+    amFetch();
+  } else { bvToast(res?.error || "Meta did not accept the copy.", "err"); amFetch(); }
 }
 
 
