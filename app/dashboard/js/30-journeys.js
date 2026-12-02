@@ -1,5 +1,5 @@
 // ── Journeys: every visit to your pages, which Meta ad it came from, what the visitor did, and the replay. ──
-const JY = { filter: "all", ad: "", days: 7, rows: [], projects: [], names: {}, timer: null };
+const JY = { filter: "all", ad: "", days: 7, rows: [], projects: [], names: {}, timer: null, showBots: false };
 const JYC = { loaded: false, map: {} };            // per-ad visit counts for the campaign screen: { adId: {n, o} }
 const jyFmt = (s) => { s = Math.round(Number(s) || 0); return s >= 60 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : s + "s"; };
 const jyClock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
@@ -66,6 +66,20 @@ function jyCss2() {
   const st = document.createElement("style"); st.id = "jyCss2";
   st.textContent = `
   .jy-sum{display:none}
+  .jy-head .jy-sel,.jy-head .jy-btn,#jyAd{width:auto!important;flex:none}.jy-head>div:first-child{flex:1}
+  .jy-tile{border-radius:16px;padding:14px 16px}.jy-tile em{display:block;margin:2px 0 0!important;font-size:12px!important}
+  .jy-bn{display:flex;align-items:center;gap:12px;background:#fff7e6;border:1px solid #f0dcae;border-radius:14px;padding:12px 16px;margin-bottom:14px;flex-wrap:wrap}
+  .jy-bn i{font-style:normal;width:36px;height:36px;border-radius:11px;background:#fbe6b5;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+  .jy-bn p{flex:1;min-width:220px;margin:0;font-size:13.5px;line-height:1.45;color:#5c4a14}.jy-bn p b{color:#3d2f08}
+  .jy-bb{height:34px;padding:0 14px;border-radius:9px;border:1.5px solid #d6bd7e;background:#fff;font-weight:700;font-size:13px;color:#5c4a14;cursor:pointer;font-family:inherit}
+  .jy-st{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;background:#eef0f3;color:#6b6a63;white-space:nowrap}
+  .jy-st.ord{background:#e1f8ea;color:#12843d}.jy-st.form{background:#fff0d6;color:#9a5b00}.jy-st.cta{background:#e7f0fe;color:#1565d8}.jy-st.bot{background:#f3e6e6;color:#a33a3a}
+  .jy-ov2{position:fixed;inset:0;z-index:100001;background:rgba(10,10,9,.45);display:flex;align-items:flex-end;justify-content:center}
+  .jy-sh2{background:var(--panel,#fff);color:var(--text,#14130f);width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:8px 18px 20px;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+  .jy-gr2{width:38px;height:5px;border-radius:3px;background:#d6d1c4;margin:0 auto 12px}.jy-sh2 h3{margin:0 0 8px;font-size:20px}.jy-sh2 p{font-size:13.5px;line-height:1.5;color:var(--text2,#55524a);margin:0 0 12px}
+  .jy-ru{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border,#e7e3da)}.jy-ru b{display:block;font-size:14.5px}.jy-ru span{font-size:12.5px;color:var(--muted,#8c887c)}.jy-ru>div{flex:1}.jy-ru em{font-style:normal;font-size:20px;font-weight:800}
+  .jy-n2{margin-top:10px!important}
+  @media(min-width:701px){.jy-ov2{align-items:center}.jy-sh2{border-radius:22px}}
   .jy-r{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--panel,#fff);border-bottom:1px solid #f0ede6;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .jy-r:active{background:var(--panel2,#faf9f7)}
   .jy-av{width:42px;height:42px;border-radius:99px;display:flex;align-items:center;justify-content:center;flex:none;background:#efece5;color:#55524a;font-size:14px;font-weight:700}
@@ -102,7 +116,7 @@ async function renderJourneys(c) {
   c.innerHTML = `<div class="rv-ui jy"><div class="jy-head"><div><h2>Journeys</h2><div class="sub">Every visit to your pages, traced back to the Meta ad. Recordings are kept 60 days. Typed text is never recorded.</div></div>
     <select class="jy-sel" id="jyDays"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option><option value="60">60 days</option></select>
     <button class="jy-btn" id="jySetup">+ Connect a website</button></div>
-    <div class="jy-tiles" id="jyTiles"></div><div class="jy-sum" id="jySum"></div><div class="jy-chips" id="jyTop"></div><div id="jyList"><div class="jy-empty"><span class="spin"></span> Loading…</div></div></div>`;
+    <div class="jy-tiles" id="jyTiles"></div><div class="jy-sum" id="jySum"></div><div id="jyBots"></div><div class="jy-chips" id="jyTop"></div><div id="jyList"><div class="jy-empty"><span class="spin"></span> Loading…</div></div></div>`;
   const dd = document.getElementById("jyDays"); dd.value = String(JY.days); dd.onchange = () => { JY.days = Number(dd.value); jyLoad(); };
   document.getElementById("jySetup").onclick = () => jySetup();
   await jyLoad();
@@ -130,31 +144,56 @@ async function jyNames(ids) {
 }
 async function jyLoad() {
   const [rows, projects] = await Promise.all([
-    sbQuery("site_sessions", `select=*&started_at=gte.${jyRange()}&order=started_at.desc&limit=500`).catch(() => []),
+    sbQuery("site_sessions", `select=*&started_at=gte.${jyRange()}&order=started_at.desc&limit=1000`).catch(() => []),
     sbQuery("rec_projects", "select=*&order=created_at.desc").catch(() => []),
   ]);
   JY.rows = rows || []; JY.projects = projects || [];
   await jyNames(JY.rows.flatMap((r) => [r.meta_ad_id, r.meta_campaign_id]));
   jyDraw();
 }
+const jyIsIdle = (r) => !(Number(r.clicks) || 0) && !(Number(r.max_scroll) || 0);
+const jyIsAd = (r) => !!(r.meta_ad_id || r.fbclid);
+// What the visitor did, in one word: the strongest thing first.
+function jyStatus(r) {
+  if (r.is_bot) return { t: "Bot", c: "bot" };
+  if (r.ordered) return { t: "Ordered", c: "ord" };
+  if (r.form_started) return { t: "Started the form", c: "form" };
+  if (Number(r.cta_clicks) > 0) return { t: "Tapped Order now", c: "cta" };
+  if (jyIsIdle(r) && Number(r.duration_s) <= 3) return { t: "Left in seconds", c: "quick" };
+  return { t: "Read only", c: "read" };
+}
 function jyFiltered() {
   const f = JY.filter;
-  return JY.rows.filter((r) => (!JY.ad || r.meta_ad_id === JY.ad) && (f === "all" || (f === "live" && jyLive(r)) || (f === "order" && r.ordered) || (f === "mobile" && r.device === "mobile") || (f === "ad" && r.meta_ad_id)));
+  return JY.rows.filter((r) => (!JY.ad || r.meta_ad_id === JY.ad) && (f === "bots" ? r.is_bot : (JY.showBots || !r.is_bot)) &&
+    (f === "all" || f === "bots" || (f === "live" && jyLive(r)) || (f === "order" && r.ordered) || (f === "form" && r.form_started) || (f === "quick" && jyIsIdle(r) && Number(r.duration_s) <= 3) || (f === "mobile" && r.device === "mobile") || (f === "ad" && jyIsAd(r))));
 }
 function jyRowHtml(r) {
-  const pills = (jyLive(r) ? '<span class="jy-pill live">LIVE</span>' : "") + (r.ordered ? '<span class="jy-pill ord">ORDERED</span>' : "");
+  const stt = jyStatus(r);
+  const pills = (jyLive(r) ? '<span class="jy-pill live">LIVE</span>' : "") + '<span class="jy-st ' + stt.c + '"' + (r.is_bot && r.bot_reason ? ' title="' + escH(r.bot_reason) + '"' : "") + ">" + stt.t + "</span>";
   const pl = r.placement ? " · " + escH(jyNice(r.placement)) : "";
   const btn = r.has_recording ? `<button class="jy-btn soft" data-w="${r.id}">▶ Watch</button>` : `<button class="jy-btn soft" data-w="${r.id}" style="opacity:.8">Details</button>`;
   return { pills, pl, btn };
 }
 function jyDraw() {
   const top = document.getElementById("jyTop"), list = document.getElementById("jyList"), tiles = document.getElementById("jyTiles"); if (!top || !list) return;
-  const all = JY.rows, live = all.filter(jyLive).length, ord = all.filter((r) => r.ordered).length, avg = all.length ? all.reduce((t, r) => t + (r.duration_s || 0), 0) / all.length : 0;
-  tiles.innerHTML = `<div class="jy-tile"><small>LIVE NOW</small><b style="color:#12843d">${live}</b></div><div class="jy-tile"><small>VISITS</small><b>${all.length}</b></div>
-    <div class="jy-tile"><small>AVG TIME ON PAGE</small><b>${jyFmt(avg)}</b></div><div class="jy-tile"><small>ORDERED</small><b>${ord}<em>${all.length ? (ord / all.length * 100).toFixed(1) + "%" : ""}</em></b></div>`;
-  const sm = document.getElementById("jySum"); if (sm) sm.innerHTML = `${live ? `<b>● ${live} live now</b> · ` : ""}${all.length} visit${all.length === 1 ? "" : "s"}${ord ? ` · ${ord} order${ord === 1 ? "" : "s"} (${(ord / all.length * 100).toFixed(1)}%)` : ""}`;
+  const everyone = JY.rows, bots = everyone.filter((r) => r.is_bot), all = everyone.filter((r) => !r.is_bot);
+  const live = all.filter(jyLive).length, ord = all.filter((r) => r.ordered).length, fromAds = all.filter(jyIsAd).length, form = all.filter((r) => r.form_started).length;
+  const pc = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "");
+  tiles.innerHTML = `<div class="jy-tile"><small>REAL VISITORS</small><b>${all.length}</b><em>${live ? "● " + live + " live now" : "not bots"}</em></div>
+    <div class="jy-tile"><small>FROM YOUR ADS</small><b>${fromAds}</b><em>${pc(fromAds, all.length)} of real</em></div>
+    <div class="jy-tile"><small>STARTED THE FORM</small><b>${form}</b><em>${pc(form, all.length)} of real</em></div>
+    <div class="jy-tile"><small>ORDERED</small><b>${ord}</b><em>${pc(ord, all.length)} of real</em></div>`;
+  const sm = document.getElementById("jySum"); if (sm) sm.innerHTML = `${live ? `<b>● ${live} live now</b> · ` : ""}${all.length} real visit${all.length === 1 ? "" : "s"}${ord ? ` · ${ord} order${ord === 1 ? "" : "s"}` : ""}`;
+  const bn = document.getElementById("jyBots");
+  if (bn) bn.innerHTML = bots.length
+    ? `<div class="jy-bn"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#9a6a00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16.5h6"/></svg></i><p><b>${bots.length} bot visit${bots.length === 1 ? "" : "s"} ${JY.showBots ? "shown" : "hidden"} (${pc(bots.length, everyone.length)} of ${everyone.length}).</b> Visits from data centres, automated browsers, and visits with no location that did nothing. Nothing is deleted.</p>
+      <button type="button" class="jy-bb" id="jyBotTog">${JY.showBots ? "Hide them" : "Show them"}</button><button type="button" class="jy-bb" id="jyBotWhy">How we decide</button></div>`
+    : "";
+  const bt = document.getElementById("jyBotTog"); if (bt) bt.onclick = () => { JY.showBots = !JY.showBots; if (!JY.showBots && JY.filter === "bots") JY.filter = "all"; jyDraw(); };
+  const bw = document.getElementById("jyBotWhy"); if (bw) bw.onclick = () => jyBotInfo(bots);
   const adIds = [...new Set(all.map((r) => r.meta_ad_id).filter(Boolean))];
-  const F = [["all", "All"], ["live", "Live now" + (live ? " (" + live + ")" : "")], ["order", "Ordered"], ["mobile", "Mobile"], ["ad", "From ads"]];
+  const nQuick = all.filter((r) => jyIsIdle(r) && Number(r.duration_s) <= 3).length;
+  const F = [["all", "All real visits"], ["live", "Live now" + (live ? " (" + live + ")" : "")], ["ad", "From ads"], ["form", "Started the form"], ["order", "Ordered"], ["quick", "Left in seconds" + (nQuick ? " (" + nQuick + ")" : "")], ["mobile", "Mobile"]].concat(JY.showBots && bots.length ? [["bots", "Bots (" + bots.length + ")"]] : []);
   top.innerHTML = F.map(([k, l]) => `<button class="jy-chip${JY.filter === k ? " on" : ""}" data-f="${k}">${l}</button>`).join("") +
     (adIds.length ? `<select class="jy-sel" id="jyAd" style="padding:7px 12px;border-radius:99px"><option value="">All ads</option>${adIds.map((a) => `<option value="${a}"${JY.ad === a ? " selected" : ""}>${escH(JY.names[a] || "Ad " + a)}</option>`).join("")}</select>` : "");
   top.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { JY.filter = b.dataset.f; jyDraw(); }));
@@ -170,11 +209,25 @@ function jyDraw() {
     const k = dayKey(r.started_at), g = k === todayK ? "Today" : k === yestK ? "Yesterday" : new Date(r.started_at).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "long", day: "numeric", month: "long" });
     const head = g !== lastG ? `<div class="jy-grp">${escH(g.toUpperCase())}</div>` : ""; lastG = g;
     const live = jyLive(r), cls = live ? "live" : r.ordered ? "ord" : "", ic = r.ordered ? "₦" : "▶", dev = r.device === "mobile" ? "Phone" : r.device === "tablet" ? "Tablet" : "Computer";
-    const st = live ? '<b class="live">● Live</b>' : r.ordered ? '<b class="ord">Ordered</b>' : `<small>${jyAgo(r.started_at)}</small>`;
+    const stt = jyStatus(r), st = live ? '<b class="live">● Live</b>' : r.ordered ? '<b class="ord">Ordered</b>' : `<b class="jy-st ${stt.c}" style="display:inline-block">${stt.t}</b><small>${jyAgo(r.started_at)}</small>`;
     return head + `<div class="jy-r" data-w="${r.id}"><div class="jy-av ${cls}">${ic}</div><div class="jy-rm"><div class="jy-rt">${escH(jySource(r))}</div><div class="jy-rs">${escH(jyWhere(r))} · ${dev}${r.placement ? " · " + escH(jyNice(r.placement)) : ""} · ${jyFmt(r.duration_s)}</div></div><div class="jy-rr">${st}<small>${r.max_scroll}%${r.clicks ? " · " + r.clicks + (r.clicks === 1 ? " tap" : " taps") : ""}</small></div></div>`;
   }).join("");
   list.innerHTML = `<div class="jy-tbl"><div class="jy-tr jy-th"><span>SOURCE AD</span><span>WHERE</span><span>TIME</span><span>SCROLL</span><span>TAPS</span><span></span></div>${desk}</div><div class="jy-m">${mob}</div>`;
   list.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => jyOpenVisit(b.dataset.w)));
+}
+
+function jyBotInfo(bots) {
+  const by = {}; (bots || []).forEach((r) => { by[r.bot_reason || "Other"] = (by[r.bot_reason || "Other"] || 0) + 1; });
+  const ov = document.createElement("div"); ov.className = "jy-ov2";
+  ov.innerHTML = `<div class="jy-sh2"><div class="jy-gr2"></div><h3>How we decide what is a bot</h3>
+    <p>A visit is marked as a bot only when it did nothing (no scrolling, no taps) <b>and</b> one of these is true. Visits that did something are never hidden, and ad clicks are not trusted just because they carry an ad ID.</p>
+    <div class="jy-ru"><div><b>Known bot browser</b><span>The browser says it is a crawler, a scanner or an automated tool.</span></div><em>${by["Known bot browser"] || 0}</em></div>
+    <div class="jy-ru"><div><b>Data centre</b><span>The visit came from a server farm city such as Ashburn, Boardman or Dallas.</span></div><em>${by["Data centre"] || 0}</em></div>
+    <div class="jy-ru"><div><b>No location and no activity</b><span>No country could be found, nothing was done, and the visit lasted 5 seconds or less.</span></div><em>${by["No location and no activity"] || 0}</em></div>
+    <p class="jy-n2">A real person who opens the page and leaves in 2 seconds is <b>not</b> hidden. They show as "Left in seconds". Nothing is deleted: use "Show them" to look at any of these visits.</p>
+    <button type="button" class="jy-btn" style="width:100%;margin-top:6px" data-x>Got it</button></div>`;
+  ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest("[data-x]")) ov.remove(); });
+  document.body.appendChild(ov);
 }
 
 // ── What happened: a plain-words timeline built from the recording itself (no AI needed). ──
