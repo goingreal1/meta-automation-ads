@@ -251,6 +251,7 @@ async function render() {
     if      (activeTab === "overview")  await renderOverview(c);
     else if (activeTab === "wallet")    await renderWallet(c);
     else if (activeTab === "o2c")       await renderO2C(c);
+    else if (activeTab === "insights")  await renderInsights(c);
     else if (activeTab === "journeys")  await renderJourneys(c);
     else if (activeTab === "bookings")  await renderOrdersHub(c, "bookings");
     else if (activeTab === "housing")   await renderOrdersHub(c, "housing");
