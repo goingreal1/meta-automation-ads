@@ -1787,17 +1787,54 @@ input,select,textarea{font:inherit}
     $("#cdwReset").style.display = $("#cdwApply").style.display = t === "html" ? "" : "none";
     $("#cdwFoot").innerHTML = t === "html"
       ? "<span><b>Apply</b> (or Ctrl+Enter) puts your code on the page. You can undo it.</span><span>The block stays editable from the right panel afterwards.</span>"
-      : "<span>The styles this block uses. To add your own CSS, use <b>Custom CSS for this page</b> in the Advanced tab, or a &lt;style&gt; tag in the HTML.</span>";
+      : "<span>The styles the page applies to this block and what is inside it (read only).</span><span>To add your own CSS, use <b>Custom CSS for this page</b> in the Advanced tab, or a &lt;style&gt; tag in the HTML.</span>";
+  }
+
+  /* The styles the page really applies to a block and the blocks inside it (read from the canvas), for the CSS tab. */
+  function blockCss(c) {
+    var el = null; try { el = c.getEl(); } catch (e) {}
+    if (!el || !el.ownerDocument) return "";
+    var doc = el.ownerDocument, out = [], seen = {};
+    function hit(sel) {
+      return String(sel).split(",").some(function (x) {
+        x = x.trim(); if (!x || /gjs-/.test(x) || /^(\*|html|body|:root)$/i.test(x) || /^(\*|html|body):/i.test(x)) return false;
+        try { return el.matches(x) || !!el.querySelector(x); } catch (e) { return false; }
+      });
+    }
+    function decls(body) {
+      var out = [], cur = "", depth = 0, q = "";
+      for (var i = 0; i < body.length; i++) {
+        var ch = body[i];
+        if (q) { cur += ch; if (ch === q && body[i - 1] !== "\\") q = ""; continue; }
+        if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+        if (ch === "(") depth++; if (ch === ")") depth--;
+        if (ch === ";" && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ""; } else cur += ch;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+    function fmt(r) {
+      var m = /^([^{]+)\{([\s\S]*)\}\s*$/.exec(r.cssText); if (!m) return r.cssText;
+      return m[1].trim().replace(/,\s*/g, ",\n") + " {\n" + decls(m[2]).map(function (d) { return "  " + d + ";"; }).join("\n") + "\n}";
+    }
+    function scan(rules, into) {
+      Array.prototype.forEach.call(rules, function (r) {
+        if (r.type === 1 && r.selectorText && hit(r.selectorText)) { var t = fmt(r); if (!seen[t] || into !== out) { into.push(t); } if (into === out) seen[t] = 1; }
+        else if (r.type === 4) { var inner = []; scan(r.cssRules, inner); if (inner.length) out.push("@media " + r.conditionText + " {\n" + inner.join("\n\n").replace(/^/gm, "  ") + "\n}"); }
+      });
+    }
+    Array.prototype.forEach.call(doc.styleSheets, function (ss) { try { scan(ss.cssRules, out); } catch (e) { /* a style sheet from another site cannot be read */ } });
+    return out.join("\n\n");
   }
   function openCodeDrawer(c) {
     var ed = S.editor; c = c || ed.getSelected();
     if (!c) { toast("Click a block on the page first, then press Code"); return; }
     var html = ""; try { html = c.toHTML(); } catch (e) { html = c.getInnerHTML ? c.getInnerHTML() : ""; }
-    var css = ""; try { css = ed.getCss({ component: c }) || ""; } catch (e) {}
+    var css = ""; try { css = blockCss(c); } catch (e) {}
     cdw.comp = c; cdw.orig = prettyHtml(html);
     var nm = ""; try { nm = c.getName ? c.getName() : ""; } catch (e) {}
     $("#cdwName").textContent = nm || c.get("tagName") || "Block";
-    $("#cdwBox").value = cdw.orig; $("#cdwCss").value = css.trim() || "/* This block has no styles of its own. */";
+    $("#cdwBox").value = cdw.orig; $("#cdwCss").value = css.trim() || "/* No styles found for this block. */";
     cdwTab("html"); $("#cdw").classList.add("on"); setTimeout(function () { var bx = $("#cdwBox"); bx.focus(); bx.setSelectionRange(0, 0); bx.scrollTop = 0; }, 30);
   }
   function applyCodeDrawer() {
