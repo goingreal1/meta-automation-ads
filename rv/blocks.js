@@ -427,6 +427,7 @@
     add("carousel", "Image slider", "Media", I.image, '<div class="rv-car">' + [1, 2, 3, 4, 5].map(function () { return '<div><img src="' + PH + '" alt=""></div>'; }).join("") + "</div>", { widget: true });
     add("map", "Map", "Media", I.map, '<div class="rv-map" data-q="Ikeja, Lagos, Nigeria">' + mapEmbed("Ikeja, Lagos, Nigeria") + "</div>", { widget: true });
     add("embed", "Custom HTML / embed", "Media", I.code, '<div class="rv-custom" data-rv-html="1"><div class="rv-note">Custom HTML area. Paste your HTML, a form, a widget or any embed in the “HTML code” box on the right.</div></div>', { widget: true });
+    add("codeblock", "Code block (your HTML + CSS)", "Code", I.code, '<div class="my-block" data-rv-codeblock="1">Write your HTML here. Press the Code button to edit it.</div>', { widget: true });
 
     /* Bold sales page (headline-first, image-led, big red order buttons) */
     var CTA = "🛒 CLICK HERE TO ORDER NOW !!!";

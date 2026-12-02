@@ -265,6 +265,19 @@ input,select,textarea{font:inherit}
 #gate{position:fixed;inset:0;background:var(--bg);z-index:4900;display:none;align-items:center;justify-content:center;padding:30px;text-align:center}
 #gate .in{max-width:340px}#gate h2{margin:0 0 10px;font-size:20px}#gate p{color:var(--tx2);margin:0 0 20px}
 .copyrow{display:flex;gap:8px}.copyrow input{flex:1}
+
+/* Edit as code: the code of any block, in a drawer at the bottom */
+.cdw{position:fixed;left:0;right:0;bottom:0;height:min(340px,48vh);background:#14161c;border-top:1px solid var(--line2);border-radius:16px 16px 0 0;box-shadow:0 -16px 40px rgba(0,0,0,.4);z-index:1800;display:none;flex-direction:column;color:#d7d9e0}
+.cdw.on{display:flex}
+.cdw .ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2a2d36;flex-wrap:wrap}
+.cdw .ch b{font-size:14px;color:#fff}.cdw .ch small{color:#8a8fa0;font-size:12px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdw .ct{display:flex;gap:4px;margin-left:8px}.cdw .ct button{padding:6px 13px;border-radius:8px;border:0;background:transparent;color:#8a8fa0;font-weight:600;font-size:13px;cursor:pointer}.cdw .ct button.on{background:#262a34;color:#fff}
+.cdw .sp{flex:1}.cdw .cb2{height:32px;padding:0 14px;border-radius:8px;font-weight:700;font-size:13px;border:1.5px solid #3a3e4a;background:transparent;color:#d7d9e0;cursor:pointer}.cdw .cb2.a{background:var(--ac,#1877F2);border-color:var(--ac,#1877F2);color:#fff}
+.cdw textarea{flex:1;width:100%;border:0;outline:0;resize:none;background:#14161c;color:#d7d9e0;padding:12px 16px;font:12.5px/1.7 ui-monospace,"JetBrains Mono",Menlo,monospace;tab-size:2;white-space:pre}
+.cdw .cf{padding:8px 16px;border-top:1px solid #2a2d36;font-size:12px;color:#8a8fa0;display:flex;gap:16px;flex-wrap:wrap}
+.cdw .cf b{color:#8fe0a8;font-weight:600}
+.cdw .cl2{padding:8px 16px 0;font-size:12px;font-weight:700;color:#d7d9e0}.cdw .cl2 small{font-weight:500;color:#8a8fa0;margin-left:8px}.cdw .cl2 code{background:#262a34;padding:1px 5px;border-radius:4px}
+#cdwCssUser{flex:1.2}#cdwCss{flex:1;color:#9aa0b0}
 </style>
 </head>
 <body>
@@ -426,6 +439,20 @@ input,select,textarea{font:inherit}
   <span class="grow" style="flex:1"></span><button class="btn" id="pvClose">Close preview</button></div>
   <div class="stage"><iframe id="pvFrame" title="Preview" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
 
+<div class="cdw" id="cdw" role="dialog" aria-label="Edit as code">
+  <div class="ch"><b>Code</b><small id="cdwName"></small>
+    <div class="ct"><button type="button" class="on" data-ct="html">HTML</button><button type="button" data-ct="css">CSS</button></div>
+    <div class="sp"></div><button type="button" class="cb2" id="cdwReset">Reset</button><button type="button" class="cb2 a" id="cdwApply">Apply</button>
+    <button type="button" class="cb2" id="cdwClose" aria-label="Close" title="Close">&#10005;</button></div>
+  <textarea id="cdwBox" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <div id="cdwCssWrap" style="display:none;flex:1;min-height:0;flex-direction:column">
+    <div class="cl2">Your CSS for this block <small>Write normal CSS, or just settings like <code>background: #fff3cd;</code>. It only affects this block.</small></div>
+    <textarea id="cdwCssUser" spellcheck="false" autocapitalize="off" placeholder="/* examples */&#10;background: #fff3cd;&#10;.rv-h2 { color: #c2410c; }"></textarea>
+    <div class="cl2">Design styles on this block <small>read only</small></div>
+    <textarea id="cdwCss" spellcheck="false" readonly></textarea>
+  </div>
+  <div class="cf" id="cdwFoot"><span><b>Apply</b> (or Ctrl+Enter) puts your code on the page. You can undo it.</span><span>The block stays editable from the right panel afterwards.</span></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="/rv/upload.js"></script>
@@ -725,6 +752,7 @@ input,select,textarea{font:inherit}
   function afterInsert(c) {
     var ed = S.editor; ed.select(c);
     setTimeout(function () { try { var el = c.getEl(); el && el.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }, 60);
+    if (c.getAttributes()["data-rv-codeblock"]) { c.removeAttributes("data-rv-codeblock"); return openCodeDrawer(c); }
     if (c.is("rv-html")) return openCode(c);
     if (c.getAttributes()["data-rv-new"]) return askPicCount(c);
     setTab("R", "content");
@@ -1139,7 +1167,7 @@ input,select,textarea{font:inherit}
     insertBlock(b, pk.ref, pk.mode);
   }
   // extra words people search for (e.g. "paragraph" finds the Text widget)
-  var SYN = { text: "paragraph body description write copy sentence story", heading: "title headline header h1 h2", button: "link cta click order", image: "photo picture banner logo", video: "youtube vimeo film", checklist: "list bullets benefits ticks", "notice box": "alert note warning highlight", "order form": "checkout form buy", section: "background row block area" };
+  var SYN = { code: "html css paste custom write developer script style", text: "paragraph body description write copy sentence story", heading: "title headline header h1 h2", button: "link cta click order", image: "photo picture banner logo", video: "youtube vimeo film", checklist: "list bullets benefits ticks", "notice box": "alert note warning highlight", "order form": "checkout form buy", section: "background row block area" };
   function hay(el) { var t = el.textContent.toLowerCase(), k = Object.keys(SYN); for (var i = 0; i < k.length; i++) if (t.indexOf(k[i]) > -1) t += " " + SYN[k[i]]; return t; }
   function filterPicker(q) {
     q = q.trim().toLowerCase();
@@ -1171,6 +1199,7 @@ input,select,textarea{font:inherit}
     var tb = c.get("toolbar"); if (!Array.isArray(tb) || tb.some(function (t) { return t.id === "rv-up"; })) return;
     c.set("toolbar", [
       { id: "rv-add", label: "+", attributes: { title: "Add a widget below" }, command: function () { var s = S.editor.getSelected(); openPicker(s && placeable(s), "after"); } },
+      { id: "rv-code", label: "&lt;/&gt;", attributes: { title: "Edit as code" }, command: function () { openCodeDrawer(S.editor.getSelected()); } },
       { id: "rv-up", label: "▲", attributes: { title: "Move up" }, command: function () { moveSel(-1); } },
       { id: "rv-down", label: "▼", attributes: { title: "Move down" }, command: function () { moveSel(1); } }
     ].concat(tb.map(function (t) {
@@ -1206,7 +1235,7 @@ input,select,textarea{font:inherit}
   }
   function F(label, inner, hint) { return '<div class="fld"><label>' + label + "</label>" + inner + (hint ? "<small>" + hint + "</small>" : "") + "</div>"; }
   function addRow(c) {
-    return '<div class="addrow"><button data-add="before">+ Above</button><button data-add="after">+ Below</button>' + (canInside(c) ? '<button data-add="inside">+ Inside</button>' : "") + "</div>";
+    return '<div class="addrow"><button data-add="before">+ Above</button><button data-add="after">+ Below</button>' + (canInside(c) ? '<button data-add="inside">+ Inside</button>' : "") + '</div><button type="button" class="btn" data-editcode style="width:100%;margin:0 0 12px">&lt;/&gt; Edit as code</button>';
   }
   function renderContent() {
     var ed = S.editor, c = ed.getSelected(), box = $("#rvContent"), kind = kindOf(c);
@@ -1331,6 +1360,7 @@ input,select,textarea{font:inherit}
   }
   function wireContent(box, c, kind) {
     var ed = S.editor, deb;
+    $$("[data-editcode]", box).forEach(function (b) { b.onclick = function () { openCodeDrawer(c); }; });
     $$("[data-add]", box).forEach(function (b) { b.onclick = function () { openPicker(placeable(c) && b.dataset.add !== "inside" ? placeable(c) : c, b.dataset.add); }; });
     function on(sel, ev, fn) { $$(sel, box).forEach(function (n) { n.addEventListener(ev, function () { fn(n); }); }); }
     on('[data-f="text"]', "input", function (n) { var html = n.dataset.html === "1"; c.components(html ? n.value : esc(n.value).replace(/\n/g, "<br>")); });
@@ -1739,6 +1769,151 @@ input,select,textarea{font:inherit}
     };
     $("#ovPlug").classList.add("on");
   }
+
+
+  /* ---- Edit as code: the code of any selected block, in a drawer ---- */
+  var cdw = { comp: null, orig: "" };
+  var CD_BLK = /^(section|div|ul|ol|li|p|h[1-6]|header|footer|article|aside|nav|main|table|thead|tbody|tr|td|th|form|figure|figcaption|blockquote|details|summary|hr|style)$/i;
+  var CD_VOID = /^(img|input|br|hr|meta|link|source|area|col|embed|param|track|wbr)$/i;
+  function prettyHtml(html) {
+    html = String(html || ""); if (/<script/i.test(html)) return html;
+    var parts = html.split(/(<[^>]+>)/).filter(function (x) { return x !== ""; }), out = [], d = 0, line = "";
+    function pad() { return new Array(Math.max(d, 0) + 1).join("  "); }
+    function flush() { if (line.trim()) out.push(pad() + line.trim()); line = ""; }
+    parts.forEach(function (p) {
+      var m = /^<(\/?)([a-z][a-z0-9-]*)/i.exec(p);
+      if (!m || !CD_BLK.test(m[2])) { line += p; return; }
+      var close = m[1] === "/", self = CD_VOID.test(m[2]) || /\/>$/.test(p);
+      flush();
+      if (close) { d--; out.push(pad() + p); } else { out.push(pad() + p); if (!self) d++; }
+    });
+    flush(); return out.join("\n");
+  }
+  function cdwTab(t) {
+    $$("#cdw [data-ct]").forEach(function (b) { b.classList.toggle("on", b.dataset.ct === t); });
+    $("#cdwBox").style.display = t === "html" ? "" : "none"; $("#cdwCssWrap").style.display = t === "css" ? "flex" : "none";
+    $("#cdwFoot").innerHTML = t === "html"
+      ? "<span><b>Apply</b> (or Ctrl+Enter) puts your code on the page. You can undo it.</span><span>The block stays editable from the right panel afterwards.</span>"
+      : "<span><b>Apply</b> saves your CSS with the page. Your CSS is added only to this block.</span><span>Use <b>&amp;</b> or plain settings for the block itself, and normal selectors for things inside it.</span>";
+  }
+  /* Your CSS for a block: scoped to the block's id, saved with the page, replaced (not stacked) every time you Apply. */
+  function scopeCss(text, sc) {
+    var t = String(text || "").trim(); if (!t) return "";
+    if (!/[{}]/.test(t)) t = "& {" + t + "}";
+    t = t.replace(/(^|[\s,{};])(&|this)(?=[\s,{.:\[#>+~]|$)/g, "$1.rvself");
+    var st = document.createElement("style"); st.textContent = t; document.head.appendChild(st);
+    var sheet = st.sheet, out = [];
+    function pre(sel) {
+      return String(sel).split(",").map(function (x) { x = x.trim(); if (!x) return ""; if (/^\.rvself/.test(x)) return sc + x.replace(/^\.rvself/, ""); return /^[.#\[:]/.test(x) ? sc + x + ", " + sc + " " + x : sc + " " + x; }).filter(Boolean).join(", ");
+    }
+    function walk(rules, into) {
+      Array.prototype.forEach.call(rules, function (r) {
+        if (r.type === 1) into.push(pre(r.selectorText) + " { " + r.style.cssText + " }");
+        else if (r.type === 4) { var inner = []; walk(r.cssRules, inner); into.push("@media " + r.conditionText + " { " + inner.join(" ") + " }"); }
+      });
+    }
+    try { walk(sheet.cssRules, out); } finally { st.remove(); }
+    return out.join("\n");
+  }
+  /* Each block's own CSS lives in the page's "Custom CSS" (Advanced tab) in a labelled section, so it is saved and published with the page and you can see it there. */
+  var BLK_RE = /\/\* rv-block:(\w+) src=([^*]*?) \*\/[\s\S]*?\/\* \/rv-block:\1 \*\/\n?/g;
+  function blockKey(c, make) {
+    var k = (c.getAttributes() || {})["data-rvb"];
+    if (!k && make) { k = "b" + Math.random().toString(36).slice(2, 8); c.addAttributes({ "data-rvb": k }); }
+    return k || "";
+  }
+  function getBlockCss(k) {
+    if (!k) return ""; var out = "", m; BLK_RE.lastIndex = 0;
+    while ((m = BLK_RE.exec(customCss))) if (m[1] === k) { try { out = decodeURIComponent(m[2]); } catch (e) { out = ""; } }
+    return out;
+  }
+  function setBlockCss(c, text) {
+    text = String(text || "").trim();
+    var k = blockKey(c, !!text); if (!k) return;
+    var base = customCss.replace(BLK_RE, function (all, id) { return id === k ? "" : all; }).replace(/\s+$/, "");
+    if (text) base += (base ? "\n\n" : "") + "/* rv-block:" + k + " src=" + encodeURIComponent(text) + " */\n" + scopeCss(text, '[data-rvb="' + k + '"]') + "\n/* /rv-block:" + k + " */\n";
+    customCss = base; $("#customCss").value = customCss; applyCanvasTheme(); markDirty();
+  }
+
+  /* The styles the page really applies to a block and the blocks inside it (read from the canvas), for the CSS tab. */
+  function blockCss(c) {
+    var el = null; try { el = c.getEl(); } catch (e) {}
+    if (!el || !el.ownerDocument) return "";
+    var doc = el.ownerDocument, out = [], seen = {};
+    function hit(sel) {
+      return String(sel).split(",").some(function (x) {
+        x = x.trim(); if (!x || /gjs-/.test(x) || /^(\*|html|body|:root)$/i.test(x) || /^(\*|html|body):/i.test(x)) return false;
+        try { return el.matches(x) || !!el.querySelector(x); } catch (e) { return false; }
+      });
+    }
+    function decls(body) {
+      var out = [], cur = "", depth = 0, q = "";
+      for (var i = 0; i < body.length; i++) {
+        var ch = body[i];
+        if (q) { cur += ch; if (ch === q && body[i - 1] !== "\\") q = ""; continue; }
+        if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+        if (ch === "(") depth++; if (ch === ")") depth--;
+        if (ch === ";" && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ""; } else cur += ch;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    }
+    function fmt(r) {
+      var m = /^([^{]+)\{([\s\S]*)\}\s*$/.exec(r.cssText); if (!m) return r.cssText;
+      return m[1].trim().replace(/,\s*/g, ",\n") + " {\n" + decls(m[2]).map(function (d) { return "  " + d + ";"; }).join("\n") + "\n}";
+    }
+    function scan(rules, into) {
+      Array.prototype.forEach.call(rules, function (r) {
+        if (r.type === 1 && r.selectorText && hit(r.selectorText)) { var t = fmt(r); if (!seen[t] || into !== out) { into.push(t); } if (into === out) seen[t] = 1; }
+        else if (r.type === 4) { var inner = []; scan(r.cssRules, inner); if (inner.length) out.push("@media " + r.conditionText + " {\n" + inner.join("\n\n").replace(/^/gm, "  ") + "\n}"); }
+      });
+    }
+    Array.prototype.forEach.call(doc.styleSheets, function (ss) { try { scan(ss.cssRules, out); } catch (e) { /* a style sheet from another site cannot be read */ } });
+    return out.join("\n\n");
+  }
+  function openCodeDrawer(c) {
+    var ed = S.editor; c = c || ed.getSelected();
+    if (!c) { toast("Click a block on the page first, then press Code"); return; }
+    var html = ""; try { html = c.toHTML(); } catch (e) { html = c.getInnerHTML ? c.getInnerHTML() : ""; }
+    var css = ""; try { css = blockCss(c); } catch (e) {}
+    cdw.comp = c; cdw.orig = prettyHtml(html);
+    var nm = ""; try { nm = c.getName ? c.getName() : ""; } catch (e) {}
+    $("#cdwName").textContent = nm || c.get("tagName") || "Block";
+    cdw.css = getBlockCss(blockKey(c, false));
+    $("#cdwBox").value = cdw.orig; $("#cdwCssUser").value = cdw.css; $("#cdwCss").value = css.trim() || "/* No styles found for this block. */";
+    cdwTab("html"); $("#cdw").classList.add("on"); setTimeout(function () { var bx = $("#cdwBox"); bx.focus(); bx.setSelectionRange(0, 0); bx.scrollTop = 0; }, 30);
+  }
+  function applyCodeDrawer() {
+    var c = cdw.comp, ed = S.editor; if (!c) return;
+    var html = $("#cdwBox").value.trim(), cssNew = $("#cdwCssUser").value.trim();
+    var htmlChanged = html !== cdw.orig.trim(), cssChanged = cssNew !== String(cdw.css || "").trim();
+    if (!html) { toast("The code is empty. To remove the block, use Delete on its toolbar."); return; }
+    if (!htmlChanged && !cssChanged) { toast("No changes to apply"); return; }
+    try {
+      if (htmlChanged) {
+        var oldKey = blockKey(c, false), made = c.replaceWith(html), n = Array.isArray(made) ? made[0] : made;
+        if (n) { if (oldKey) n.addAttributes({ "data-rvb": oldKey }); cdw.comp = n; c = n; ed.select(n); }
+        cdw.orig = html;
+      }
+      if (cssChanged) { setBlockCss(c, cssNew); cdw.css = cssNew; }
+      toast("Applied"); renderContent();
+    } catch (e) { toast("Could not apply this code: " + esc(String(e && e.message || e))); }
+  }
+  function closeCodeDrawer() { $("#cdw").classList.remove("on"); cdw.comp = null; }
+  $("#cdwApply").onclick = applyCodeDrawer;
+  $("#cdwReset").onclick = function () { $("#cdwBox").value = cdw.orig; $("#cdwCssUser").value = cdw.css || ""; };
+  $("#cdwClose").onclick = closeCodeDrawer;
+  $$("#cdw [data-ct]").forEach(function (b) { b.onclick = function () { cdwTab(b.dataset.ct); }; });
+  $("#cdwCssUser").addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); applyCodeDrawer(); return; }
+    if (e.key === "Escape") { closeCodeDrawer(); return; }
+    if (e.key === "Tab") { e.preventDefault(); var t = e.target, a = t.selectionStart; t.value = t.value.slice(0, a) + "  " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = a + 2; }
+  });
+  $("#cdwBox").addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); applyCodeDrawer(); return; }
+    if (e.key === "Escape") { closeCodeDrawer(); return; }
+    if (e.key === "Tab") { e.preventDefault(); var t = e.target, a = t.selectionStart; t.value = t.value.slice(0, a) + "  " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = a + 2; }
+  });
 
   /* ---- custom code editor + HTML import ---- */
   var codeTarget = null;
