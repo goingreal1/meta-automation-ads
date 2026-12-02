@@ -1,9 +1,15 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { patternsV2 } from "./learn2.ts";
 const META_ACCESS_TOKEN = Deno.env.get("META_ACCESS_TOKEN") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 async function getCaller(req, admin) {
+  const cs = req.headers.get("x-cron-secret");
+  if (cs) {
+    const { data: s } = await admin.from("app_secrets").select("value").eq("key", "ads_cron_secret").maybeSingle();
+    if (s && s.value === cs) return { service: true, company_id: null, role: null };
+  }
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
   if (SUPABASE_SERVICE_ROLE_KEY && token === SUPABASE_SERVICE_ROLE_KEY) return {
@@ -60,6 +66,21 @@ Deno.serve(async (req)=>{
       error: "Not signed in"
     }, 401);
     const body = await req.json().catch(()=>({}));
+    if (caller.service && body.action === "learn_patterns2") return json(await patternsV2(supabase, body.dry_run === true));
+    if (caller.service && Array.isArray(body.probe)) {
+      // Read-only Graph GETs with the platform token (service callers only). Token is never returned.
+      const out = [];
+      for (const p of body.probe.slice(0, 12)) {
+        if (!/^\/?(me|act_\d+|\d+)(\/(adspixels|assigned_users|owned_pixels|businesses|permissions|assigned_pages|client_pages|client_ad_accounts|client_pixels))?$/.test(String(p.path))) {
+          out.push({ path: p.path, error: "path not allowed" });
+          continue;
+        }
+        const u = `${META_GRAPH_BASE}/${String(p.path).replace(/^\//, "")}?${p.fields ? `fields=${encodeURIComponent(p.fields)}&` : ""}access_token=${META_ACCESS_TOKEN}`;
+        const r = await fetch(u);
+        out.push({ path: p.path, status: r.status, body: await r.json() });
+      }
+      return json({ probe: out });
+    }
     if (!body.ad_account_id) return json({
       error: "Missing ad_account_id in request body."
     }, 400);
