@@ -326,6 +326,11 @@ textarea.cat-in{min-height:78px;resize:vertical;}
   body.m-sub .sh-title{display:none;}
   body.m-sub .sh:not(:has(> :not(.sh-title))){display:none;}
   body.m-sub .content{padding-top:14px;}
+  /* A screen opened from Settings or More is a pushed screen, like in a native app: no tab bar, the back button is the way out. */
+  body.m-sub .bottom-nav{display:none;}
+  body.m-sub .content{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
+  body.m-sub .chat-toggle{bottom:calc(20px + env(safe-area-inset-bottom));}
+  body.m-sub .bv-toast-wrap{bottom:calc(20px + env(safe-area-inset-bottom));}
 
   /* ── MORE SCREEN ── */
   .more-screen{display:block;}
