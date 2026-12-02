@@ -50,7 +50,7 @@
 #rvSplash div{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom));text-align:center;color:#8c887c;font:500 max(12px,3.4vw)/1.35 Inter,-apple-system,system-ui,sans-serif;padding:0 10vw}
 #rvSplash.out{opacity:0;pointer-events:none}</style>
 <script>(function(){try{var st=window.navigator.standalone||window.matchMedia("(display-mode: standalone)").matches;if(!st||sessionStorage.getItem("rv_splash"))return;sessionStorage.setItem("rv_splash","1");
-var d=document.createElement("div");d.id="rvSplash";d.innerHTML='<img src="/images/brands/revora-logo-192.png" alt="Revora" width="150" height="150"><div>The operating system for performance commerce</div>';
+var d=document.createElement("div");d.id="rvSplash";var md=new Date(Date.now()+3600000).toISOString().slice(5,10),xm=md>="12-01"||md<="01-02";d.innerHTML='<img src="/images/brands/revora-logo-'+(xm?"xmas-":"")+'192.png" alt="Revora" width="150" height="150"><div>The operating system for performance commerce</div>';
 function add(){document.body.appendChild(d)}if(document.body)add();else document.addEventListener("DOMContentLoaded",add);
 function hide(){d.classList.add("out");setTimeout(function(){d.remove()},320)}
 var t0=Date.now();window.addEventListener("load",function(){setTimeout(hide,Math.max(250,900-(Date.now()-t0)))});setTimeout(hide,3500)}catch(e){}})();</script>
