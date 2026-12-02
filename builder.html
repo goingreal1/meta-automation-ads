@@ -752,6 +752,7 @@ input,select,textarea{font:inherit}
   function afterInsert(c) {
     var ed = S.editor; ed.select(c);
     setTimeout(function () { try { var el = c.getEl(); el && el.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {} }, 60);
+    if (c.getAttributes()["data-rv-codeblock"]) { c.removeAttributes("data-rv-codeblock"); return openCodeDrawer(c); }
     if (c.is("rv-html")) return openCode(c);
     if (c.getAttributes()["data-rv-new"]) return askPicCount(c);
     setTab("R", "content");
@@ -1166,7 +1167,7 @@ input,select,textarea{font:inherit}
     insertBlock(b, pk.ref, pk.mode);
   }
   // extra words people search for (e.g. "paragraph" finds the Text widget)
-  var SYN = { text: "paragraph body description write copy sentence story", heading: "title headline header h1 h2", button: "link cta click order", image: "photo picture banner logo", video: "youtube vimeo film", checklist: "list bullets benefits ticks", "notice box": "alert note warning highlight", "order form": "checkout form buy", section: "background row block area" };
+  var SYN = { code: "html css paste custom write developer script style", text: "paragraph body description write copy sentence story", heading: "title headline header h1 h2", button: "link cta click order", image: "photo picture banner logo", video: "youtube vimeo film", checklist: "list bullets benefits ticks", "notice box": "alert note warning highlight", "order form": "checkout form buy", section: "background row block area" };
   function hay(el) { var t = el.textContent.toLowerCase(), k = Object.keys(SYN); for (var i = 0; i < k.length; i++) if (t.indexOf(k[i]) > -1) t += " " + SYN[k[i]]; return t; }
   function filterPicker(q) {
     q = q.trim().toLowerCase();
@@ -1803,7 +1804,7 @@ input,select,textarea{font:inherit}
     var st = document.createElement("style"); st.textContent = t; document.head.appendChild(st);
     var sheet = st.sheet, out = [];
     function pre(sel) {
-      return String(sel).split(",").map(function (x) { x = x.trim(); if (!x) return ""; return /^\.rvself/.test(x) ? sc + x.replace(/^\.rvself/, "") : sc + " " + x; }).filter(Boolean).join(", ");
+      return String(sel).split(",").map(function (x) { x = x.trim(); if (!x) return ""; if (/^\.rvself/.test(x)) return sc + x.replace(/^\.rvself/, ""); return /^[.#\[:]/.test(x) ? sc + x + ", " + sc + " " + x : sc + " " + x; }).filter(Boolean).join(", ");
     }
     function walk(rules, into) {
       Array.prototype.forEach.call(rules, function (r) {
