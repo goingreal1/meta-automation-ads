@@ -62,6 +62,76 @@
     ping(false);
   }
 
+
+  // ── Page behaviour: which blocks were seen and for how long, what was tapped, how a video was watched, and how fast the first screen showed.
+  // It never reads what is typed. Sent to rv_session_extra, separate from the visit counter above.
+  var X = { blocks: [], taps: {}, video: null, lcp: 0, dirty: false, tick: 0 }, XEL = [], XVIS = {};
+  function xnorm(t) { return String(t || "").replace(/\s+/g, " ").trim().slice(0, 40); }
+  function xName(el, i) {
+    var n = el.getAttribute && (el.getAttribute("data-rv-name") || el.getAttribute("aria-label")); if (n) return xnorm(n);
+    var h = el.querySelector && el.querySelector("h1,h2,h3"); if (h && xnorm(h.textContent)) return xnorm(h.textContent);
+    if (el.id) return xnorm(el.id.replace(/[-_]+/g, " "));
+    var tag = (el.tagName || "").toLowerCase(); return tag === "header" ? "Header" : tag === "footer" ? "Footer" : "Section " + (i + 1);
+  }
+  function xFind() {
+    var all = [].slice.call(document.querySelectorAll("body section, body header, body footer, body [data-rv-name]"));
+    var keep = all.filter(function (el) {
+      for (var p = el.parentElement; p; p = p.parentElement) if (all.indexOf(p) > -1) return false;
+      return el.getBoundingClientRect().height > 60;
+    });
+    if (keep.length < 2 && document.body) keep = [].slice.call(document.body.children).filter(function (e) { return !/^(script|style|link|noscript|iframe)$/i.test(e.tagName) && e.getBoundingClientRect().height > 120 && !(e.id && /^rv/i.test(e.id) && e.getBoundingClientRect().height < 200); });
+    return keep.slice(0, 30);
+  }
+  function xInit() {
+    if (X.blocks.length) return;
+    var list = xFind(); if (list.length < 1) return;
+    list.forEach(function (el, i) { X.blocks.push({ i: i, n: xName(el, i), s: 0, v: 0 }); XEL.push(el); });
+    X.dirty = true;
+    if (!("IntersectionObserver" in g)) return;
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var i = XEL.indexOf(e.target); if (i < 0) return;
+        var big = e.boundingClientRect.height > g.innerHeight * 1.2;
+        XVIS[i] = e.intersectionRatio >= (big ? 0.25 : 0.5) || e.intersectionRect.height >= g.innerHeight * 0.4;
+        if (XVIS[i] && !X.blocks[i].v) { X.blocks[i].v = 1; X.dirty = true; }
+      });
+    }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+    XEL.forEach(function (el) { io.observe(el); });
+    setInterval(function () { if (document.visibilityState !== "visible") return; for (var k in XVIS) if (XVIS[k]) { X.blocks[k].s++; X.dirty = true; } }, 1000);
+  }
+  setTimeout(xInit, 1500); setTimeout(xInit, 4500);
+  function xTapLabel(t) {
+    if (!t) return ""; var tag = t.tagName.toLowerCase(), href = t.getAttribute("href") || "";
+    if (/wa\.me|whatsapp/i.test(href)) return "WhatsApp button"; if (/^tel:/i.test(href)) return "Call button";
+    var txt = xnorm(t.innerText || t.value || t.getAttribute("aria-label") || t.getAttribute("alt") || "");
+    if (tag === "img") return txt ? "Picture: " + txt : "Picture"; if (tag === "video") return "Video";
+    return txt || (tag === "a" ? "Link" : "Button");
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("a,button,[role=button],input[type=submit],img,video,summary,label") : null, l = xTapLabel(t);
+    if (!l) return; if (!(l in X.taps) && Object.keys(X.taps).length >= 40) return;
+    X.taps[l] = (X.taps[l] || 0) + 1; X.dirty = true;
+  }, true);
+  var XV = {}; function xVid() { return X.video || (X.video = { plays: 0, watched: 0, max: 0, len: 0, ended: 0 }); }
+  document.addEventListener("play", function (e) { var v = e.target; if (!v || v.tagName !== "VIDEO") return; var d = xVid(); d.plays++; d.len = Math.max(d.len, Math.round(v.duration || 0)); X.dirty = true; }, true);
+  document.addEventListener("timeupdate", function (e) {
+    var v = e.target; if (!v || v.tagName !== "VIDEO" || v.paused) return;
+    var d = xVid(), id = v.currentSrc || "v", last = XV[id] || 0, cur = v.currentTime || 0;
+    if (cur > last && cur - last < 2) d.watched += cur - last; XV[id] = cur; d.max = Math.max(d.max, Math.round(cur)); X.dirty = true;
+  }, true);
+  document.addEventListener("ended", function (e) { if (e.target && e.target.tagName === "VIDEO") { xVid().ended++; X.dirty = true; } }, true);
+  try { new PerformanceObserver(function (l) { var es = l.getEntries(); if (es.length) { X.lcp = Math.round(es[es.length - 1].startTime); X.dirty = true; } }).observe({ type: "largest-contentful-paint", buffered: true }); } catch (e) {}
+  function xSend(keep) {
+    X.tick++; if (!X.dirty && X.tick % 4 !== 0) return; if (!X.blocks.length && !Object.keys(X.taps).length && !X.video && !X.lcp) return; X.dirty = false;
+    var vd = X.video, body = { site: revoraSite ? revoraSite.site : "", project: PROJECT, host: g.location.hostname, key: KEY,
+      blocks: X.blocks.map(function (b) { return { i: b.i, n: b.n, s: b.s, v: b.v }; }), taps: X.taps,
+      video: vd ? { plays: vd.plays, watched: Math.round(vd.watched), max: vd.max, len: vd.len, ended: vd.ended } : null, lcp: X.lcp };
+    fetch(SUPA + "/rest/v1/rpc/rv_session_extra", { method: "POST", keepalive: !!keep, headers: { "Content-Type": "application/json", apikey: ANON, Authorization: "Bearer " + ANON }, body: JSON.stringify({ p: body }) }).catch(function () {});
+  }
+  setInterval(function () { if (document.visibilityState === "visible") xSend(false); }, 15000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") xSend(true); });
+  g.addEventListener("pagehide", function () { xSend(true); });
+
   // The replay itself.
   var GEO = null;
   try { fetch(BASE + "/api/geo").then(function (r) { return r.json(); }).then(function (j) { GEO = j; }).catch(function () {}); } catch (e) {}

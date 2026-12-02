@@ -115,9 +115,10 @@ async function renderJourneys(c) {
   jyCss();
   c.innerHTML = `<div class="rv-ui jy"><div class="jy-head"><div><h2>Journeys</h2><div class="sub">Every visit to your pages, traced back to the Meta ad. Recordings are kept 60 days. Typed text is never recorded.</div></div>
     <select class="jy-sel" id="jyDays"><option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option><option value="60">60 days</option></select>
-    <button class="jy-btn" id="jySetup">+ Connect a website</button></div>
+    <button class="jy-btn soft" id="jyIns">Page insights</button><button class="jy-btn" id="jySetup">+ Connect a website</button></div>
     <div class="jy-tiles" id="jyTiles"></div><div class="jy-sum" id="jySum"></div><div id="jyBots"></div><div class="jy-chips" id="jyTop"></div><div id="jyList"><div class="jy-empty"><span class="spin"></span> Loading…</div></div></div>`;
   const dd = document.getElementById("jyDays"); dd.value = String(JY.days); dd.onchange = () => { JY.days = Number(dd.value); jyLoad(); };
+  const ji = document.getElementById("jyIns"); if (ji) ji.onclick = () => bvGoToTab("insights");
   document.getElementById("jySetup").onclick = () => jySetup();
   await jyLoad();
   jyRealtime();
