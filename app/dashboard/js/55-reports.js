@@ -136,7 +136,7 @@
     const vis = num(T.real_visits) + num(T.bot_visits);
     const days = RP.days;
     const seg = `<div class="rp-seg">${[7, 30].map((n) => `<button type="button" class="${RP.days === n ? "on" : ""}" onclick="rpRange(${n})">Last ${n} days</button>`).join("")}</div>`;
-    const head = `<div class="rp-head"><div><h1>Reports</h1><div class="sub">${esc(D.from)} to ${esc(D.to)} · compared with the ${days} days before</div></div>${seg}</div>
+    const head = `<div class="rp-head"><div><h1>Reports</h1><div class="sub">${esc(D.from)} to ${esc(D.to)} · compared with the ${days} days before</div></div>${seg}<div class="rp-seg" title="Play your recap"><button type="button" onclick="openRecap('month')">Month recap</button><button type="button" onclick="openRecap('week')">Week recap</button></div></div>
       ${isBuyerOnly() ? `<div class="rp-info">You are looking at your own ads and orders only.</div>` : ""}`;
     if (!hasAny) { c.innerHTML = `<div class="rp">${head}<div class="rp-card"><div class="rp-empty">No numbers for these days yet. Reports fill in from your ads, pages and orders, and refresh every hour.</div></div></div>`; return; }
 

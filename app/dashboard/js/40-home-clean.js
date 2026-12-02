@@ -247,10 +247,12 @@
     try {
       if (c) {
         if (!el.querySelector(".hx")) el.innerHTML = c.html;
-        if (Date.now() - c.at > 45000) await hx(el, true); // refresh quietly in the background; no placeholder, no flash
+        if (window.rcHomeBanner) window.rcHomeBanner(el);
+        if (Date.now() - c.at > 45000) { await hx(el, true); if (window.rcHomeBanner) window.rcHomeBanner(el); } // refresh quietly in the background; no placeholder, no flash
         return;
       }
       await hx(el, false);
+      if (window.rcHomeBanner) window.rcHomeBanner(el);
     } catch (e) { console.error("home", e); await oldRender(el); }
   };
 })();
