@@ -265,6 +265,17 @@ input,select,textarea{font:inherit}
 #gate{position:fixed;inset:0;background:var(--bg);z-index:4900;display:none;align-items:center;justify-content:center;padding:30px;text-align:center}
 #gate .in{max-width:340px}#gate h2{margin:0 0 10px;font-size:20px}#gate p{color:var(--tx2);margin:0 0 20px}
 .copyrow{display:flex;gap:8px}.copyrow input{flex:1}
+
+/* Edit as code: the code of any block, in a drawer at the bottom */
+.cdw{position:fixed;left:0;right:0;bottom:0;height:min(340px,48vh);background:#14161c;border-top:1px solid var(--line2);border-radius:16px 16px 0 0;box-shadow:0 -16px 40px rgba(0,0,0,.4);z-index:1800;display:none;flex-direction:column;color:#d7d9e0}
+.cdw.on{display:flex}
+.cdw .ch{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2a2d36;flex-wrap:wrap}
+.cdw .ch b{font-size:14px;color:#fff}.cdw .ch small{color:#8a8fa0;font-size:12px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdw .ct{display:flex;gap:4px;margin-left:8px}.cdw .ct button{padding:6px 13px;border-radius:8px;border:0;background:transparent;color:#8a8fa0;font-weight:600;font-size:13px;cursor:pointer}.cdw .ct button.on{background:#262a34;color:#fff}
+.cdw .sp{flex:1}.cdw .cb2{height:32px;padding:0 14px;border-radius:8px;font-weight:700;font-size:13px;border:1.5px solid #3a3e4a;background:transparent;color:#d7d9e0;cursor:pointer}.cdw .cb2.a{background:var(--ac,#1877F2);border-color:var(--ac,#1877F2);color:#fff}
+.cdw textarea{flex:1;width:100%;border:0;outline:0;resize:none;background:#14161c;color:#d7d9e0;padding:12px 16px;font:12.5px/1.7 ui-monospace,"JetBrains Mono",Menlo,monospace;tab-size:2;white-space:pre}
+.cdw .cf{padding:8px 16px;border-top:1px solid #2a2d36;font-size:12px;color:#8a8fa0;display:flex;gap:16px;flex-wrap:wrap}
+.cdw .cf b{color:#8fe0a8;font-weight:600}
 </style>
 </head>
 <body>
@@ -426,6 +437,15 @@ input,select,textarea{font:inherit}
   <span class="grow" style="flex:1"></span><button class="btn" id="pvClose">Close preview</button></div>
   <div class="stage"><iframe id="pvFrame" title="Preview" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"></iframe></div></div>
 
+<div class="cdw" id="cdw" role="dialog" aria-label="Edit as code">
+  <div class="ch"><b>Code</b><small id="cdwName"></small>
+    <div class="ct"><button type="button" class="on" data-ct="html">HTML</button><button type="button" data-ct="css">CSS</button></div>
+    <div class="sp"></div><button type="button" class="cb2" id="cdwReset">Reset</button><button type="button" class="cb2 a" id="cdwApply">Apply</button>
+    <button type="button" class="cb2" id="cdwClose" aria-label="Close" title="Close">&#10005;</button></div>
+  <textarea id="cdwBox" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <textarea id="cdwCss" spellcheck="false" readonly style="display:none"></textarea>
+  <div class="cf" id="cdwFoot"><span><b>Apply</b> (or Ctrl+Enter) puts your code on the page. You can undo it.</span><span>The block stays editable from the right panel afterwards.</span></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="/rv/upload.js"></script>
@@ -1171,6 +1191,7 @@ input,select,textarea{font:inherit}
     var tb = c.get("toolbar"); if (!Array.isArray(tb) || tb.some(function (t) { return t.id === "rv-up"; })) return;
     c.set("toolbar", [
       { id: "rv-add", label: "+", attributes: { title: "Add a widget below" }, command: function () { var s = S.editor.getSelected(); openPicker(s && placeable(s), "after"); } },
+      { id: "rv-code", label: "&lt;/&gt;", attributes: { title: "Edit as code" }, command: function () { openCodeDrawer(S.editor.getSelected()); } },
       { id: "rv-up", label: "▲", attributes: { title: "Move up" }, command: function () { moveSel(-1); } },
       { id: "rv-down", label: "▼", attributes: { title: "Move down" }, command: function () { moveSel(1); } }
     ].concat(tb.map(function (t) {
@@ -1206,7 +1227,7 @@ input,select,textarea{font:inherit}
   }
   function F(label, inner, hint) { return '<div class="fld"><label>' + label + "</label>" + inner + (hint ? "<small>" + hint + "</small>" : "") + "</div>"; }
   function addRow(c) {
-    return '<div class="addrow"><button data-add="before">+ Above</button><button data-add="after">+ Below</button>' + (canInside(c) ? '<button data-add="inside">+ Inside</button>' : "") + "</div>";
+    return '<div class="addrow"><button data-add="before">+ Above</button><button data-add="after">+ Below</button>' + (canInside(c) ? '<button data-add="inside">+ Inside</button>' : "") + '</div><button type="button" class="btn" data-editcode style="width:100%;margin:0 0 12px">&lt;/&gt; Edit as code</button>';
   }
   function renderContent() {
     var ed = S.editor, c = ed.getSelected(), box = $("#rvContent"), kind = kindOf(c);
@@ -1331,6 +1352,7 @@ input,select,textarea{font:inherit}
   }
   function wireContent(box, c, kind) {
     var ed = S.editor, deb;
+    $$("[data-editcode]", box).forEach(function (b) { b.onclick = function () { openCodeDrawer(c); }; });
     $$("[data-add]", box).forEach(function (b) { b.onclick = function () { openPicker(placeable(c) && b.dataset.add !== "inside" ? placeable(c) : c, b.dataset.add); }; });
     function on(sel, ev, fn) { $$(sel, box).forEach(function (n) { n.addEventListener(ev, function () { fn(n); }); }); }
     on('[data-f="text"]', "input", function (n) { var html = n.dataset.html === "1"; c.components(html ? n.value : esc(n.value).replace(/\n/g, "<br>")); });
@@ -1739,6 +1761,66 @@ input,select,textarea{font:inherit}
     };
     $("#ovPlug").classList.add("on");
   }
+
+
+  /* ---- Edit as code: the code of any selected block, in a drawer ---- */
+  var cdw = { comp: null, orig: "" };
+  var CD_BLK = /^(section|div|ul|ol|li|p|h[1-6]|header|footer|article|aside|nav|main|table|thead|tbody|tr|td|th|form|figure|figcaption|blockquote|details|summary|hr|style)$/i;
+  var CD_VOID = /^(img|input|br|hr|meta|link|source|area|col|embed|param|track|wbr)$/i;
+  function prettyHtml(html) {
+    html = String(html || ""); if (/<script/i.test(html)) return html;
+    var parts = html.split(/(<[^>]+>)/).filter(function (x) { return x !== ""; }), out = [], d = 0, line = "";
+    function pad() { return new Array(Math.max(d, 0) + 1).join("  "); }
+    function flush() { if (line.trim()) out.push(pad() + line.trim()); line = ""; }
+    parts.forEach(function (p) {
+      var m = /^<(\/?)([a-z][a-z0-9-]*)/i.exec(p);
+      if (!m || !CD_BLK.test(m[2])) { line += p; return; }
+      var close = m[1] === "/", self = CD_VOID.test(m[2]) || /\/>$/.test(p);
+      flush();
+      if (close) { d--; out.push(pad() + p); } else { out.push(pad() + p); if (!self) d++; }
+    });
+    flush(); return out.join("\n");
+  }
+  function cdwTab(t) {
+    $$("#cdw [data-ct]").forEach(function (b) { b.classList.toggle("on", b.dataset.ct === t); });
+    $("#cdwBox").style.display = t === "html" ? "" : "none"; $("#cdwCss").style.display = t === "css" ? "" : "none";
+    $("#cdwReset").style.display = $("#cdwApply").style.display = t === "html" ? "" : "none";
+    $("#cdwFoot").innerHTML = t === "html"
+      ? "<span><b>Apply</b> (or Ctrl+Enter) puts your code on the page. You can undo it.</span><span>The block stays editable from the right panel afterwards.</span>"
+      : "<span>The styles this block uses. To add your own CSS, use <b>Custom CSS for this page</b> in the Advanced tab, or a &lt;style&gt; tag in the HTML.</span>";
+  }
+  function openCodeDrawer(c) {
+    var ed = S.editor; c = c || ed.getSelected();
+    if (!c) { toast("Click a block on the page first, then press Code"); return; }
+    var html = ""; try { html = c.toHTML(); } catch (e) { html = c.getInnerHTML ? c.getInnerHTML() : ""; }
+    var css = ""; try { css = ed.getCss({ component: c }) || ""; } catch (e) {}
+    cdw.comp = c; cdw.orig = prettyHtml(html);
+    var nm = ""; try { nm = c.getName ? c.getName() : ""; } catch (e) {}
+    $("#cdwName").textContent = nm || c.get("tagName") || "Block";
+    $("#cdwBox").value = cdw.orig; $("#cdwCss").value = css.trim() || "/* This block has no styles of its own. */";
+    cdwTab("html"); $("#cdw").classList.add("on"); setTimeout(function () { var bx = $("#cdwBox"); bx.focus(); bx.setSelectionRange(0, 0); bx.scrollTop = 0; }, 30);
+  }
+  function applyCodeDrawer() {
+    var c = cdw.comp, ed = S.editor; if (!c) return;
+    var html = $("#cdwBox").value.trim();
+    if (!html) { toast("The code is empty. To remove the block, use Delete on its toolbar."); return; }
+    if (html === cdw.orig.trim()) { toast("No changes to apply"); return; }
+    try {
+      var made = c.replaceWith(html), n = Array.isArray(made) ? made[0] : made;
+      if (n) { cdw.comp = n; ed.select(n); }
+      cdw.orig = html; toast("Code applied"); renderContent();
+    } catch (e) { toast("Could not apply this code: " + esc(String(e && e.message || e))); }
+  }
+  function closeCodeDrawer() { $("#cdw").classList.remove("on"); cdw.comp = null; }
+  $("#cdwApply").onclick = applyCodeDrawer;
+  $("#cdwReset").onclick = function () { $("#cdwBox").value = cdw.orig; };
+  $("#cdwClose").onclick = closeCodeDrawer;
+  $$("#cdw [data-ct]").forEach(function (b) { b.onclick = function () { cdwTab(b.dataset.ct); }; });
+  $("#cdwBox").addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); applyCodeDrawer(); return; }
+    if (e.key === "Escape") { closeCodeDrawer(); return; }
+    if (e.key === "Tab") { e.preventDefault(); var t = e.target, a = t.selectionStart; t.value = t.value.slice(0, a) + "  " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = a + 2; }
+  });
 
   /* ---- custom code editor + HTML import ---- */
   var codeTarget = null;
