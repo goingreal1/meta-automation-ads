@@ -170,9 +170,9 @@ body.invite .hero{padding-top:34px;}
 if(!st||sessionStorage.getItem("rv_splash")){d.remove();return}sessionStorage.setItem("rv_splash","1");
 var md=new Date(Date.now()+3600000).toISOString().slice(5,10),xm=md>="12-01"||md<="01-02";
 d.querySelector("img").src="/images/brands/revora-logo-"+(xm?"xmas-":"")+"192.png";d.style.display="flex";
-var t0=Date.now(),MIN=2600;function hide(){d.classList.add("out");setTimeout(function(){d.remove()},450)}
+var t0=Date.now(),MIN=5000;function hide(){d.classList.add("out");setTimeout(function(){d.remove()},450)}
 function ready(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))}
-if(document.readyState==="complete")ready();else window.addEventListener("load",ready);setTimeout(hide,7000)}catch(e){}})();</script>
+if(document.readyState==="complete")ready();else window.addEventListener("load",ready);setTimeout(hide,9000)}catch(e){}})();</script>
 
 <header class="hdr">
   <div class="container">
