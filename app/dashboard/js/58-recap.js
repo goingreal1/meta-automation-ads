@@ -1,0 +1,350 @@
+// ── Recap: a full-screen story of the last month (or last 7 days), built from the same numbers as Reports (rv_report on daily_facts).
+// Cards that have nothing to say are skipped, so a quiet month is a short story. A media buyer sees only their own ads and orders (daily_facts row rules).
+// Pictures come from the seller's own ad images (creatives) and product photos (products). Music is optional, off until tapped, and made in the browser.
+(function () {
+  if (window.__rcInstalled) return; window.__rcInstalled = true;
+  const esc = (s) => escH(String(s == null ? "" : s));
+  const num = (v) => Number(v) || 0;
+  const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
+  const day = (offset) => (typeof watDate === "function" ? watDate(offset) : new Date(Date.now() + 3600000 + offset * 86400000).toISOString().slice(0, 10));
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const css = `
+  .rc-ov{position:fixed;inset:0;z-index:10050;background:rgba(8,12,22,.72);display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+  .rc-stage{position:relative;width:min(100%,420px);height:min(100dvh,860px);border-radius:30px;overflow:hidden;background:#0B1220;box-shadow:0 30px 80px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  @media (max-width:520px){.rc-stage{width:100%;height:100dvh;border-radius:0}}
+  .rc-ov svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .rc-card{--bg:#fff;--fg:#0B1220;--mute:#5B6578;--line:#E3E7EF;--soft:#F3F5F9;--acc:#1877F2;--chip:#EAF2FE;--chipfg:#0B57C7;position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--fg)}
+  .rc-card[data-th=mist]{--bg:#EDF0F6;--soft:#fff}
+  .rc-card[data-th=ink]{--bg:#0B1220;--fg:#fff;--mute:#9AA6BD;--line:rgba(255,255,255,.13);--soft:rgba(255,255,255,.07);--acc:#5AA2FF;--chip:rgba(90,162,255,.16);--chipfg:#BBD7FF}
+  .rc-card[data-th=blue]{--bg:#1566E0;--fg:#fff;--mute:rgba(255,255,255,.8);--line:rgba(255,255,255,.24);--soft:rgba(255,255,255,.14);--acc:#fff;--chip:rgba(255,255,255,.18);--chipfg:#fff}
+  .rc-glow{position:absolute;inset:0;pointer-events:none}
+  .rc-card[data-th=ink] .rc-glow{background:radial-gradient(70% 45% at 85% 0%,rgba(24,119,242,.55),transparent 70%),radial-gradient(60% 40% at 0% 100%,rgba(24,119,242,.25),transparent 70%)}
+  .rc-card[data-th=blue] .rc-glow{background:radial-gradient(80% 50% at 100% 0%,rgba(255,255,255,.22),transparent 65%),radial-gradient(60% 40% at 0% 100%,rgba(0,40,140,.5),transparent 70%)}
+  .rc-card[data-th=light] .rc-glow{background:radial-gradient(70% 40% at 100% 0%,rgba(24,119,242,.10),transparent 70%)}
+  .rc-card[data-th=mist] .rc-glow{background:radial-gradient(70% 40% at 0% 0%,rgba(24,119,242,.10),transparent 70%)}
+  .rc-head{position:relative;z-index:6;padding:calc(34px + env(safe-area-inset-top,0px)) 20px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .rc-brand{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:-.01em}.rc-brand img{width:22px;height:22px;border-radius:6px}.rc-brand span{color:var(--mute);font-weight:600}
+  .rc-ctl{display:flex;gap:8px}
+  .rc-ctl button{all:unset;cursor:pointer;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--fg);box-sizing:border-box}
+  .rc-ctl button:focus-visible,.rc-btn:focus-visible{outline:2px solid #1877F2;outline-offset:2px}
+  .rc-body{position:relative;z-index:12;pointer-events:none;flex:1;display:flex;flex-direction:column;justify-content:center;padding:6px 24px 10px;min-height:0}
+  .rc-body button,.rc-body .rc-seg{pointer-events:auto}
+  .rc-foot{position:relative;z-index:6;display:flex;justify-content:space-between;align-items:center;padding:0 24px calc(20px + env(safe-area-inset-bottom,0px));font-size:12px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}
+  .rc-eye{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin-bottom:10px}
+  .rc-n{font-weight:700;font-size:76px;line-height:.95;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.rc-n.m{font-size:58px}.rc-n.s{font-size:40px;letter-spacing:-.04em}
+  .rc-h{font-weight:700;font-size:40px;line-height:1.04;letter-spacing:-.04em;overflow-wrap:anywhere}
+  .rc-t{font-size:17px;line-height:1.45;font-weight:500;color:var(--mute);margin-top:14px;max-width:34ch}.rc-t b{color:var(--fg);font-weight:700}
+  .rc-chip{align-self:flex-start;display:inline-flex;gap:7px;align-items:center;background:var(--chip);color:var(--chipfg);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:600;margin-top:16px}
+  .rc-kp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.rc-kp div{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:13px 14px;min-width:0}
+  .rc-kp b{display:block;font-size:24px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc-kp span{font-size:12px;font-weight:500;color:var(--mute)}
+  .rc-card[data-th=light] .rc-kp div{background:#fff;box-shadow:0 1px 2px rgba(11,18,32,.05)}
+  .rc-chart{margin-top:22px}.rc-chart svg{width:100%;height:150px;stroke:none;overflow:visible;display:block}
+  .rc-chart .gl{stroke:var(--line);stroke-width:1}.rc-chart .tx{fill:var(--mute);font-size:10.5px;font-weight:600}
+  .rc-chart .ln{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:rcdraw 1.6s cubic-bezier(.4,.1,.2,1) .45s forwards}
+  .rc-chart .ar{opacity:0;animation:rcfade 1s ease .9s forwards}.rc-chart .dot{fill:var(--acc);opacity:0;animation:rcfade .4s ease 1.9s forwards}
+  @keyframes rcdraw{to{stroke-dashoffset:0}}@keyframes rcfade{to{opacity:1}}
+  .rc-legend{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:6px}
+  .rc-donut{position:relative;width:170px;height:170px;flex:none;margin:20px 0 0}.rc-donut svg{width:100%;height:100%;stroke:none;transform:rotate(-90deg)}
+  .rc-donut circle{fill:none;stroke-width:16;stroke-linecap:round}.rc-donut .bg{stroke:var(--line)}.rc-donut .fg{stroke:var(--acc);stroke-dasharray:var(--a) 999;stroke-dashoffset:var(--a);animation:rcring 1.4s cubic-bezier(.3,.1,.2,1) .5s forwards}
+  @keyframes rcring{to{stroke-dashoffset:0}}
+  .rc-donut .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center}.rc-donut .mid b{display:block;font-size:30px;font-weight:700;letter-spacing:-.04em}.rc-donut .mid span{font-size:11.5px;font-weight:600;color:var(--mute)}
+  .rc-split{display:flex;gap:20px;align-items:center}.rc-lg{display:grid;gap:12px;font-size:13px;font-weight:600;color:var(--mute);margin-top:20px}.rc-lg b{display:block;font-size:22px;color:var(--fg);letter-spacing:-.03em}
+  .rc-dotk{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--acc)}.rc-dotk.g{background:var(--line)}
+  .rc-fun{margin-top:22px;display:grid;gap:10px}.rc-fun .r{display:grid;grid-template-columns:92px 1fr 34px;gap:10px;align-items:center;font-size:13px;font-weight:600}
+  .rc-fun .tr{height:12px;border-radius:7px;background:var(--soft);overflow:hidden}.rc-fun .tr i{display:block;height:100%;border-radius:7px;background:var(--fg);transform-origin:left;animation:rcslide 1s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*160ms + .5s)}.rc-fun .r b{text-align:right;font-variant-numeric:tabular-nums}
+  @keyframes rcslide{from{transform:scaleX(0)}}
+  .rc-rank{margin-top:22px;display:grid;gap:10px}.rc-rk{display:grid;grid-template-columns:20px 1fr 28px;gap:12px;align-items:center;font-weight:700}
+  .rc-rk em{font-style:normal;font-size:15px;color:var(--mute);text-align:right}.rc-rk .b{height:42px;background:var(--soft);border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden}
+  .rc-rk .b i{position:absolute;inset:0 auto 0 0;background:var(--chip);transform-origin:left;animation:rcslide 1s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*140ms + .5s)}
+  .rc-rk .b span{position:absolute;left:14px;right:8px;line-height:40px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc-rk b.v{font-size:17px;text-align:right;font-variant-numeric:tabular-nums}
+  .rc-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:22px}
+  .rc-cal i{aspect-ratio:1;border-radius:9px;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:10.5px;font-weight:600;color:var(--mute);opacity:0;animation:rcfade .5s ease both;animation-delay:calc(var(--i)*26ms + .3s)}
+  .rc-cal i.a{background:var(--chip);color:var(--chipfg);border-color:transparent}.rc-cal i.hi{background:var(--acc);color:#0B1220;border-color:transparent;font-weight:800;box-shadow:0 0 0 4px rgba(90,162,255,.25)}
+  .rc-cal.run i.a{background:var(--acc);color:#fff;border-color:transparent}.rc-card[data-th=ink] .rc-cal.run i.a,.rc-card[data-th=blue] .rc-cal.run i.a{color:#0B1220}
+  .rc-btn{all:unset;box-sizing:border-box;cursor:pointer;background:#0B1220;color:#fff;border-radius:14px;height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:15px;margin-top:12px;width:100%}
+  .rc-card[data-th=ink] .rc-btn,.rc-card[data-th=blue] .rc-btn{background:#fff;color:#0B1220}
+  .rc-btn.o{background:transparent;color:var(--fg);border:1.5px solid var(--line)}.rc-card[data-th=ink] .rc-btn.o,.rc-card[data-th=blue] .rc-btn.o{background:transparent;color:#fff}
+  .rc-seg{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;margin-top:14px}
+  .rc-seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:9px 6px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--mute)}.rc-seg .on{background:var(--fg);color:var(--bg)}
+  .rc-step{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:20px}
+  .rc-step i{width:34px;height:34px;border-radius:10px;background:var(--chip);color:var(--chipfg);display:grid;place-items:center;flex:none}.rc-step b{display:block;font-size:15px;margin-bottom:2px}.rc-step span{font-size:13.5px;line-height:1.4;color:var(--mute);font-weight:500}
+  /* pictures */
+  .rc-pic{position:relative;overflow:hidden;background:linear-gradient(165deg,#DCE6F7,#9DB8E6)}.rc-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .rc-hero{position:absolute;inset:0 0 auto 0;height:72%;z-index:1;overflow:hidden;background:linear-gradient(165deg,#5A8DE8,#1566E0)}
+  .rc-hero .blur{position:absolute;inset:-20%;background-size:cover;background-position:center;filter:blur(40px) saturate(1.3);transform:scale(1.2)}
+  .rc-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,18,32,.42),rgba(11,18,32,.05) 38%,rgba(255,255,255,0) 66%,#fff 100%)}
+  .rc-art{position:relative;z-index:3;flex:none;width:228px;max-width:62%;aspect-ratio:4/5;border-radius:22px;align-self:center;overflow:hidden;box-shadow:0 24px 50px rgba(11,18,32,.35);animation:rcpop 1s cubic-bezier(.2,1.1,.3,1) .2s both}
+  @keyframes rcpop{from{opacity:0;transform:translateY(40px) scale(.9)}}
+  .rc-sheet{flex:none;position:relative;z-index:3;background:#fff;color:#0B1220;border-radius:26px 26px 0 0;margin:auto -24px 0;padding:22px 24px 18px;box-shadow:0 -20px 40px rgba(11,18,32,.08)}
+  .rc-strip{display:flex;gap:10px;margin:0 -24px 22px;padding-left:24px;width:max-content;animation:rcmarq 24s linear infinite alternate}.rc-strip .rc-pic{width:112px;aspect-ratio:3/4;border-radius:16px;flex:none}
+  @keyframes rcmarq{to{transform:translateX(-170px)}}
+  .rc-collage{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}.rc-collage .rc-pic{aspect-ratio:3/4;border-radius:14px;animation:rcpop .7s both}.rc-collage .rc-pic:nth-child(2){animation-delay:.12s}.rc-collage .rc-pic:nth-child(3){animation-delay:.24s}
+  .rc-poster{background:#fff;color:#0B1220;border-radius:22px;padding:18px;box-shadow:0 20px 44px rgba(11,18,32,.2);animation:rcpop .9s cubic-bezier(.2,1,.3,1) .1s both;--soft:#F3F5F9;--line:#E3E7EF;--mute:#5B6578;--fg:#0B1220;--bg:#fff}
+  .rc-poster .rc-kp div{background:var(--soft);box-shadow:none}.rc-poster .rc-brand{margin-bottom:12px}
+  .rc-in{animation:rcrise .75s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0)*110ms + .1s)}@keyframes rcrise{from{opacity:0;transform:translateY(18px)}}
+  /* progress, zones, loading */
+  .rc-pg{position:absolute;z-index:20;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:4px}
+  .rc-pg u{flex:1;height:3px;border-radius:3px;background:rgba(128,138,160,.35);overflow:hidden}.rc-pg u i{display:block;height:100%;width:0;background:#0B1220}.rc-pg u.d i{width:100%}
+  .rc-stage[data-dark="1"] .rc-pg u{background:rgba(255,255,255,.3)}.rc-stage[data-dark="1"] .rc-pg u i{background:#fff}
+  .rc-pg u.c i{animation:rcfill var(--dur,6s) linear forwards}.rc-stage.paused .rc-pg u.c i{animation-play-state:paused}@keyframes rcfill{to{width:100%}}
+  .rc-zone{position:absolute;top:96px;bottom:80px;z-index:10}.rc-zone.l{left:0;width:30%}.rc-zone.r{right:0;width:70%}
+  .rc-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font-size:14px;font-weight:600;background:#0B1220;z-index:30}
+  .rc-spin{width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:rcspin .8s linear infinite}@keyframes rcspin{to{transform:rotate(360deg)}}
+  .rc-toast{position:absolute;z-index:40;left:50%;bottom:92px;transform:translateX(-50%);background:#0B1220;color:#fff;font-weight:600;font-size:13px;border-radius:12px;padding:10px 16px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86%;text-align:center}.rc-toast.on{opacity:1;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  /* Home banner */
+  .rc-bn{position:relative;overflow:hidden;margin:0 0 12px;border-radius:18px;padding:16px 16px 16px 18px;background:#0B1220;color:#fff;display:flex;align-items:center;gap:14px;cursor:pointer;box-shadow:0 6px 20px rgba(11,18,32,.18)}
+  .rc-bn::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 120% at 100% 0%,rgba(24,119,242,.6),transparent 70%)}
+  .rc-bn>*{position:relative}.rc-bn .tx{flex:1;min-width:0}.rc-bn small{display:block;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#9AA6BD}
+  .rc-bn b{display:block;font-size:18px;font-weight:700;letter-spacing:-.02em;margin:3px 0 2px}.rc-bn span{font-size:12.5px;color:#BBD7FF;font-weight:500}
+  .rc-bn .go{flex:none;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#0B1220;border:0;border-radius:99px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}.rc-bn .go svg{width:14px;height:14px;fill:currentColor;stroke:none}
+  .rc-bn .x{position:absolute;top:6px;right:8px;width:24px;height:24px;border:0;background:transparent;color:#9AA6BD;cursor:pointer;display:grid;place-items:center;padding:0}.rc-bn .x svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+  @media (prefers-reduced-motion:reduce){.rc-in,.rc-fun .tr i,.rc-rk .b i,.rc-art,.rc-collage .rc-pic,.rc-cal i,.rc-strip,.rc-poster{animation:none!important;opacity:1}.rc-chart .ln{animation:none;stroke-dashoffset:0}.rc-chart .ar,.rc-chart .dot{animation:none;opacity:1}.rc-donut .fg{animation:none;stroke-dashoffset:0}.rc-pg u.c i{animation:none;width:100%}}`;
+  const addCss = () => { if (document.getElementById("rcCss")) return; const st = document.createElement("style"); st.id = "rcCss"; st.textContent = css; document.head.appendChild(st); };
+  const ic = (d, s) => `<svg width="${s || 16}" height="${s || 16}" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const ICON = {
+    x: "M6 6l12 12M18 6L6 18",
+    check: "M5 12l5 5L20 7",
+    phone: "M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z",
+    shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+    pause: "M6 5h4v14H6zM14 5h4v14h-4z",
+    music: "M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z",
+    share: "M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5",
+  };
+  const LOGO = "/images/brands/revora-logo-32.png";
+  const brand = (x) => `<div class="rc-brand"><img src="${LOGO}" alt=""><b>Revora</b><span>${esc(x || "Recap")}</span></div>`;
+  const kfmt = (v) => (v >= 1e6 ? "₦" + +(v / 1e6).toFixed(1) + "m" : v >= 1000 ? "₦" + Math.round(v / 1000) + "k" : "₦" + Math.round(v));
+  const nice = (m) => { if (m <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+  const scale3 = (m) => nice(m / 3) * 3; // top of a chart with 3 even steps, e.g. 56,641 -> 60,000
+  const isBuyerOnly = () => !!window.myProfile?.media_buyer_id && !(typeof bvIsAdminRole === "function" && bvIsAdminRole());
+
+  // ── periods
+  function monthPeriod() {
+    const t = day(0), y = +t.slice(0, 4), m = +t.slice(5, 7);
+    const from = new Date(Date.UTC(y, m - 2, 1)), to = new Date(Date.UTC(y, m - 1, 0));
+    return { kind: "month", from: iso(from), to: iso(to), n: to.getUTCDate(), name: MONTHS[from.getUTCMonth()], year: from.getUTCFullYear(), key: "m" + iso(from).slice(0, 7), next: MONTHS[(from.getUTCMonth() + 1) % 12] };
+  }
+  function weekPeriod() { const to = day(-1), from = day(-7); return { kind: "week", from, to, n: 7, name: "Last 7 days", year: "", key: "w" + from, next: "next week" }; }
+  const dates = (P) => { const out = []; const d = new Date(P.from + "T00:00:00Z"); for (let i = 0; i < P.n; i++) { out.push(iso(d)); d.setUTCDate(d.getUTCDate() + 1); } return out; };
+
+  // ── data
+  const cache = {};
+  async function loadData(P) {
+    if (cache[P.key] && Date.now() - cache[P.key].at < 600000) return cache[P.key].d;
+    const r = await supabaseClient.rpc("rv_report", { p_from: P.from, p_to: P.to });
+    if (r.error) throw new Error(r.error.message);
+    const R = r.data || {};
+    const byDay = Object.fromEntries((R.days || []).map((x) => [String(x.day).slice(0, 10), x]));
+    const days = dates(P).map((d) => ({ d, spend: num(byDay[d]?.spend), placed: num(byDay[d]?.placed), delivered: num(byDay[d]?.delivered) }));
+    const ads = (R.ads || []).filter((a) => num(a.purchases) > 0).sort((a, b) => num(b.purchases) - num(a.purchases) || num(a.spend) / Math.max(1, num(a.purchases)) - num(b.spend) / Math.max(1, num(b.purchases)));
+    const top = ads[0] || null;
+    const D = { P, T: R.totals || {}, days, states: (R.states || []).filter((s) => num(s.placed) > 0).slice(0, 3), ads: R.ads || [], top, topImg: "", prodImgs: [] };
+    await Promise.all([
+      top ? sbQuery("creatives", `select=image_url&meta_ad_id=eq.${encodeURIComponent(top.ad_id)}&image_url=not.is.null&limit=1`).then((x) => { D.topImg = (x && x[0] && x[0].image_url) || ""; }).catch(() => {}) : null,
+      sbQuery("products", "select=product_image_url,ad_image_url&limit=12").then((x) => { const u = []; (x || []).forEach((p) => { const s = p.product_image_url || p.ad_image_url; if (s && !u.includes(s)) u.push(s); }); D.prodImgs = u.slice(0, 5); }).catch(() => {}),
+    ]);
+    cache[P.key] = { at: Date.now(), d: D };
+    return D;
+  }
+  const hasAny = (T) => num(T.spend) > 0 || num(T.placed) > 0 || num(T.real_visits) > 0;
+
+  // ── pieces
+  const pic = (url, cls, style) => `<div class="rc-pic ${cls || ""}" ${style ? `style="${style}"` : ""}>${url ? `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div>`;
+  function areaChart(days) {
+    const W = 330, H = 140, mx = scale3(Math.max(...days.map((x) => x.spend), 1)), x = (i) => (days.length > 1 ? (i / (days.length - 1)) * W : W / 2), y = (v) => H - (v / mx) * H;
+    let d = `M${x(0)} ${y(days[0].spend)}`;
+    for (let i = 1; i < days.length; i++) { const xm = (x(i - 1) + x(i)) / 2; d += ` C${xm} ${y(days[i - 1].spend)} ${xm} ${y(days[i].spend)} ${x(i)} ${y(days[i].spend)}`; }
+    const ticks = [0, mx / 3, (2 * mx) / 3, mx].map((v) => `<line class="gl" x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="tx" text-anchor="end" x="${W}" y="${y(v) - 4}">${v ? kfmt(v) : "0"}</text>`).join("");
+    const pk = days.reduce((b, v, i) => (v.spend > days[b].spend ? i : b), 0);
+    return `<div class="rc-chart"><svg viewBox="0 0 ${W} ${H + 4}"><defs><linearGradient id="rcag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>${ticks}<path class="ar" fill="url(#rcag)" d="${d} L${W} ${H} L0 ${H}Z"/><path class="ln" pathLength="1" d="${d}"/><circle class="dot" cx="${x(pk)}" cy="${y(days[pk].spend)}" r="5"/></svg></div>`;
+  }
+  const dnum = (s) => +s.slice(8, 10);
+  const dlabel = (s) => { const d = new Date(s + "T00:00:00Z"); return MONTHS[d.getUTCMonth()].slice(0, 3) + " " + d.getUTCDate(); };
+  function calendar(days, key, hiVal, run) {
+    const first = new Date(days[0].d + "T00:00:00Z").getUTCDay(), lead = days.length > 7 ? (first + 6) % 7 : 0; // week starts Monday
+    const blanks = Array.from({ length: lead }, () => `<span></span>`).join("");
+    return `<div class="rc-cal${run ? " run" : ""}">${blanks}${days.map((v, i) => `<i style="--i:${i}" class="${hiVal != null && v[key] === hiVal ? "hi" : v[key] > 0 ? "a" : ""}">${dnum(v.d)}</i>`).join("")}</div>`;
+  }
+  function stats(D) {
+    const { T, days } = D;
+    const active = days.filter((x) => x.spend > 0).length;
+    let run = 0, longest = 0; days.forEach((x) => { if (x.spend > 0) run = 0; else { run++; longest = Math.max(longest, run); } });
+    const maxP = Math.max(...days.map((x) => x.placed), 0), bestDays = days.filter((x) => x.placed === maxP && maxP > 0);
+    const waiting = Math.max(0, num(T.placed) - num(T.confirmed) - num(T.cancelled));
+    return { active, longest, maxP, bestDays, waiting };
+  }
+  function styleOf(active, n) {
+    const r = active / n;
+    if (r >= 0.8) return { name: "The Non-Stop Runner", line: "Your ads almost never rested." };
+    if (r >= 0.55) return { name: "The Steady Runner", line: "You kept your ads running most days." };
+    if (r >= 0.3) return { name: "The Sprinter", line: "You run in bursts, then rest." };
+    return { name: "The Careful Tester", line: "You spend in small, careful steps." };
+  }
+
+  // ── cards (each returns null when it has nothing worth saying)
+  function buildCards(D) {
+    const { T, P } = D, ST = stats(D), c = [], n = P.n, vis = num(T.real_visits) + num(T.bot_visits);
+    const when = P.kind === "month" ? `${P.name} ${P.year}` : "Last 7 days";
+    const tail = P.kind === "month" ? `the month` : `the week`;
+    const strip = D.prodImgs.length ? `<div class="rc-strip rc-in">${D.prodImgs.concat(D.prodImgs).slice(0, 6).map((u) => pic(u)).join("")}</div>` : "";
+    c.push({ th: "ink", dur: 6, key: "intro", h: () => `${strip}<div class="rc-eye rc-in">${esc(when)}</div><div class="rc-h rc-in" style="--d:1;font-size:44px">${esc(String(window.myProfile?.display_name || "").split(" ")[0] || "Your")}${window.myProfile?.display_name ? "," : ""}<br>${P.kind === "month" ? "this was your month." : "this was your week."}</div><div class="rc-t rc-in" style="--d:2">${num(T.spend) > 0 ? "Ad spend, orders" : "Your orders"} and ${D.top ? "the ad that carried you." : "how it all went."}</div>` });
+    if (num(T.spend) > 0) c.push({ th: "light", dur: 7, key: "spend", h: () => `<div class="rc-eye rc-in">Ad spend</div><div class="rc-n m rc-in" style="--d:1" data-count="${Math.round(num(T.spend))}" data-pre="₦">₦0</div><div class="rc-t rc-in" style="--d:2">Your ads ran on <b>${ST.active} of ${n} days</b>.</div>${areaChart(D.days)}<div class="rc-legend"><span>${dlabel(P.from)}</span><span>Peak ${fN(Math.max(...D.days.map((x) => x.spend)))}</span><span>${dlabel(P.to)}</span></div>` });
+    if (vis >= 20) { const circ = 2 * Math.PI * 50; c.push({ th: "mist", dur: 6.5, key: "visitors", h: () => `<div class="rc-eye rc-in">Real visitors</div><div class="rc-split"><div class="rc-donut rc-in" style="--d:1"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" style="--a:${(circ * (num(T.real_visits) / vis)).toFixed(1)}"/></svg><div class="mid"><div><b data-count="${num(T.real_visits)}">0</b><span>real people</span></div></div></div><div class="rc-lg rc-in" style="--d:2"><div><b>${num(T.real_visits).toLocaleString("en-NG")}</b><span class="rc-dotk"></span>Real</div><div><b>${num(T.bot_visits).toLocaleString("en-NG")}</b><span class="rc-dotk g"></span>Bots removed</div></div></div>${num(T.bot_visits) > 0 ? `<div class="rc-t rc-in" style="--d:3">We took <b>${num(T.bot_visits).toLocaleString("en-NG")} bots</b> out of your numbers, so you only judge your ads on people who can buy.</div>` : ""}` }); }
+    if (num(T.placed) > 0) c.push({ th: "blue", dur: 7, key: "orders", h: () => `<div class="rc-eye rc-in">Orders</div><div class="rc-n rc-in" style="--d:1" data-count="${num(T.placed)}">0</div><div class="rc-t rc-in" style="--d:2">${num(T.placed) === 1 ? "person ordered" : "people ordered"}. ${num(T.confirmed) > 0 ? `Your team confirmed <b>${num(T.confirmed)}</b>.` : "None were confirmed yet."}</div><div class="rc-fun rc-in" style="--d:3">${[["Placed", num(T.placed)], ["Confirmed", num(T.confirmed)], ["Delivered", num(T.delivered)]].map((r, i) => `<div class="r"><span>${r[0]}</span><div class="tr"><i style="--i:${i};width:${Math.max(r[1] > 0 ? 3 : 0, pct(r[1], T.placed))}%"></i></div><b>${r[1]}</b></div>`).join("")}</div>` });
+    if (num(T.delivered) >= 3) c.push({ th: "mist", dur: 6.5, key: "delivered", h: () => `<div class="rc-eye rc-in">Delivered</div><div class="rc-n rc-in" style="--d:1" data-count="${num(T.delivered)}">0</div><div class="rc-t rc-in" style="--d:2">orders reached the customer${num(T.delivered_value) > 0 ? `, worth <b>${fN(T.delivered_value)}</b>` : ""}.</div>${num(T.spend) > 0 ? `<div class="rc-kp rc-in" style="--d:3"><div><b>${fN(num(T.spend) / num(T.delivered))}</b><span>real cost per delivered order</span></div><div><b>${pct(T.delivered, T.placed)}%</b><span>of orders delivered</span></div></div>` : ""}` });
+    if (D.top) { const cpp = num(D.top.spend) > 0 ? num(D.top.spend) / num(D.top.purchases) : null; c.push({ th: "light", dur: 7.5, key: "ad", img: 1, h: () => `<div class="rc-hero"><div class="rc-blur blur" style="${D.topImg ? `background-image:url('${esc(D.topImg)}')` : ""}"></div></div><div class="rc-eye rc-in" style="position:relative;z-index:3;align-self:flex-start;color:#fff;background:rgba(11,18,32,.4);backdrop-filter:blur(8px);border-radius:99px;padding:6px 12px;margin:2px 0 16px">Ad of ${tail}</div><div class="rc-art">${pic(D.topImg, "", "width:100%;height:100%")}</div><div class="rc-sheet"><div class="rc-n s rc-in" style="--d:3;font-size:28px;letter-spacing:-.035em;overflow-wrap:anywhere">${esc(D.top.label || "Ad …" + String(D.top.ad_id).slice(-6))}</div><div class="rc-kp rc-in" style="--d:4;margin-top:14px"><div><b>${num(D.top.purchases)}</b><span>Meta purchases</span></div><div><b>${cpp == null ? "—" : fN(cpp)}</b><span>per purchase</span></div></div></div>` }); }
+    if (D.states.length && num(T.placed) >= 2) { const mx = num(D.states[0].placed); c.push({ th: "light", dur: 6.5, key: "state", h: () => `<div class="rc-eye rc-in">Best state</div><div class="rc-n m rc-in" style="--d:1;overflow-wrap:anywhere">${esc(D.states[0].state)}</div><div class="rc-t rc-in" style="--d:2"><b>${mx} of ${num(T.placed)}</b> orders came from there.</div><div class="rc-rank">${D.states.map((s, i) => `<div class="rc-rk"><em>${i + 1}</em><div class="b"><i style="--i:${i};width:${Math.max(8, pct(s.placed, mx))}%"></i><span>${esc(s.state)}</span></div><b class="v">${num(s.placed)}</b></div>`).join("")}</div>` }); }
+    if (ST.maxP >= 2 && n >= 7) { const names = ST.bestDays.slice(0, 3).map((x) => dlabel(x.d)), sh = pct(ST.bestDays.slice(0, 3).reduce((t, x) => t + x.placed, 0), T.placed); c.push({ th: "ink", dur: 6.5, key: "busy", h: () => `<div class="rc-eye rc-in">Busiest ${ST.bestDays.length > 1 ? "days" : "day"}</div><div class="rc-h rc-in" style="--d:1">${esc(names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0])}</div><div class="rc-t rc-in" style="--d:2"><b>${ST.maxP} orders${ST.bestDays.length > 1 ? " each" : ""}</b>. That is ${sh}% of your ${tail} ${ST.bestDays.length > 1 ? "in " + ST.bestDays.length + " days" : "in one day"}.</div>${calendar(D.days, "placed", ST.maxP)}<div class="rc-chip rc-in" style="--d:4">${ic(ICON.check, 15)} Repeat what you ran on ${ST.bestDays.length > 1 ? "those days" : "that day"}</div>` }); }
+    if (num(T.spend) > 0 && n >= 7) { const st = styleOf(ST.active, n); c.push({ th: "mist", dur: 6.5, key: "style", h: () => `<div class="rc-eye rc-in">Your style</div><div class="rc-h rc-in" style="--d:1">${st.name}</div><div class="rc-t rc-in" style="--d:2">${st.line} Your ads ran on <b>${ST.active} of ${n} days</b>. Every blue day is a day you spent.</div>${calendar(D.days, "spend", null, 1)}<div class="rc-chip rc-in" style="--d:4">${ST.longest >= 2 ? `Longest pause: ${ST.longest} days` : "No pause longer than a day"}</div>` }); }
+    // one thing to do next, the first rule that fires
+    const goal = (() => {
+      if (num(T.placed) >= 5 && ST.waiting / num(T.placed) >= 0.3) return { t: "Confirm orders faster.", s: `<b>${ST.waiting} of your ${num(T.placed)} orders</b> were never confirmed. That is ${pct(ST.waiting, T.placed)}%.`, st: ["Call every new order within an hour", "Orders confirmed in the first hour are the ones most likely to be delivered."], go: "orders", cta: "Open Orders", ico: ICON.phone };
+      if (vis >= 50 && num(T.bot_visits) / vis >= 0.25) return { t: "Check your traffic.", s: `<b>${pct(T.bot_visits, vis)}% of visits</b> to your pages were bots.`, st: ["See where the fake visits come from", "Bots are hidden from your numbers, but they can still use up your ad budget."], go: "journeys", cta: "Open visitor journeys", ico: ICON.shield };
+      const waste = D.ads.filter((a) => num(a.spend) >= 5000 && num(a.purchases) === 0).sort((a, b) => num(b.spend) - num(a.spend))[0];
+      if (waste) return { t: "Look at one ad.", s: `<b>${esc(waste.label || "An ad")}</b> spent ${fN(waste.spend)} and Meta shows no purchase.`, st: ["Check it before you spend more", "Pause it or change the picture and the first line."], go: "campaigns", cta: "Open Campaigns", ico: ICON.pause };
+      if (D.top) return { t: "Do more of what works.", s: `<b>${esc(D.top.label || "Your best ad")}</b> brought the most purchases.`, st: ["Give your best ad a little more budget", "Raise it in small steps and watch the cost per purchase."], go: "campaigns", cta: "Open Campaigns", ico: ICON.check };
+      return null;
+    })();
+    if (goal) c.push({ th: "light", dur: 7, key: "goal", h: () => `<div class="rc-eye rc-in">One thing for ${esc(P.next)}</div><div class="rc-h rc-in" style="--d:1">${esc(goal.t)}</div><div class="rc-t rc-in" style="--d:2">${goal.s}</div><div class="rc-step rc-in" style="--d:3"><i>${ic(goal.ico, 16)}</i><div><b>${esc(goal.st[0])}</b><span>${esc(goal.st[1])}</span></div></div><button class="rc-btn rc-in" style="--d:4" data-go="${goal.go}">${esc(goal.cta)}</button>` });
+    c.push({ th: "mist", dur: 90, last: 1, key: "share", h: () => posterHtml(D) });
+    return c;
+  }
+
+  // tiles shared by the on-screen poster and the picture we share
+  function tiles(D, hide) {
+    const { T } = D, t = [];
+    if (!hide && num(T.spend) > 0) t.push([fN(T.spend), "Ad spend"]);
+    if (num(T.placed) > 0) t.push([String(num(T.placed)), "Orders"]);
+    if (num(T.delivered) >= 3) t.push([String(num(T.delivered)), "Delivered"]); else if (num(T.confirmed) > 0) t.push([String(num(T.confirmed)), "Confirmed"]);
+    if (num(T.real_visits) > 0) t.push([num(T.real_visits).toLocaleString("en-NG"), "Real visitors"]);
+    if (D.states[0] && num(T.placed) >= 2) t.push([String(D.states[0].state), "Top state"]);
+    return t.slice(0, 4);
+  }
+  let hideCash = false;
+  function posterHtml(D) {
+    const P = D.P, ims = D.prodImgs.slice(0, 3), tl = tiles(D, hideCash);
+    return `<div class="rc-poster">${brand(P.kind === "month" ? "Recap · " + P.name : "Recap · Last 7 days")}${ims.length ? `<div class="rc-collage">${ims.map((u) => pic(u)).join("")}</div>` : ""}<div class="rc-kp rc-in" style="--d:2">${tl.map((x) => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div></div><div class="rc-seg rc-in" style="--d:3"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><button class="rc-btn rc-in" style="--d:4" id="rcShare">${ic(ICON.share, 17)} Share</button><button class="rc-btn o rc-in" style="--d:5" id="rcAgain">Play again</button>`;
+  }
+  const loadImg = (u) => new Promise((res) => { if (!u) return res(null); const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
+  async function posterBlob(D, hide, withImages) {
+    const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    const F = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0B1220"); bg.addColorStop(1, "#16336E"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const gl = g.createRadialGradient(W, 0, 0, W, 0, 760); gl.addColorStop(0, "rgba(24,119,242,.55)"); gl.addColorStop(1, "rgba(24,119,242,0)"); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    const logo = await loadImg(location.origin + "/images/brands/revora-logo-192.png");
+    if (logo) { g.save(); rr(80, 84, 64, 64, 16); g.clip(); g.drawImage(logo, 80, 84, 64, 64); g.restore(); }
+    g.fillStyle = "#fff"; g.font = `700 42px ${F}`; g.fillText("Revora", 162, 130); const rw = g.measureText("Revora").width; g.fillStyle = "#9AA6BD"; g.font = `600 34px ${F}`; g.fillText("Recap", 162 + rw + 16, 130);
+    g.fillStyle = "#9AA6BD"; g.font = `700 30px ${F}`; g.fillText((D.P.kind === "month" ? D.P.name + " " + D.P.year : "Last 7 days").toUpperCase(), 80, 250);
+    const first = String(window.myProfile?.display_name || "").split(" ")[0];
+    g.fillStyle = "#fff"; g.font = `700 92px ${F}`; g.fillText(first ? first + "," : "Your", 80, 350); g.fillText(D.P.kind === "month" ? "my month in ads" : "my week in ads", 80, 450);
+    const ims = withImages ? await Promise.all(D.prodImgs.slice(0, 3).map(loadImg)) : [];
+    const tw = 288, th = 330, gap = 30, y0 = 520;
+    if (ims.length) ims.forEach((im, i) => { g.save(); rr(80 + i * (tw + gap), y0, tw, th, 28); g.clip(); if (im) { const s = Math.max(tw / im.width, th / im.height), w = im.width * s, h = im.height * s; g.drawImage(im, 80 + i * (tw + gap) + (tw - w) / 2, y0 + (th - h) / 2, w, h); } else { g.fillStyle = "#2B4C8F"; g.fillRect(80 + i * (tw + gap), y0, tw, th); } g.restore(); });
+    const tl = tiles(D, hide), ty = ims.length ? 890 : 560, cw = 456, chh = 160;
+    tl.forEach((x, i) => { const cx = 80 + (i % 2) * (cw + 48), cy = ty + Math.floor(i / 2) * (chh + 24); g.fillStyle = "rgba(255,255,255,.1)"; rr(cx, cy, cw, chh, 28); g.fill(); g.fillStyle = "#fff"; g.font = `700 56px ${F}`; let v = x[0]; while (g.measureText(v).width > cw - 56 && v.length > 3) v = v.slice(0, -2) + "…"; g.fillText(v, cx + 28, cy + 84); g.fillStyle = "#9AA6BD"; g.font = `600 28px ${F}`; g.fillText(x[1], cx + 28, cy + 130); });
+    g.fillStyle = "#9AA6BD"; g.font = `600 28px ${F}`; g.fillText("Made with Revora", 80, H - 70);
+    return new Promise((res, rej) => { try { cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); } });
+  }
+
+  // ── music: a calm original piano-and-pad loop made in the browser (no licence needed)
+  let ac = null, master = null, mt = null, bar = 0, nextT = 0, musicOn = false;
+  const CH = [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 392], [174.61, 261.63, 329.63, 440], [196, 246.94, 293.66, 392]], BT = 0.62;
+  function pluck(f, t, gn) { [[1, 1], [2, 0.32], [3, 0.1]].forEach(([m, a]) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = "sine"; o.frequency.value = f * m; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(gn * a, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0006, t + 1.6); o.connect(v); v.connect(master); o.start(t); o.stop(t + 1.7); }); }
+  function pad(fs, t, d) { fs.forEach((f) => { const o = ac.createOscillator(), v = ac.createGain(), fl = ac.createBiquadFilter(); o.type = "triangle"; o.frequency.value = f / 2; fl.type = "lowpass"; fl.frequency.value = 900; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(0.05, t + 0.8); v.gain.linearRampToValueAtTime(0, t + d); o.connect(fl); fl.connect(v); v.connect(master); o.start(t); o.stop(t + d + 0.1); }); }
+  function sched() { while (nextT < ac.currentTime + 0.8) { const ch = CH[bar % 4], t = nextT; pad(ch, t, BT * 8 + 0.4); [0, 1, 2, 3, 2, 1, 3, 2].forEach((k, i) => pluck(ch[k] * (i % 4 === 0 ? 1 : 2), t + i * BT, i % 4 === 0 ? 0.09 : 0.05)); nextT += BT * 8; bar++; } }
+  function musicStart() { try { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = 0.55; const cm = ac.createDynamicsCompressor(); master.connect(cm); cm.connect(ac.destination); } ac.resume(); musicOn = true; nextT = ac.currentTime + 0.1; bar = 0; clearInterval(mt); mt = setInterval(sched, 200); } catch (e) { musicOn = false; } LS.set("rc_music", musicOn ? "1" : "0"); syncMusic(); }
+  function musicStop(save) { musicOn = false; clearInterval(mt); try { if (ac) ac.suspend(); } catch (e) {} if (save !== false) LS.set("rc_music", "0"); syncMusic(); }
+  function syncMusic() { const b = document.getElementById("rcMusic"); if (b) { b.setAttribute("aria-pressed", musicOn ? "true" : "false"); b.style.opacity = musicOn ? "1" : ".6"; b.title = musicOn ? "Music on" : "Music off"; } }
+
+  // ── player
+  let S = null; // { cards, cur, timer, paused, D }
+  function close() {
+    if (!S) return;
+    clearTimeout(S.timer); document.removeEventListener("keydown", onKey); musicStop(false);
+    const ov = document.getElementById("rcOv"); if (ov) ov.remove();
+    document.documentElement.style.overflow = S.prevOverflow || ""; S = null;
+  }
+  function onKey(e) { if (!S) return; if (e.key === "Escape") close(); else if (e.key === "ArrowRight") show(S.cur + 1); else if (e.key === "ArrowLeft") show(S.cur - 1); }
+  function toast(t) { const e = document.getElementById("rcToast"); if (!e) return; e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 2200); }
+  function count(el) { const to = +el.dataset.count, pre = el.dataset.pre || "", t0 = performance.now(), D = 1300, fin = () => (el.textContent = pre + Math.round(to).toLocaleString("en-NG")); if (matchMedia("(prefers-reduced-motion:reduce)").matches) return fin(); (function f(t) { const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3); el.textContent = pre + Math.round(to * e).toLocaleString("en-NG"); if (p < 1 && document.body.contains(el)) requestAnimationFrame(f); else fin(); })(t0); }
+  function show(i) {
+    if (!S) return; if (i >= S.cards.length) return; if (i < 0) i = 0;
+    S.cur = i; const c = S.cards[i], stage = document.getElementById("rcStage"), host = document.getElementById("rcCard"), th = c.th;
+    host.innerHTML = `<div class="rc-card" data-th="${th}"><div class="rc-glow"></div><div class="rc-head">${brand()}<div class="rc-ctl"><button type="button" id="rcMusic" aria-label="Music" aria-pressed="${musicOn}">${ic(ICON.music, 16)}</button><button type="button" id="rcX" aria-label="Close">${ic(ICON.x, 16)}</button></div></div><div class="rc-body" ${c.img ? 'style="padding-top:92px;justify-content:flex-start;overflow:hidden"' : ""}>${c.h()}</div><div class="rc-foot"><span>${i + 1} of ${S.cards.length}</span><span>Made with Revora</span></div></div>`;
+    if (c.img) { const h = host.querySelector(".rc-head"); h.style.cssText += ";position:absolute;left:0;right:0;top:0"; h.querySelector(".rc-brand").style.color = "#fff"; h.querySelector(".rc-brand span").style.color = "rgba(255,255,255,.8)"; h.querySelectorAll("button").forEach((b) => (b.style.cssText += ";background:rgba(11,18,32,.35);color:#fff")); }
+    stage.dataset.dark = th === "ink" || th === "blue" || c.img ? "1" : "0";
+    host.querySelectorAll("[data-count]").forEach(count);
+    const pg = document.getElementById("rcPg"); pg.style.setProperty("--dur", c.dur + "s");
+    pg.innerHTML = S.cards.map((_, k) => `<u class="${k < i ? "d" : k === i ? (c.last ? "d" : "c") : ""}"><i></i></u>`).join("");
+    clearTimeout(S.timer); S.timer = c.last ? null : setTimeout(() => { if (!S.paused) show(S.cur + 1); }, c.dur * 1000);
+    S.started = performance.now(); S.dur = c.dur * 1000;
+    syncMusic();
+    document.getElementById("rcX").onclick = (e) => { e.stopPropagation(); close(); };
+    document.getElementById("rcMusic").onclick = (e) => { e.stopPropagation(); musicOn ? musicStop() : musicStart(); };
+    host.querySelectorAll("[data-go]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.go; close(); bvGoToTab(t); }));
+    const again = document.getElementById("rcAgain"); if (again) again.onclick = (e) => { e.stopPropagation(); show(0); };
+    host.querySelectorAll("[data-cash]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hideCash = b.dataset.cash === "hide"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
+    bindShare(host);
+  }
+  function bindShare(host) {
+    const sh = host.querySelector("#rcShare"); if (sh) sh.onclick = async (e) => {
+      e.stopPropagation(); sh.textContent = "Preparing…";
+      const D = S && S.D; if (!D) return;
+      let blob; try { blob = await posterBlob(D, hideCash, true); } catch (er) { try { blob = await posterBlob(D, hideCash, false); } catch (e2) { blob = null; } }
+      sh.innerHTML = ic(ICON.share, 17) + " Share";
+      if (!blob) return toast("Could not make the picture. Try again.");
+      const file = new File([blob], "revora-recap.png", { type: "image/png" });
+      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "My Revora recap" }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "revora-recap.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Picture saved to your device.");
+    };
+  }
+  function pauseNow() { if (!S || S.paused) return; S.paused = true; clearTimeout(S.timer); document.getElementById("rcStage").classList.add("paused"); S.left = Math.max(600, S.dur - (performance.now() - S.started)); }
+  function resumeNow() { if (!S || !S.paused) return; S.paused = false; document.getElementById("rcStage").classList.remove("paused"); const c = S.cards[S.cur]; if (c && !c.last) { S.started = performance.now() - (S.dur - S.left); S.timer = setTimeout(() => show(S.cur + 1), S.left); } }
+
+  async function open(kind) {
+    addCss(); if (S) close();
+    const P = kind === "week" ? weekPeriod() : monthPeriod();
+    const ov = document.createElement("div"); ov.id = "rcOv"; ov.className = "rc-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Revora recap");
+    ov.innerHTML = `<div class="rc-stage" id="rcStage"><div class="rc-pg" id="rcPg"></div><div id="rcCard"></div><div class="rc-zone l" id="rcZl"></div><div class="rc-zone r" id="rcZr"></div><div class="rc-toast" id="rcToast"></div><div class="rc-load" id="rcLoad"><div class="rc-spin"></div>Getting your ${P.kind === "month" ? esc(P.name) : "week"} ready</div></div>`;
+    document.body.appendChild(ov);
+    S = { cards: [], cur: 0, timer: null, paused: false, D: null, prevOverflow: document.documentElement.style.overflow }; document.documentElement.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    const stage = document.getElementById("rcStage");
+    ov.addEventListener("pointerdown", (e) => { if (e.target === ov) return close(); });
+    stage.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; pauseNow(); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => stage.addEventListener(ev, resumeNow));
+    document.getElementById("rcZl").onclick = () => show(S.cur - 1); document.getElementById("rcZr").onclick = () => show(S.cur + 1);
+    const failed = (msg) => { const l = document.getElementById("rcLoad"); if (l) l.innerHTML = `<div style="text-align:center;padding:0 28px;line-height:1.5">${esc(msg)}</div><button class="rc-btn" style="width:auto;padding:0 22px;background:#fff;color:#0B1220" id="rcClose2">Close</button>`; const b = document.getElementById("rcClose2"); if (b) b.onclick = close; };
+    try {
+      const D = await loadData(P); if (!S) return;
+      if (!hasAny(D.T)) return failed(`There are no numbers for ${P.kind === "month" ? P.name : "the last 7 days"} yet. Your recap appears once ads, pages or orders have data.`);
+      S.D = D; S.cards = buildCards(D); document.getElementById("rcLoad").remove();
+      if (LS.get("rc_music") === "1") musicStart();
+      show(0);
+    } catch (e) { console.error("recap", e); if (S) failed("Could not load your recap. Check your connection and try again."); }
+  }
+  window.openRecap = open;
+  window.rcClose = close;
+
+  // ── Home banner: the first 10 days of a month it offers last month, on Mondays and Tuesdays it offers last week. Dismissed per period.
+  async function homeBanner(root) {
+    try {
+      if (!root) return; const old = root.querySelector(".rc-bn"); const greet = root.querySelector(".hx-greet"); if (!greet || (window.myProfile && window.myProfile.role === "delivery_agent")) return;
+      const t = day(0), dom = +t.slice(8, 10), dow = new Date(t + "T00:00:00Z").getUTCDay();
+      const P = dom <= 10 ? monthPeriod() : dow === 1 || dow === 2 ? weekPeriod() : null;
+      if (!P) { if (old) old.remove(); return; }
+      if (LS.get("rc_dismiss_" + P.key) === "1") { if (old) old.remove(); return; }
+      if (old) return;
+      const D = await loadData(P); if (!hasAny(D.T) || !root.contains(greet) || root.querySelector(".rc-bn")) return;
+      addCss(); const n = buildCards(D).length;
+      const el = document.createElement("div"); el.className = "rc-bn"; el.setAttribute("role", "button"); el.tabIndex = 0;
+      el.innerHTML = `<div class="tx"><small>Recap</small><b>${P.kind === "month" ? "Your " + esc(P.name) + " recap is ready" : "Your week in ads is ready"}</b><span>${n} cards, about ${Math.round(n * 4)} seconds</span></div><button type="button" class="go"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Play</button><button type="button" class="x" aria-label="Dismiss"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+      el.onclick = () => open(P.kind);
+      el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(P.kind); } };
+      el.querySelector(".x").onclick = (e) => { e.stopPropagation(); LS.set("rc_dismiss_" + P.key, "1"); el.remove(); };
+      greet.insertAdjacentElement("afterend", el);
+    } catch (e) { /* the banner is a nice extra; Home must never break because of it */ }
+  }
+  window.rcHomeBanner = homeBanner;
+})();
