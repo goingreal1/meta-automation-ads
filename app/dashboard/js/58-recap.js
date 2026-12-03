@@ -126,6 +126,14 @@
     const from = new Date(Date.UTC(y, m - 2, 1)), to = new Date(Date.UTC(y, m - 1, 0));
     return { kind: "month", from: iso(from), to: iso(to), n: to.getUTCDate(), name: MONTHS[from.getUTCMonth()], year: from.getUTCFullYear(), key: "m" + iso(from).slice(0, 7), next: MONTHS[(from.getUTCMonth() + 1) % 12] };
   }
+  // The year: Dec 1 to Dec 31 it is this year so far, in January it is the year that just ended. Days before the first spend or order are cut off in loadData.
+  function yearPeriod() {
+    const t = day(0), m = +t.slice(5, 7), y = m === 12 ? +t.slice(0, 4) : +t.slice(0, 4) - 1;
+    const from = y + "-01-01", to = m === 12 ? day(-1) : y + "-12-31", n = Math.round((new Date(to + "T00:00:00Z") - new Date(from + "T00:00:00Z")) / 864e5) + 1;
+    return { kind: "year", from, to, n, name: String(y), year: y, key: "y" + y, next: String(y + 1) };
+  }
+  const perLabel = (P) => (P.kind === "month" ? P.name + " " + P.year : P.kind === "year" ? String(P.year) : "Last 7 days");
+  const perMine = (P) => (P.kind === "month" ? "my month in ads" : P.kind === "year" ? "my year in ads" : "my week in ads");
   function weekPeriod() { const to = day(-1), from = day(-7); return { kind: "week", from, to, n: 7, name: "Last 7 days", year: "", key: "w" + from, next: "next week" }; }
   const dates = (P) => { const out = []; const d = new Date(P.from + "T00:00:00Z"); for (let i = 0; i < P.n; i++) { out.push(iso(d)); d.setUTCDate(d.getUTCDate() + 1); } return out; };
 
@@ -137,7 +145,8 @@
     if (r.error) throw new Error(r.error.message);
     const R = r.data || {};
     const byDay = Object.fromEntries((R.days || []).map((x) => [String(x.day).slice(0, 10), x]));
-    const days = dates(P).map((d) => ({ d, spend: num(byDay[d]?.spend), placed: num(byDay[d]?.placed), delivered: num(byDay[d]?.delivered) }));
+    let days = dates(P).map((d) => ({ d, spend: num(byDay[d]?.spend), placed: num(byDay[d]?.placed), delivered: num(byDay[d]?.delivered) }));
+    if (P.kind === "year") { const i = days.findIndex((x) => x.spend > 0 || x.placed > 0); if (i > 0) days = days.slice(i); P.start = days[0] ? days[0].d : P.from; P.n = days.length || P.n; }
     // "Best" is picked from campaigns, which come straight from Meta's own numbers (they match Ads Manager). The ad list only covers ads Revora tracks, so it can miss purchases.
     const nice = (v) => String(v || "").replace(/-\d{8,}.*$/, "").replace(/[\s|\-]+$/, "").trim();
     const sets = (R.campaigns || []).map((a) => ({ ad_id: a.campaign_id, label: nice(a.label), spend: a.spend, clicks: a.clicks, purchases: a.purchases }));
@@ -213,11 +222,11 @@
   // ── cards (each returns null when it has nothing worth saying)
   function buildCards(D) {
     const { T, P } = D, ST = stats(D), c = [], n = P.n, vis = num(T.real_visits) + num(T.bot_visits);
-    const when = P.kind === "month" ? `${P.name} ${P.year}` : "Last 7 days";
-    const tail = P.kind === "month" ? `the month` : `the week`;
+    const when = perLabel(P);
+    const tail = P.kind === "month" ? `the month` : P.kind === "year" ? `the year` : `the week`;
     const strip = D.imgs.length ? `<div class="rc-strip rc-in">${D.imgs.concat(D.imgs).slice(0, 6).map((u) => pic(u)).join("")}</div>` : "";
-    c.push({ th: "ink", dur: 6, key: "intro", h: () => `${strip}<div class="rc-eye rc-in">${esc(when)}</div><div class="rc-h rc-in" style="--d:1;font-size:44px">${esc(D.name || "Your")}${D.name ? "," : ""}<br>${P.kind === "month" ? "this was your month." : "this was your week."}</div><div class="rc-t rc-in" style="--d:2">${num(T.spend) > 0 ? "Ad spend, orders" : "Your orders"} and ${D.top ? "the campaign that carried you." : "how it all went."}</div>` });
-    if (num(T.spend) > 0 && !D.hide) c.push({ th: "light", dur: 7, key: "spend", h: () => `<div class="rc-eye rc-in">Ad spend</div><div class="rc-n m rc-in" style="--d:1" data-count="${Math.round(num(T.spend))}" data-pre="₦">₦0</div><div class="rc-t rc-in" style="--d:2">Your ads ran on <b>${ST.active} of ${n} days</b>.</div>${areaChart(D.days)}<div class="rc-legend"><span>${dlabel(P.from)}</span><span>Peak ${fN(Math.max(...D.days.map((x) => x.spend)))}</span><span>${dlabel(P.to)}</span></div>` });
+    c.push({ th: "ink", dur: 6, key: "intro", h: () => `${strip}<div class="rc-eye rc-in">${esc(when)}</div><div class="rc-h rc-in" style="--d:1;font-size:44px">${esc(D.name || "Your")}${D.name ? "," : ""}<br>${P.kind === "month" ? "this was your month." : P.kind === "year" ? "this was your year." : "this was your week."}</div><div class="rc-t rc-in" style="--d:2">${P.kind === "year" && P.start > P.from ? `Since ${MONTHS[+P.start.slice(5, 7) - 1]}: ` : ""}${num(T.spend) > 0 ? (P.kind === "year" ? "ad spend, orders" : "Ad spend, orders") : (P.kind === "year" ? "your orders" : "Your orders")} and ${D.top ? "the campaign that carried you." : "how it all went."}</div>` });
+    if (num(T.spend) > 0 && !D.hide) c.push({ th: "light", dur: 7, key: "spend", h: () => `<div class="rc-eye rc-in">Ad spend</div><div class="rc-n m rc-in" style="--d:1" data-count="${Math.round(num(T.spend))}" data-pre="₦">₦0</div><div class="rc-t rc-in" style="--d:2">Your ads ran on <b>${ST.active} of ${n} days</b>.</div>${areaChart(D.days)}<div class="rc-legend"><span>${dlabel(P.start || P.from)}</span><span>Peak ${fN(Math.max(...D.days.map((x) => x.spend)))}</span><span>${dlabel(P.to)}</span></div>` });
     const part = D.X.from && D.X.from > P.from, partDays = part ? Math.max(0, Math.round((new Date(P.to + "T00:00:00Z") - new Date(D.X.from + "T00:00:00Z")) / 864e5) + 1) : 0;
     if (part && D.X.lpv >= 20) c.push({ th: "mist", dur: 7, key: "visitors", h: () => `<div class="rc-eye rc-in">People your ads sent to your pages</div><div class="rc-n m rc-in" style="--d:1"><span data-count="${D.X.lpv}">0</span></div><div class="rc-t rc-in" style="--d:2">Meta counted <b>${D.X.lpv.toLocaleString("en-NG")} page loads</b> from your ads in ${tail}.</div>${vis > 0 ? `<div class="rc-kp rc-in" style="--d:3"><div><b>${num(T.real_visits).toLocaleString("en-NG")}</b><span>real people Revora checked, since ${esc(dlabel(D.X.from))}</span></div><div><b>${D.X.clicks.toLocaleString("en-NG")}</b><span>link clicks (Meta)</span></div></div><div class="rc-t rc-in" style="--d:4;font-size:13px;opacity:.7">Revora started counting real visitors on ${esc(dlabel(D.X.from))}, so that number covers ${partDays} day${partDays === 1 ? "" : "s"}.${num(T.bot_visits) > 0 ? ` We kept ${num(T.bot_visits).toLocaleString("en-NG")} bots out.` : ""}</div>` : ""}` });
     else if (vis >= 20) { const circ = 2 * Math.PI * 50, own = D.own != null ? D.own : isBuyerOnly(); c.push({ th: "mist", dur: 7, key: "visitors", h: () => `<div class="rc-eye rc-in">Real visitors to your pages</div><div class="rc-split"><div class="rc-donut rc-in" style="--d:1"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" style="--a:${(circ * (num(T.real_visits) / vis)).toFixed(1)}"/></svg><div class="mid"><div><b data-count="${num(T.real_visits)}">0</b><span>real people</span></div></div></div><div class="rc-lg rc-in" style="--d:2"><div><b>${num(T.real_visits).toLocaleString("en-NG")}</b><span class="rc-dotk"></span>Real</div><div><b>${num(T.bot_visits).toLocaleString("en-NG")}</b><span class="rc-dotk g"></span>Bots removed</div></div></div><div class="rc-t rc-in" style="--d:3">These are people who opened ${own ? "your sales and order pages from your ads" : "your sales and order pages"}.${num(T.bot_visits) > 0 ? ` We kept <b>${num(T.bot_visits).toLocaleString("en-NG")} bots</b> out.` : ""}</div>${num(T.impressions) > 0 ? `<div class="rc-kp rc-in" style="--d:4"><div><b>${num(T.impressions).toLocaleString("en-NG")}</b><span>times your ads were shown (Meta)</span></div><div><b>${num(T.clicks).toLocaleString("en-NG")}</b><span>clicks on your ads (Meta)</span></div></div>` : ""}` }); }
@@ -237,8 +246,8 @@
       else c.push({ th: "ink", dur: 7, key: "bestad", h: () => `<div class="rc-eye rc-in">Best ad of ${tail}</div><div class="rc-h rc-in" style="--d:1;font-size:32px;overflow-wrap:anywhere">${bn}</div><div class="rc-t rc-in" style="--d:2">${meta}. It brought you the most purchases on Meta.</div>${kp(3)}` });
     }
     if (D.states.length && num(T.placed) >= 2) { const mx = num(D.states[0].placed); c.push({ th: "light", dur: 6.5, key: "state", h: () => `<div class="rc-eye rc-in">Best state</div><div class="rc-n m rc-in" style="--d:1;overflow-wrap:anywhere">${esc(D.states[0].state)}</div><div class="rc-t rc-in" style="--d:2"><b>${mx} of ${num(T.placed)}</b> orders came from there.</div><div class="rc-rank">${D.states.map((s, i) => `<div class="rc-rk"><em>${i + 1}</em><div class="b"><i style="--i:${i};width:${Math.max(8, pct(s.placed, mx))}%"></i><span>${esc(s.state)}</span></div><b class="v">${num(s.placed)}</b></div>`).join("")}</div>` }); }
-    if (ST.maxP >= 2 && n >= 7) { const names = ST.bestDays.slice(0, 3).map((x) => dlabel(x.d)), sh = pct(ST.bestDays.slice(0, 3).reduce((t, x) => t + x.placed, 0), T.placed); c.push({ th: "ink", dur: 6.5, key: "busy", h: () => `<div class="rc-eye rc-in">Busiest ${ST.bestDays.length > 1 ? "days" : "day"}</div><div class="rc-h rc-in" style="--d:1">${esc(names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0])}</div><div class="rc-t rc-in" style="--d:2"><b>${ST.maxP} orders${ST.bestDays.length > 1 ? " each" : ""}</b>. That is ${sh}% of all your orders, in ${ST.bestDays.length > 1 ? ST.bestDays.length + " days" : "one day"}.</div>${calendar(D.days, "placed", ST.maxP)}<div class="rc-chip rc-in" style="--d:4">${ic(ICON.check, 15)} Repeat what you ran on ${ST.bestDays.length > 1 ? "those days" : "that day"}</div>` }); }
-    if (num(T.spend) > 0 && n >= 7) { const st = styleOf(ST.active, n); c.push({ th: "mist", dur: 6.5, key: "style", h: () => `<div class="rc-eye rc-in">Your style</div><div class="rc-h rc-in" style="--d:1">${st.name}</div><div class="rc-t rc-in" style="--d:2">${st.line} Your ads ran on <b>${ST.active} of ${n} days</b>. Every blue day is a day you spent.</div>${calendar(D.days, "spend", null, 1)}<div class="rc-chip rc-in" style="--d:4">${ST.longest >= 2 ? `Longest pause: ${ST.longest} days` : "No pause longer than a day"}</div>` }); }
+    if (ST.maxP >= 2 && n >= 7) { const names = ST.bestDays.slice(0, 3).map((x) => dlabel(x.d)), sh = pct(ST.bestDays.slice(0, 3).reduce((t, x) => t + x.placed, 0), T.placed); c.push({ th: "ink", dur: 6.5, key: "busy", h: () => `<div class="rc-eye rc-in">Busiest ${ST.bestDays.length > 1 ? "days" : "day"}</div><div class="rc-h rc-in" style="--d:1">${esc(names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0])}</div><div class="rc-t rc-in" style="--d:2"><b>${ST.maxP} orders${ST.bestDays.length > 1 ? " each" : ""}</b>. That is ${sh}% of all your orders, in ${ST.bestDays.length > 1 ? ST.bestDays.length + " days" : "one day"}.</div>${n <= 31 ? calendar(D.days, "placed", ST.maxP) : ""}<div class="rc-chip rc-in" style="--d:4">${ic(ICON.check, 15)} Repeat what you ran on ${ST.bestDays.length > 1 ? "those days" : "that day"}</div>` }); }
+    if (num(T.spend) > 0 && n >= 7 && n <= 31) { const st = styleOf(ST.active, n); c.push({ th: "mist", dur: 6.5, key: "style", h: () => `<div class="rc-eye rc-in">Your style</div><div class="rc-h rc-in" style="--d:1">${st.name}</div><div class="rc-t rc-in" style="--d:2">${st.line} Your ads ran on <b>${ST.active} of ${n} days</b>. Every blue day is a day you spent.</div>${calendar(D.days, "spend", null, 1)}<div class="rc-chip rc-in" style="--d:4">${ST.longest >= 2 ? `Longest pause: ${ST.longest} days` : "No pause longer than a day"}</div>` }); }
     // one thing to do next, the first rule that fires
     const goal = D.shared ? null : (() => {
       if (num(T.placed) >= 5 && ST.waiting / num(T.placed) >= 0.3) return { t: "Confirm orders faster.", s: `<b>${ST.waiting} of your ${num(T.placed)} orders</b> were never confirmed. That is ${pct(ST.waiting, T.placed)}%.`, st: ["Call every new order within an hour", "Orders confirmed in the first hour are the ones most likely to be delivered."], go: "orders", cta: "Open Orders", ico: ICON.phone };
@@ -267,7 +276,7 @@
   let hideCash = true;
   function posterHtml(D) {
     const P = D.P, ims = D.imgs.slice(0, 3), tl = tiles(D, hideCash);
-    return `<div class="rc-poster">${brand(P.kind === "month" ? "Recap · " + P.name : "Recap · Last 7 days")}${ims.length ? `<div class="rc-collage">${ims.map((u) => pic(u)).join("")}</div>` : ""}<div class="rc-kp rc-in" style="--d:2">${tl.map((x) => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div></div><div class="rc-seg rc-in" style="--d:3"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><button class="rc-btn rc-in" style="--d:4" id="rcLink">${ic(ICON.link, 17)} Share link</button><button class="rc-btn o rc-in" style="--d:5" id="rcShare">${ic(ICON.share, 17)} Share picture</button><button class="rc-btn o rc-in" style="--d:6" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:6;font-size:12px;text-align:center;opacity:.65;margin-top:8px">The link plays your whole recap and works for 30 days. ${hideCash ? "Cash is hidden." : "Cash is shown."}</div>`;
+    return `<div class="rc-poster">${brand(P.kind === "month" ? "Recap · " + P.name : P.kind === "year" ? "Recap · " + P.year : "Recap · Last 7 days")}${ims.length ? `<div class="rc-collage">${ims.map((u) => pic(u)).join("")}</div>` : ""}<div class="rc-kp rc-in" style="--d:2">${tl.map((x) => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div></div><div class="rc-seg rc-in" style="--d:3"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><button class="rc-btn rc-in" style="--d:4" id="rcLink">${ic(ICON.link, 17)} Share link</button><button class="rc-btn o rc-in" style="--d:5" id="rcShare">${ic(ICON.share, 17)} Share picture</button><button class="rc-btn o rc-in" style="--d:6" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:6;font-size:12px;text-align:center;opacity:.65;margin-top:8px">The link plays your whole recap and works for 30 days. ${hideCash ? "Cash is hidden." : "Cash is shown."}</div>`;
   }
   const loadImg = (u) => new Promise((res) => { if (!u) return res(null); const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
   async function posterBlob(D, hide, withImages) {
@@ -278,9 +287,9 @@
     const logo = await loadImg(location.origin + "/images/brands/revora-logo-192.png");
     if (logo) { g.save(); rr(80, 84, 64, 64, 16); g.clip(); g.drawImage(logo, 80, 84, 64, 64); g.restore(); }
     g.fillStyle = "#fff"; g.font = `700 42px ${F}`; g.fillText("Revora", 162, 130); const rw = g.measureText("Revora").width; g.fillStyle = "#9AA6BD"; g.font = `600 34px ${F}`; g.fillText("Recap", 162 + rw + 16, 130);
-    g.fillStyle = "#9AA6BD"; g.font = `700 30px ${F}`; g.fillText((D.P.kind === "month" ? D.P.name + " " + D.P.year : "Last 7 days").toUpperCase(), 80, 250);
+    g.fillStyle = "#9AA6BD"; g.font = `700 30px ${F}`; g.fillText(perLabel(D.P).toUpperCase(), 80, 250);
     const first = String(window.myProfile?.display_name || "").split(" ")[0];
-    g.fillStyle = "#fff"; g.font = `700 92px ${F}`; g.fillText(first ? first + "," : "Your", 80, 350); g.fillText(D.P.kind === "month" ? "my month in ads" : "my week in ads", 80, 450);
+    g.fillStyle = "#fff"; g.font = `700 92px ${F}`; g.fillText(first ? first + "," : "Your", 80, 350); g.fillText(perMine(D.P), 80, 450);
     const ims = withImages ? await Promise.all(D.imgs.slice(0, 3).map(loadImg)) : [];
     const tw = 288, th = 330, gap = 30, y0 = 520;
     if (ims.length) ims.forEach((im, i) => { g.save(); rr(80 + i * (tw + gap), y0, tw, th, 28); g.clip(); if (im) { const s = Math.max(tw / im.width, th / im.height), w = im.width * s, h = im.height * s; g.drawImage(im, 80 + i * (tw + gap) + (tw - w) / 2, y0 + (th - h) / 2, w, h); } else { g.fillStyle = "#2B4C8F"; g.fillRect(80 + i * (tw + gap), y0, tw, th); } g.restore(); });
@@ -391,11 +400,11 @@
     return failed;
   }
   async function open(kind) {
-    const P = kind === "week" ? weekPeriod() : monthPeriod();
+    const P = kind === "week" ? weekPeriod() : kind === "year" ? yearPeriod() : monthPeriod();
     const failed = mount(P, false);
     try {
       const D = await loadData(P); if (!S) return;
-      if (!hasAny(D.T)) return failed(`There are no numbers for ${P.kind === "month" ? P.name : "the last 7 days"} yet. Your recap appears once ads, pages or orders have data.`);
+      if (!hasAny(D.T)) return failed(`There are no numbers for ${P.kind === "month" ? P.name : P.kind === "year" ? "the year" : "the last 7 days"} yet. Your recap appears once ads, pages or orders have data.`);
       S.D = D; S.cards = buildCards(D); document.getElementById("rcLoad").remove();
       if (LS.get("rc_music") === "1") musicStart();
       show(0);
@@ -409,14 +418,14 @@
     try {
       if (!root) return; const old = root.querySelector(".rc-bn"); const greet = root.querySelector(".hx-greet"); if (!greet || (window.myProfile && window.myProfile.role === "delivery_agent")) return;
       const t = day(0), dom = +t.slice(8, 10), dow = new Date(t + "T00:00:00Z").getUTCDay();
-      const P = dom <= 10 ? monthPeriod() : dow === 1 || dow === 2 ? weekPeriod() : null;
+      const mo = +t.slice(5, 7), P = (mo === 12 && dom >= 20) || (mo === 1 && dom <= 15) ? yearPeriod() : dom <= 10 ? monthPeriod() : dow === 1 || dow === 2 ? weekPeriod() : null;
       if (!P) { if (old) old.remove(); return; }
       if (LS.get("rc_dismiss_" + P.key) === "1") { if (old) old.remove(); return; }
       if (old) return;
       const D = await loadData(P); if (!hasAny(D.T) || !root.contains(greet) || root.querySelector(".rc-bn")) return;
       addCss(); const n = buildCards(D).length;
       const el = document.createElement("div"); el.className = "rc-bn"; el.setAttribute("role", "button"); el.tabIndex = 0;
-      el.innerHTML = `<div class="tx"><small>Recap</small><b>${P.kind === "month" ? "Your " + esc(P.name) + " recap is ready" : "Your week in ads is ready"}</b><span>${n} cards, about ${Math.round(n * 4)} seconds</span></div><button type="button" class="go"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Play</button><button type="button" class="x" aria-label="Dismiss"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+      el.innerHTML = `<div class="tx"><small>Recap</small><b>${P.kind === "month" ? "Your " + esc(P.name) + " recap is ready" : P.kind === "year" ? "Your " + esc(P.name) + " recap is ready" : "Your week in ads is ready"}</b><span>${n} cards, about ${Math.round(n * 4)} seconds</span></div><button type="button" class="go"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Play</button><button type="button" class="x" aria-label="Dismiss"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
       el.onclick = () => open(P.kind);
       el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(P.kind); } };
       el.querySelector(".x").onclick = (e) => { e.stopPropagation(); LS.set("rc_dismiss_" + P.key, "1"); el.remove(); };
@@ -424,4 +433,6 @@
     } catch (e) { /* the banner is a nice extra; Home must never break because of it */ }
   }
   window.rcHomeBanner = homeBanner;
+  // A notification opened the app: "?open=recap:month|year" left a request in bvPendingRecap. Wait for the profile, then play it.
+  (function () { let tries = 0; const iv = setInterval(() => { tries++; const k = window.bvPendingRecap; if (!k) { if (tries > 240) clearInterval(iv); return; } if (!window.myProfile || typeof supabaseClient === "undefined") return; clearInterval(iv); window.bvPendingRecap = null; open(k); }, 500); })();
 })();
