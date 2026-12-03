@@ -4,7 +4,7 @@
 // takes orders for the linked product, fires the product's pixel, and can still be opened in the builder.
 // No AI call happens here. Modes: page_brief, page_build, page_get, page_edit, page_publish, page_import_html.
 const SITE = "https://dash.revoracrm.app";
-const PAGE_SITE = "https://dash.revoracrm.online"; // customer pages are shown on the .online address
+const PAGE_SITE = "https://sites.revoracrm.online"; // customer pages are served from their own address, never from the dashboard
 const FONT_Q = {
   "Inter": "Inter:wght@400;500;600;700;800",
   "Poppins": "Poppins:wght@400;500;600;700;800",
