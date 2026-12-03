@@ -14,6 +14,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // If the customer already paid an online confirmation deposit (orders.deposit_status = 'paid'), the courier
 // collects only what is still owed: order_value_naira minus the deposit.
 //
+// Also: POST { action: "save_pickup", name, phone, email, address } from the dashboard (Settings -> Company -> Pickup address),
+// signed in as owner/admin. Checks the address with Shipbubble, then saves pickup_* on the company (live: caches the address code).
+//
 // Key lookup: Edge Function secret SHIPBUBBLE_API_KEY wins; otherwise app_secrets.shipbubble_api_key.
 // Key prefix decides the mode: sb_sandbox_* = sandbox, sb_prod_* = live.
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -33,10 +36,16 @@ function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*"
     }
   });
 }
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey"
+};
 async function secret(key) {
   const { data } = await supabase.from("app_secrets").select("value").eq("key", key).maybeSingle();
   return data?.value ?? null;
@@ -311,10 +320,53 @@ async function processOrder(apiKey, mode, orderId, opts) {
     return await fail(String(err?.message ?? err));
   }
 }
+// ---- Settings -> Pickup address (called by a signed-in owner/admin) ----
+async function savePickup(req, b) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const { data: u } = token ? await supabase.auth.getUser(token) : { data: null };
+  if (!u?.user) return json({ error: "Please sign in again." }, 401);
+  const { data: me } = await supabase.from("profiles").select("company_id, role").eq("id", u.user.id).maybeSingle();
+  if (!me?.company_id) return json({ error: "Please sign in again." }, 401);
+  if (me.role !== "owner" && me.role !== "admin") return json({ error: "Only the owner or an admin can change the pickup address." }, 403);
+  const name = String(b.name ?? "").trim().slice(0, 80);
+  const email = String(b.email ?? "").trim().toLowerCase().slice(0, 120);
+  const address = String(b.address ?? "").trim().replace(/\s+/g, " ").slice(0, 300);
+  const phone = toE164NG(b.phone);
+  if (name.length < 2) return json({ error: "Enter the name the courier should ask for at pickup." }, 400);
+  if (!phone) return json({ error: "Enter a Nigerian phone number the courier can call, like 0803 123 4567." }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: "Enter a valid email address." }, 400);
+  if (address.length < 10) return json({ error: "Enter the full address: house number, street, area and city." }, 400);
+  const full = /nigeria/i.test(address) ? address : `${address}, Nigeria`;
+  const apiKey = Deno.env.get("SHIPBUBBLE_API_KEY") || await secret("shipbubble_api_key");
+  const live = !!apiKey && apiKey.startsWith("sb_prod");
+  let code = null, checked = false;
+  if (apiKey) {
+    try {
+      code = await validateAddress(apiKey, { name, email, phone, address: full });
+      checked = true;
+    } catch (e) {
+      return json({ error: "The courier could not find this address. Add the street, area and city (for example: 12 Allen Avenue, Ikeja, Lagos), then try again." }, 422);
+    }
+  }
+  const { error } = await supabase.from("companies").update({
+    pickup_name: name,
+    pickup_phone: phone,
+    pickup_email: email,
+    pickup_address: address,
+    shipbubble_sender_address_code: checked && live ? code : null
+  }).eq("id", me.company_id);
+  if (error) return json({ error: "Could not save. Try again." }, 500);
+  return json({ ok: true, checked, phone });
+}
 Deno.serve(async (req)=>{
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({
     error: "POST only"
   }, 405);
+  {
+    const peek = await req.clone().json().catch(()=>({}));
+    if (peek?.action === "save_pickup") return await savePickup(req, peek);
+  }
   if (!await isAuthorised(req)) return json({
     error: "unauthorized"
   }, 401);

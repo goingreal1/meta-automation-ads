@@ -59,13 +59,18 @@ async function runLifecycle(body) {
   const md = body.force_date ? String(body.force_date) : lagos.toISOString().slice(5, 10);
   const year = lagos.getUTCFullYear();
   const occs = body.skip_holidays ? [] : await todaysOccasions(md, year);
-  const { data: profs } = await supabase.from("profiles").select("id, company_id, role, display_name, birth_day, birth_month");
+  // welcome_only: a quick sweep (every few minutes) that sends just the welcome email to people who signed up in the last few hours.
+  const welcomeOnly = !!body.welcome_only;
+  let pq = supabase.from("profiles").select("id, company_id, role, display_name, birth_day, birth_month, created_at");
+  if (welcomeOnly) pq = pq.eq("role", "owner").gte("created_at", new Date(Date.now() - 6 * 3600000).toISOString());
+  const { data: profs } = await pq;
   const only = body.only_user_id;
   for (const p of profs || []) {
     if (only && p.id !== only) continue;
     const { data: ures } = await supabase.auth.admin.getUserById(p.id);
     const au = ures?.user; if (!au?.email) continue;
     const first = (p.display_name || "").trim().split(/\s+/)[0] || "";
+    if (welcomeOnly) { await sendOne(p.id, au.email, first, "onb:welcome", "onboarding", ONBOARDING.welcome, "onboarding_optout", state); continue; }
     for (const o of occs) await sendOne(p.id, au.email, first, o.key, "holiday", o.occ, "holiday_optout", state);
     if (p.birth_month && p.birth_day && String(p.birth_month).padStart(2, "0") + "-" + String(p.birth_day).padStart(2, "0") === md && !body.skip_birthdays)
       await sendOne(p.id, au.email, first, `bday:${year}`, "birthday", BIRTHDAY, "holiday_optout", state);
@@ -74,7 +79,12 @@ async function runLifecycle(body) {
     if (age > 30) continue;
     const cid = p.company_id;
     const cnt = async (t) => (await supabase.from(t).select("id", { count: "exact", head: true }).eq("company_id", cid)).count || 0;
-    if (age < 3) await sendOne(p.id, au.email, first, "onb:welcome", "onboarding", ONBOARDING.welcome, "onboarding_optout", state);
+    if (age < 3 && p.role === "owner") await sendOne(p.id, au.email, first, "onb:welcome", "onboarding", ONBOARDING.welcome, "onboarding_optout", state);
+    if (age >= 4.5 && age < 7) {
+      const { data: co } = await supabase.from("companies").select("plan, trial_ends_at").eq("id", cid).maybeSingle();
+      const left = co?.trial_ends_at ? (new Date(co.trial_ends_at).getTime() - Date.now()) / 86400000 : -1;
+      if (co?.plan === "trial" && left > 0 && left <= 2.5) await sendOne(p.id, au.email, first, "onb:trial_ending", "onboarding", ONBOARDING.trial_ending, "onboarding_optout", state);
+    }
     if (age >= 1 && age <= 10 && (await cnt("meta_connections")) === 0) await sendOne(p.id, au.email, first, "onb:connect_meta", "onboarding", ONBOARDING.connect_meta, "onboarding_optout", state);
     const camps = age >= 3 ? (await cnt("campaigns")) + (await cnt("campaign_drafts")) : 1;
     if (age >= 3 && age <= 14 && camps === 0) await sendOne(p.id, au.email, first, "onb:first_campaign", "onboarding", ONBOARDING.first_campaign, "onboarding_optout", state);

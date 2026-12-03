@@ -68,17 +68,19 @@ async function bvSetupState() {
   const role = window.myProfile?.role;
   if (!["owner", "admin", "buyer"].includes(role)) return { done: true, items: [] };
   const mine = accountsList;
-  const [products, sites, camps, ai] = await Promise.all([
+  const [products, sites, camps, ai, pk] = await Promise.all([
     sbCount("products", "is_active=eq.true").catch(() => 0),
     sbQuery("sites", "select=id,status&limit=50").catch(() => []),
     sbCount("campaigns", "").catch(() => 0),
     sbFn("ai-connections", { action: "list" }).then(r => (r?.apps || []).length).catch(() => 0),
+    ["owner", "admin"].includes(role) ? sbQuery("companies", "select=pickup_address&limit=1").then(r => !!r?.[0]?.pickup_address).catch(() => true) : Promise.resolve(true),
   ]);
   const items = [
     { label: "Get an ad account", done: mine.length > 0, go: ["settings", "accounts"] },
     { label: "Set your pixel and Page", done: mine.some(a => a.meta_pixel_id && a.fb_page_id), go: ["settings", "pages"] },
     { label: "Connect your favourite AI app", done: ai > 0, go: ["settings", "aiapps"] },
     { label: "Build your sales page", done: (sites || []).some(x => x.status === "published") || (sites || []).length > 0, go: ["websites"] },
+    { label: "Add your pickup address", done: pk, go: ["settings", "business"] },
     { label: "Launch your first ad", done: camps > 0, go: ["campaigns"] },
   ];
   return { items, done: items.every(i => i.done), pct: Math.round(items.filter(i => i.done).length / items.length * 100) };
@@ -245,6 +247,7 @@ async function renderSettings(el) {
 
     ${!isAdmin ? "" : `
     <div class="panel" data-sec="business" id="transferNamesPanel"></div>
+    ${isAdmin ? '<div class="panel" data-sec="business" id="pickupPanel"></div>' : ""}
     <div class="panel" data-sec="business">
       <div class="ph"><div class="ph-title">Media buyers</div></div>
       <div style="font-size:11.5px;color:var(--muted);margin-bottom:12px;">Their ROAS (Leaderboard, Ad Spend &amp; ROAS) is attributed by putting <code>[CODE]</code> in their ad set or campaign names.</div>
@@ -310,6 +313,7 @@ async function renderSettings(el) {
   bvUpdateAppBar();
   bvRenderSetupSlot();
   bvRenderTransferNames();
+  bvRenderPickup();
   bvRenderPinPanel();
   if (window.bvRenderAiApps) bvRenderAiApps();
 document.querySelectorAll(".connVerifyBtn").forEach(btn => {
