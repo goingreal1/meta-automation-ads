@@ -119,8 +119,6 @@
   "rewrites": [
     { "source": "/api/v1/:path*", "destination": "/api/v1?p=:path*" },
     { "source": "/v1/:path*", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "/api/v1?p=:path*" },
-    { "source": "/", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "/api/v1?p=" },
-    { "source": "/:path((?!api/v1).*)", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "/api/v1?p=__not_found" },
     {
       "source": "/",
       "has": [
@@ -361,6 +359,8 @@
     }
   },
   "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://developers.revoracrm.app/", "permanent": false },
+    { "source": "/:path((?!v1(?:/|$)|api/v1(?:/|$)).+)", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://developers.revoracrm.app/", "permanent": false },
     {
       "source": "/:path*",
       "has": [
