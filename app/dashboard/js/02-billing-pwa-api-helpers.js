@@ -153,6 +153,7 @@ const BV_PUSH_CATEGORIES = [
   { key: "messages", label: "New customer messages", sub: "A customer messages you on WhatsApp (text, photo or voice note)." },
   { key: "ads", label: "AI ad alerts", sub: "Your AI says an ad broke your kill rules, paused one for you, or a campaign just went live." },
   { key: "orders", label: "Orders", sub: "A new order lands, or one is delivered or cancelled. Any time of day." },
+  { key: "recap", label: "Monthly recap", sub: "On the 1st of each month: your last month in ads, as a short story you can play and share." },
   { key: "reports", label: "End-of-day report", sub: "Orders, visitors, people who left without ordering and ad spend, every evening at 9pm." },
   { key: "leads", label: "New leads", sub: "Someone fills in a form on your page or a Meta lead form." },
   { key: "money", label: "Money", sub: "Your funding wallet is topped up." },
@@ -182,6 +183,7 @@ function bvSetTarget(target) {
   if (!target) return false;
   if (target === "ai") { window.bvPendingAi = true; return true; }
   if (target === "notifications") { window.bvPendingBell = true; return true; }
+  if (/^recap:(month|week|year)$/.test(target)) { window.bvPendingRecap = target.slice(6); return true; }
   if (target.startsWith("conv:")) { window.bvPendingConv = target.slice(5); activeTab = "conversations"; }
   else if (target.startsWith("tab:") && document.querySelector(`[data-tab="${target.slice(4)}"]`)) activeTab = target.slice(4);
   else return false;
@@ -192,6 +194,7 @@ function bvSetTarget(target) {
 function bvOpenTarget(target) {
   if (target === "ai") { toggleChat(true); chLoadInbox(); return; }
   if (target === "notifications") { if (window.rvnOpen) rvnOpen(); return; }
+  if (/^recap:(month|week|year)$/.test(target)) { if (window.openRecap) openRecap(target.slice(6)); return; }
   if (bvSetTarget(target)) render();
 }
 
