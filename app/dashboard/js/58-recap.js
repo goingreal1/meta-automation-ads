@@ -273,29 +273,83 @@
     if (D.states[0] && num(T.placed) >= 2) t.push([String(D.states[0].state), "Top state"]);
     return t.slice(0, 4);
   }
-  let hideCash = true;
+  let hideCash = true, statusDark = false;
   function posterHtml(D) {
     const P = D.P, ims = D.imgs.slice(0, 3), tl = tiles(D, hideCash);
-    return `<div class="rc-poster">${brand(P.kind === "month" ? "Recap · " + P.name : P.kind === "year" ? "Recap · " + P.year : "Recap · Last 7 days")}${ims.length ? `<div class="rc-collage">${ims.map((u) => pic(u)).join("")}</div>` : ""}<div class="rc-kp rc-in" style="--d:2">${tl.map((x) => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div></div><div class="rc-seg rc-in" style="--d:3"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><button class="rc-btn rc-in" style="--d:4" id="rcLink">${ic(ICON.link, 17)} Share link</button><button class="rc-btn o rc-in" style="--d:5" id="rcShare">${ic(ICON.share, 17)} Share picture</button><button class="rc-btn o rc-in" style="--d:6" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:6;font-size:12px;text-align:center;opacity:.65;margin-top:8px">The link plays your whole recap and works for 30 days. ${hideCash ? "Cash is hidden." : "Cash is shown."}</div>`;
+    return `<div class="rc-poster">${brand(P.kind === "month" ? "Recap · " + P.name : P.kind === "year" ? "Recap · " + P.year : "Recap · Last 7 days")}${ims.length ? `<div class="rc-collage">${ims.map((u) => pic(u)).join("")}</div>` : ""}<div class="rc-kp rc-in" style="--d:2">${tl.map((x) => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div></div><div class="rc-seg rc-in" style="--d:3"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><div class="rc-seg rc-in" style="--d:3;margin-top:8px"><button data-look="light" class="${statusDark ? "" : "on"}">Light picture</button><button data-look="dark" class="${statusDark ? "on" : ""}">Dark picture</button></div><button class="rc-btn rc-in" style="--d:4" id="rcLink">${ic(ICON.link, 17)} Share link</button><button class="rc-btn o rc-in" style="--d:5" id="rcShare">${ic(ICON.share, 17)} Share to Status</button><button class="rc-btn o rc-in" style="--d:6" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:6;font-size:12px;text-align:center;opacity:.65;margin-top:8px">The link plays your whole recap and works for 30 days. ${hideCash ? "Cash is hidden." : "Cash is shown."}</div>`;
   }
   const loadImg = (u) => new Promise((res) => { if (!u) return res(null); const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
-  async function posterBlob(D, hide, withImages) {
-    const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
-    const F = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0B1220"); bg.addColorStop(1, "#16336E"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    const gl = g.createRadialGradient(W, 0, 0, W, 0, 760); gl.addColorStop(0, "rgba(24,119,242,.55)"); gl.addColorStop(1, "rgba(24,119,242,0)"); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  // The picture for WhatsApp / Instagram Status: 9:16, light or dark, with the real share link printed on it (a Status can't carry a tappable link).
+  // Key numbers sit in the middle so the top and bottom bars of the Status screen never cover them.
+  async function statusBlob(D, hide, dark, url) {
+    const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+    const F = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", P = D.P, T = D.T;
+    const C = dark ? { bg: "#0E1016", ink: "#FFFFFF", mut: "#A9B2C6", glass: "rgba(255,255,255,.07)", line: "rgba(255,255,255,.12)", acc: "#7DB4FF", chip: "rgba(125,180,255,.14)", barTx: "#0E1016" }
+      : { bg: "#FFFFFF", ink: "#0B1220", mut: "#6B7385", glass: "rgba(255,255,255,.72)", line: "rgba(11,18,32,.08)", acc: "#1877F2", chip: "rgba(24,119,242,.14)", barTx: "#FFFFFF" };
+    const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+    const wash = (cx, cy, rx, ry, hex, a) => { g.save(); g.translate(cx, cy); g.scale(rx / ry, 1); const gr = g.createRadialGradient(0, 0, 0, 0, 0, ry); gr.addColorStop(0, rgba(hex, a)); gr.addColorStop(0.7, rgba(hex, 0)); g.fillStyle = gr; g.fillRect(-ry * 3, -ry * 3, ry * 6, ry * 6); g.restore(); };
+    const text = (s, x, y, size, wt, col, align, maxW) => { let sz = size; g.font = `${wt} ${sz}px ${F}`; if (maxW) while (sz > 18 && g.measureText(s).width > maxW) { sz -= 2; g.font = `${wt} ${sz}px ${F}`; } g.fillStyle = col; g.textAlign = align || "left"; g.textBaseline = "top"; g.fillText(s, x, y); return g.measureText(s).width; };
+    const ell = (s, size, wt, maxW) => { g.font = `${wt} ${size}px ${F}`; let t = String(s); if (g.measureText(t).width <= maxW) return t; while (t.length > 1 && g.measureText(t + "…").width > maxW) t = t.slice(0, -1); return t.trim() + "…"; };
+    const short = (l) => nice0(l).split(/\s*[|·]\s*/).slice(0, 2).join(" · ");
+    try { g.letterSpacing = "0px"; } catch (e) {}
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    if (dark) { wash(86, 115, 800, 700, "#F6A27A", 0.4); wash(1080, 230, 860, 700, "#5AA2FF", 0.4); wash(540, 2016, 900, 600, "#8E6CFF", 0.33); }
+    else { wash(0, 0, 900, 760, "#FFB8A0", 1); wash(777, -77, 960, 640, "#FFD76A", 1); wash(1166, 576, 680, 900, "#8CC2FF", 1); wash(1080, 1920, 800, 600, "#FFC38A", 1); wash(0, 1920, 700, 600, "#FFE1D1", 1); }
+    // brand
     const logo = await loadImg(location.origin + "/images/brands/revora-logo-192.png");
-    if (logo) { g.save(); rr(80, 84, 64, 64, 16); g.clip(); g.drawImage(logo, 80, 84, 64, 64); g.restore(); }
-    g.fillStyle = "#fff"; g.font = `700 42px ${F}`; g.fillText("Revora", 162, 130); const rw = g.measureText("Revora").width; g.fillStyle = "#9AA6BD"; g.font = `600 34px ${F}`; g.fillText("Recap", 162 + rw + 16, 130);
-    g.fillStyle = "#9AA6BD"; g.font = `700 30px ${F}`; g.fillText(perLabel(D.P).toUpperCase(), 80, 250);
-    const first = String(window.myProfile?.display_name || "").split(" ")[0];
-    g.fillStyle = "#fff"; g.font = `700 92px ${F}`; g.fillText(first ? first + "," : "Your", 80, 350); g.fillText(perMine(D.P), 80, 450);
-    const ims = withImages ? await Promise.all(D.imgs.slice(0, 3).map(loadImg)) : [];
-    const tw = 288, th = 330, gap = 30, y0 = 520;
-    if (ims.length) ims.forEach((im, i) => { g.save(); rr(80 + i * (tw + gap), y0, tw, th, 28); g.clip(); if (im) { const s = Math.max(tw / im.width, th / im.height), w = im.width * s, h = im.height * s; g.drawImage(im, 80 + i * (tw + gap) + (tw - w) / 2, y0 + (th - h) / 2, w, h); } else { g.fillStyle = "#2B4C8F"; g.fillRect(80 + i * (tw + gap), y0, tw, th); } g.restore(); });
-    const tl = tiles(D, hide), ty = ims.length ? 890 : 560, cw = 456, chh = 160;
-    tl.forEach((x, i) => { const cx = 80 + (i % 2) * (cw + 48), cy = ty + Math.floor(i / 2) * (chh + 24); g.fillStyle = "rgba(255,255,255,.1)"; rr(cx, cy, cw, chh, 28); g.fill(); g.fillStyle = "#fff"; g.font = `700 56px ${F}`; let v = x[0]; while (g.measureText(v).width > cw - 56 && v.length > 3) v = v.slice(0, -2) + "…"; g.fillText(v, cx + 28, cy + 84); g.fillStyle = "#9AA6BD"; g.font = `600 28px ${F}`; g.fillText(x[1], cx + 28, cy + 130); });
-    g.fillStyle = "#9AA6BD"; g.font = `600 28px ${F}`; g.fillText("Made with Revora", 80, H - 70);
+    if (logo) { g.save(); rr(80, 180, 64, 64, 16); g.clip(); g.drawImage(logo, 80, 180, 64, 64); g.restore(); }
+    text("Revora", 160, 184, 50, 700, C.ink); text("Recap", 1000, 192, 34, 600, C.mut, "right");
+    // who + period
+    const first = String(D.name || "").trim(), per = P.kind === "month" ? P.name : P.kind === "year" ? String(P.year) : "Last 7 days";
+    if (first) text(first + "’s", 80, 290, 44, 600, C.mut, "left", 920);
+    text(per, 76, 330, 164, 700, C.ink, "left", 930);
+    // hero number: orders, else Meta page loads, else Meta purchases
+    const placed = num(T.placed), lpv = num(D.X && D.X.lpv);
+    const hero = placed > 0 ? { n: placed, l: placed === 1 ? "order" : "orders", s: num(T.confirmed) > 0 ? num(T.confirmed) + " confirmed" : "" }
+      : lpv >= 20 ? { n: lpv, l: "page visits", s: "from your ads (Meta)" } : D.top && num(D.top.purchases) > 0 ? { n: num(D.top.purchases), l: "purchases", s: "on Meta" } : null;
+    const pickUrl = D.bestImg || D.topImg || (D.imgs && D.imgs[0]) || "", pim = await loadImg(pickUrl);
+    if (hero) {
+      const ns = hero.n.toLocaleString("en-NG"); let fs = 280; g.font = `800 ${fs}px ${F}`; while (fs > 120 && g.measureText(ns).width > (pim ? 400 : 560)) { fs -= 10; g.font = `800 ${fs}px ${F}`; }
+      const nw = text(ns, 80, 560 + (280 - fs) * 0.4, fs, 800, C.ink), tx = 80 + nw + 50, maxT = (pim ? 760 : 1000) - tx;
+      text(hero.l, tx, 620, 52, 700, C.ink, "left", maxT); if (hero.s) text(hero.s, tx, 690, 40, 500, C.mut, "left", maxT);
+    }
+    if (pim) { g.save(); g.shadowColor = "rgba(11,18,32,.28)"; g.shadowBlur = 60; g.shadowOffsetY = 24; g.fillStyle = "#fff"; rr(790, 550, 210, 290, 40); g.fill(); g.restore(); g.save(); rr(790, 550, 210, 290, 40); g.clip(); const s = Math.max(210 / pim.width, 290 / pim.height), w = pim.width * s, h = pim.height * s; g.drawImage(pim, 790 + (210 - w) / 2, 550 + (290 - h) / 2, w, h); g.restore(); }
+    // two boxes: best ad + best campaign, or (cash shown) ad spend + cost per purchase
+    const boxes = [], cpp = D.top && num(D.top.spend) > 0 && num(D.top.purchases) > 0 ? num(D.top.spend) / num(D.top.purchases) : 0;
+    if (!hide && num(T.spend) > 0) {
+      boxes.push({ h: "Ad spend", big: fN(T.spend), nm: "on Meta ads", chip: "spent" });
+      if (cpp) boxes.push({ h: "Best campaign", big: fN(cpp), nm: short(D.top.label) || "Your best campaign", chip: "per purchase" });
+    } else {
+      if (D.bestAd && num(D.bestAd.purchases) > 0) boxes.push({ h: "Best ad", big: String(num(D.bestAd.purchases)), nm: (D.bestAd.is_video ? "Video · " : "Image · ") + short(D.bestAd.label), chip: "purchases" });
+      if (D.top && num(D.top.purchases) > 0) boxes.push({ h: "Best campaign", big: String(num(D.top.purchases)), nm: short(D.top.label) || "Your best campaign", chip: "purchases" });
+    }
+    let y = 900;
+    if (boxes.length) {
+      const bw = boxes.length === 1 ? 920 : 446, bh = 352;
+      boxes.forEach((b, i) => {
+        const bx = 80 + i * (bw + 28);
+        g.fillStyle = C.glass; rr(bx, y, bw, bh, 44); g.fill(); g.lineWidth = 2; g.strokeStyle = C.line; rr(bx + 1, y + 1, bw - 2, bh - 2, 44); g.stroke();
+        text(b.h, bx + 40, y + 36, 34, 600, C.mut, "left", bw - 80); text(b.big, bx + 36, y + 80, 120, 800, C.ink, "left", bw - 76);
+        text(ell(b.nm, 30, 600, bw - 80), bx + 40, y + 220, 30, 600, C.ink, "left", bw - 80);
+        g.font = `600 28px ${F}`; const cw = g.measureText(b.chip).width + 32; g.fillStyle = C.chip; rr(bx + 40, y + 276, cw, 46, 23); g.fill(); text(b.chip, bx + 56, y + 284, 28, 600, C.acc);
+      });
+      y += bh + 40;
+    }
+    // top states
+    const st = (D.states || []).slice(0, 3);
+    if (st.length && placed >= 2) {
+      text("Top states", 80, y, 34, 600, C.mut); y += 60; const mx = Math.max(...st.map((s) => num(s.placed)), 1);
+      st.forEach((s, i) => {
+        text(String(i + 1), 80, y + 4, 36, 700, C.mut);
+        g.fillStyle = C.glass; rr(144, y, 776, 54, 27); g.fill(); g.lineWidth = 2; g.strokeStyle = C.line; rr(145, y + 1, 774, 52, 26); g.stroke();
+        const fw = Math.max(54, (776 * num(s.placed)) / mx), gr = g.createLinearGradient(144, 0, 144 + fw, 0); gr.addColorStop(0, C.acc); gr.addColorStop(1, dark ? "#B5D3FF" : "#6AA9F6"); g.fillStyle = gr; rr(144, y, fw, 54, 27); g.fill();
+        text(ell(s.state, 30, 700, fw - 44), 166, y + 11, 30, 700, C.barTx); text(String(num(s.placed)), 1000, y + 2, 36, 700, C.ink, "right"); y += 68;
+      });
+    }
+    // footer: brand and the real link, stacked so a long link can never run into the brand line
+    const fy = Math.max(y + 40, 1584), shown = String(url || "").replace(/^https?:\/\//, "");
+    text("Made with Revora", 80, fy, 32, 600, C.mut); if (shown) text(shown, 80, fy + 52, 42, 700, C.ink, "left", 920);
     return new Promise((res, rej) => { try { cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); } });
   }
 
@@ -337,7 +391,6 @@
     host.querySelectorAll("[data-go]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const t = b.dataset.go; close(); bvGoToTab(t); }));
     host.querySelectorAll("[data-href]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); location.href = b.dataset.href; }));
     const again = document.getElementById("rcAgain"); if (again) again.onclick = (e) => { e.stopPropagation(); show(0); };
-    host.querySelectorAll("[data-cash]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hideCash = b.dataset.cash === "hide"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
     bindShare(host);
   }
   // A frozen copy of what the player holds, for the public link. With cash hidden, no money amounts leave the browser.
@@ -347,27 +400,42 @@
     if (hide) { T.spend = num(T.spend) > 0 ? 1 : 0; T.placed_value = 0; T.delivered_value = 0; }
     return { v: 1, hide: !!hide, name: D.name || "", own: D.own, P: D.P, T, days: D.days.map((d) => ({ d: d.d, spend: hide ? (d.spend > 0 ? 1 : 0) : d.spend, placed: d.placed, delivered: d.delivered })), states: D.states, top: keep(D.top), topImg: D.topImg || "", bestAd: keep(D.bestAd), bestImg: D.bestImg || "", imgs: D.imgs || [], X: D.X, bySet: D.bySet };
   }
+  // One link per recap and cash setting, so tapping Share link and Share to Status gives the same link (and uses one of the 20 daily links).
+  async function linkFor(D) {
+    const k = hideCash ? "h" : "s"; S.links = S.links || {};
+    if (!S.links[k]) {
+      const r = await supabaseClient.rpc("rv_recap_share_create", { p_snapshot: snapshot(D, hideCash), p_hide: hideCash });
+      if (r.error || !r.data) throw new Error(r.error ? r.error.message : "no link");
+      S.links[k] = location.origin + "/r/" + r.data;
+    }
+    return S.links[k];
+  }
   function bindShare(host) {
+    // the switches re-draw the card, so they are re-bound here every time
+    host.querySelectorAll("[data-cash]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hideCash = b.dataset.cash === "hide"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
+    host.querySelectorAll("[data-look]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); statusDark = b.dataset.look === "dark"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
     const lk = host.querySelector("#rcLink"); if (lk) lk.onclick = async (e) => {
       e.stopPropagation(); const D = S && S.D; if (!D) return;
       const label = ic(ICON.link, 17) + " Share link"; lk.textContent = "Making your link…";
       try {
-        const r = await supabaseClient.rpc("rv_recap_share_create", { p_snapshot: snapshot(D, hideCash), p_hide: hideCash });
-        if (r.error || !r.data) throw new Error(r.error ? r.error.message : "no link");
-        const url = location.origin + "/r/" + r.data; lk.innerHTML = label;
+        const url = await linkFor(D); lk.innerHTML = label;
         try { if (navigator.share) { await navigator.share({ title: "My Revora recap", url }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
         try { await navigator.clipboard.writeText(url); toast("Link copied. It works for 30 days."); } catch (er) { window.prompt("Copy your link", url); }
       } catch (er) { console.error("recap link", er); lk.innerHTML = label; toast("Could not make the link. Try again."); }
     };
     const sh = host.querySelector("#rcShare"); if (sh) sh.onclick = async (e) => {
-      e.stopPropagation(); sh.textContent = "Preparing…";
-      const D = S && S.D; if (!D) return;
-      let blob; try { blob = await posterBlob(D, hideCash, true); } catch (er) { try { blob = await posterBlob(D, hideCash, false); } catch (e2) { blob = null; } }
-      sh.innerHTML = ic(ICON.share, 17) + " Share";
+      e.stopPropagation(); const D = S && S.D; if (!D) return;
+      const label = ic(ICON.share, 17) + " Share to Status"; sh.textContent = "Preparing your picture…";
+      let url = "", blob = null;
+      try { url = await linkFor(D); } catch (er) { console.error("recap link", er); }
+      if (!url) { sh.innerHTML = label; return toast("Could not make the link. Try again."); }
+      try { blob = await statusBlob(D, hideCash, statusDark, url); } catch (er) { console.error("recap picture", er); }
+      sh.innerHTML = label;
       if (!blob) return toast("Could not make the picture. Try again.");
       const file = new File([blob], "revora-recap.png", { type: "image/png" });
-      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "My Revora recap" }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "revora-recap.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Picture saved to your device.");
+      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: url, title: "My Revora recap" }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "revora-recap.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      try { await navigator.clipboard.writeText(url); toast("Picture saved and link copied. Post the picture, paste the link."); } catch (er) { toast("Picture saved to your device."); }
     };
   }
   function pauseNow() { if (!S || S.paused) return; S.paused = true; clearTimeout(S.timer); document.getElementById("rcStage").classList.add("paused"); S.left = Math.max(600, S.dur - (performance.now() - S.started)); }
