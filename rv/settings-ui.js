@@ -34,7 +34,7 @@
   /* ---------- Settings tidy-up ---------- */
   var NAV_HINTS = {
     accounts: "Connect ad accounts through a Business Manager.", pages: "Choose the Page and pixel your ads use.", domains: "Put your sales pages on your own domain.",
-    aiapps: "Let ChatGPT or Claude run your ads for you.", whatsapp: "Your WhatsApp number and message templates.", business: "Company details, team and media buyers.",
+    aiapps: "Let ChatGPT or Claude run your ads for you.", integrations: "Send orders to Zapier, Make and your own tools, and get an API key.", whatsapp: "Your WhatsApp number and message templates.", business: "Company details, team and media buyers.",
     billing: "Your plan, payments and invoices.", automation: "Kill rules and the alerts you get.", aiteam: "Your daily AI meeting, images and launches.",
     security: "Password and sign-in.", help: "Guides and support."
   };

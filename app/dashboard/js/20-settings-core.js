@@ -12,6 +12,7 @@ const BV_SET_ICONS = {
   pages: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 21V9"/>',
   domains: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
   whatsapp: '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.5A8 8 0 1121 12z"/>',
+  integrations: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0V7zM12 16v5"/>',
   aiapps: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7L19 15z"/>',
   business: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 21v-4h6v4"/>',
   billing: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/>',
@@ -36,6 +37,7 @@ function bvSettingsSections(isAdmin) {
     { id: "domains", group: "Connections", label: "Domains" },
     ...(BV_SHOW_WHATSAPP && pro ? [{ id: "whatsapp", group: "Connections", label: "WhatsApp" }] : []),
     ...(pro ? [{ id: "aiapps", group: "Connections", label: "AI apps" }] : []),
+    ...(isAdmin ? [{ id: "integrations", group: "Connections", label: "Integrations & API" }] : []),
     { id: "business", group: "Business & team", label: isAdmin ? "Company & team" : "Company" },
     ...(isAdmin ? [{ id: "billing", group: "Business & team", label: "Billing" }] : []),
     ...(phone ? [] : [{ id: "automation", group: "Automation", label: "Automation & alerts" }]), // on phones it already has its own row in the Settings list (opens the new screens)
@@ -228,6 +230,7 @@ async function renderSettings(el) {
 
     ${["owner", "admin", "buyer"].includes(window.myProfile?.role) ? '<div class="panel" data-sec="security" id="pwPanel"></div>' : ""}
     ${["owner", "admin", "buyer"].includes(window.myProfile?.role) ? '<div class="panel" data-sec="aiapps" id="aiAppsPanel"></div>' : ""}
+    ${isAdmin ? '<div class="panel" data-sec="integrations" id="integrationsPanel"></div>' : ""}
 
     ${isAdmin || !window.myProfile?.media_buyer_id ? "" : (() => {
       // Self-service for a buyer who isn't an admin -- they share their own
@@ -310,6 +313,7 @@ async function renderSettings(el) {
   bvUpdateAppBar();
   bvRenderSetupSlot();
   bvRenderTransferNames();
+  if (window.bvRenderIntegrations) bvRenderIntegrations();
   bvRenderPinPanel();
   if (window.bvRenderAiApps) bvRenderAiApps();
 document.querySelectorAll(".connVerifyBtn").forEach(btn => {
