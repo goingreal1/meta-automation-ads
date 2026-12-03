@@ -66,6 +66,7 @@
   .rc-btn{all:unset;box-sizing:border-box;cursor:pointer;background:#0B1220;color:#fff;border-radius:14px;height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:15px;margin-top:12px;width:100%}
   .rc-card[data-th=ink] .rc-btn,.rc-card[data-th=blue] .rc-btn{background:#fff;color:#0B1220}
   .rc-btn.o{background:transparent;color:var(--fg);border:1.5px solid var(--line)}.rc-card[data-th=ink] .rc-btn.o,.rc-card[data-th=blue] .rc-btn.o{background:transparent;color:#fff}
+  .rc-prev{height:min(42dvh,440px);aspect-ratio:9/16;margin:0 auto 12px;border-radius:20px;overflow:hidden;background:var(--soft);box-shadow:0 18px 40px rgba(11,18,32,.28)}.rc-prev img{width:100%;height:100%;display:block;opacity:0;transition:opacity .35s}.rc-prev.on img{opacity:1}
   .rc-seg{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;margin-top:14px}
   .rc-seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:9px 6px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--mute)}.rc-seg .on{background:var(--fg);color:var(--bg)}
   .rc-step{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:20px}
@@ -249,7 +250,7 @@
     if (ST.maxP >= 2 && n >= 7) { const names = ST.bestDays.slice(0, 3).map((x) => dlabel(x.d)), sh = pct(ST.bestDays.slice(0, 3).reduce((t, x) => t + x.placed, 0), T.placed); c.push({ th: "ink", dur: 6.5, key: "busy", h: () => `<div class="rc-eye rc-in">Busiest ${ST.bestDays.length > 1 ? "days" : "day"}</div><div class="rc-h rc-in" style="--d:1">${esc(names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0])}</div><div class="rc-t rc-in" style="--d:2"><b>${ST.maxP} orders${ST.bestDays.length > 1 ? " each" : ""}</b>. That is ${sh}% of all your orders, in ${ST.bestDays.length > 1 ? ST.bestDays.length + " days" : "one day"}.</div>${n <= 31 ? calendar(D.days, "placed", ST.maxP) : ""}<div class="rc-chip rc-in" style="--d:4">${ic(ICON.check, 15)} Repeat what you ran on ${ST.bestDays.length > 1 ? "those days" : "that day"}</div>` }); }
     if (num(T.spend) > 0 && n >= 7 && n <= 31) { const st = styleOf(ST.active, n); c.push({ th: "mist", dur: 6.5, key: "style", h: () => `<div class="rc-eye rc-in">Your style</div><div class="rc-h rc-in" style="--d:1">${st.name}</div><div class="rc-t rc-in" style="--d:2">${st.line} Your ads ran on <b>${ST.active} of ${n} days</b>. Every blue day is a day you spent.</div>${calendar(D.days, "spend", null, 1)}<div class="rc-chip rc-in" style="--d:4">${ST.longest >= 2 ? `Longest pause: ${ST.longest} days` : "No pause longer than a day"}</div>` }); }
     // one thing to do next, the first rule that fires
-    const goal = D.shared ? null : (() => {
+    const goal = (() => {
       if (num(T.placed) >= 5 && ST.waiting / num(T.placed) >= 0.3) return { t: "Confirm orders faster.", s: `<b>${ST.waiting} of your ${num(T.placed)} orders</b> were never confirmed. That is ${pct(ST.waiting, T.placed)}%.`, st: ["Call every new order within an hour", "Orders confirmed in the first hour are the ones most likely to be delivered."], go: "orders", cta: "Open Orders", ico: ICON.phone };
       if (vis >= 50 && num(T.bot_visits) / vis >= 0.25) return { t: "Check your traffic.", s: `<b>${pct(T.bot_visits, vis)}% of visits</b> to your pages were bots.`, st: ["See where the fake visits come from", "Bots are hidden from your numbers, but they can still use up your ad budget."], go: "journeys", cta: "Open visitor journeys", ico: ICON.shield };
       const waste = D.ads.filter((a) => num(a.spend) >= 5000 && num(a.purchases) === 0).sort((a, b) => num(b.spend) - num(a.spend))[0];
@@ -258,30 +259,19 @@
       return null;
     })();
     if (goal) c.push({ th: "light", dur: 7, key: "goal", h: () => `<div class="rc-eye rc-in">One thing for ${esc(P.next)}</div><div class="rc-h rc-in" style="--d:1">${esc(goal.t)}</div><div class="rc-t rc-in" style="--d:2">${goal.s}</div><div class="rc-step rc-in" style="--d:3"><i>${ic(goal.ico, 16)}</i><div><b>${esc(goal.st[0])}</b><span>${esc(goal.st[1])}</span></div></div><button class="rc-btn rc-in" style="--d:4" data-go="${goal.go}">${esc(goal.cta)}</button>` });
-    c.push({ th: "mist", dur: 90, last: 1, key: "share", h: () => (D.shared ? sharedEnd(D) : posterHtml(D)) });
+    c.push({ th: "mist", dur: 90, last: 1, key: "share", h: () => posterHtml(D) });
     return c;
   }
 
-  // tiles shared by the on-screen poster and the picture we share
-  function tiles(D, hide) {
-    const { T } = D, t = [];
-    if (!hide && num(T.spend) > 0) t.push([fN(T.spend), "Ad spend"]);
-    if (num(T.placed) > 0) t.push([String(num(T.placed)), "Orders"]);
-    if (num(T.delivered) >= 3) t.push([String(num(T.delivered)), "Delivered"]); else if (num(T.confirmed) > 0) t.push([String(num(T.confirmed)), "Confirmed"]);
-    if (D.X && D.X.from && D.X.from > D.P.from && D.X.lpv > 0) t.push([D.X.lpv.toLocaleString("en-NG"), "Page visits (Meta)"]);
-    else if (num(T.real_visits) > 0) t.push([num(T.real_visits).toLocaleString("en-NG"), "Real visitors"]);
-    if (D.states[0] && num(T.placed) >= 2) t.push([String(D.states[0].state), "Top state"]);
-    return t.slice(0, 4);
-  }
   let hideCash = true, statusDark = false;
+  // The last card shows the same 9:16 picture that gets shared to Status (drawn once per setting, then reused).
   function posterHtml(D) {
-    const P = D.P, ims = D.imgs.slice(0, 3), tl = tiles(D, hideCash);
-    return `<div class="rc-poster">${brand(P.kind === "month" ? "Recap · " + P.name : P.kind === "year" ? "Recap · " + P.year : "Recap · Last 7 days")}${ims.length ? `<div class="rc-collage">${ims.map((u) => pic(u)).join("")}</div>` : ""}<div class="rc-kp rc-in" style="--d:2">${tl.map((x) => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join("")}</div></div><div class="rc-seg rc-in" style="--d:3"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><div class="rc-seg rc-in" style="--d:3;margin-top:8px"><button data-look="light" class="${statusDark ? "" : "on"}">Light picture</button><button data-look="dark" class="${statusDark ? "on" : ""}">Dark picture</button></div><button class="rc-btn rc-in" style="--d:4" id="rcLink">${ic(ICON.link, 17)} Share link</button><button class="rc-btn o rc-in" style="--d:5" id="rcShare">${ic(ICON.share, 17)} Share to Status</button><button class="rc-btn o rc-in" style="--d:6" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:6;font-size:12px;text-align:center;opacity:.65;margin-top:8px">The link plays your whole recap and works for 30 days. ${hideCash ? "Cash is hidden." : "Cash is shown."}</div>`;
+    return `<div class="rc-prev rc-in" style="--d:1"><img id="rcPrev" alt="Your recap picture"></div><div class="rc-seg rc-in" style="--d:2"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><div class="rc-seg rc-in" style="--d:2;margin-top:8px"><button data-look="light" class="${statusDark ? "" : "on"}">Light picture</button><button data-look="dark" class="${statusDark ? "on" : ""}">Dark picture</button></div><button class="rc-btn rc-in" style="--d:3" id="rcShare">${ic(ICON.share, 17)} Share to Status</button><button class="rc-btn o rc-in" style="--d:4" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:4;font-size:12px;text-align:center;opacity:.65;margin-top:8px">${hideCash ? "Cash is hidden in the picture." : "Cash is shown in the picture."}</div>`;
   }
   const loadImg = (u) => new Promise((res) => { if (!u) return res(null); const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
-  // The picture for WhatsApp / Instagram Status: 9:16, light or dark, with the real share link printed on it (a Status can't carry a tappable link).
+  // The picture for WhatsApp / Instagram Status: 9:16, light or dark, 
   // Key numbers sit in the middle so the top and bottom bars of the Status screen never cover them.
-  async function statusBlob(D, hide, dark, url) {
+  async function statusBlob(D, hide, dark) {
     const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
     const F = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", P = D.P, T = D.T;
     const C = dark ? { bg: "#0E1016", ink: "#FFFFFF", mut: "#A9B2C6", glass: "rgba(255,255,255,.07)", line: "rgba(255,255,255,.12)", acc: "#7DB4FF", chip: "rgba(125,180,255,.14)", barTx: "#0E1016" }
@@ -347,9 +337,7 @@
         text(ell(s.state, 30, 700, fw - 44), 166, y + 11, 30, 700, C.barTx); text(String(num(s.placed)), 1000, y + 2, 36, 700, C.ink, "right"); y += 68;
       });
     }
-    // footer: brand and the real link, stacked so a long link can never run into the brand line
-    const fy = Math.max(y + 40, 1584), shown = String(url || "").replace(/^https?:\/\//, "");
-    text("Made with Revora", 80, fy, 32, 600, C.mut); if (shown) text(shown, 80, fy + 52, 42, 700, C.ink, "left", 920);
+    text("Made with Revora", 80, Math.max(y + 40, 1584), 32, 600, C.mut);
     return new Promise((res, rej) => { try { cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); } });
   }
 
@@ -368,6 +356,7 @@
   function close() {
     if (!S || S.shared) return;
     clearTimeout(S.timer); document.removeEventListener("keydown", onKey); musicStop(false);
+    Object.values(S.prev || {}).forEach((v) => { try { URL.revokeObjectURL(v.url); } catch (e) {} });
     const ov = document.getElementById("rcOv"); if (ov) ov.remove();
     document.documentElement.style.overflow = S.prevOverflow || ""; S = null;
   }
@@ -393,64 +382,33 @@
     const again = document.getElementById("rcAgain"); if (again) again.onclick = (e) => { e.stopPropagation(); show(0); };
     bindShare(host);
   }
-  // A frozen copy of what the player holds, for the public link. With cash hidden, no money amounts leave the browser.
-  function snapshot(D, hide) {
-    const keep = (a) => (a ? { ad_id: a.ad_id, label: a.label, purchases: a.purchases, spend: hide ? 0 : a.spend, created: a.created, is_video: a.is_video } : null);
-    const T = Object.assign({}, D.T);
-    if (hide) { T.spend = num(T.spend) > 0 ? 1 : 0; T.placed_value = 0; T.delivered_value = 0; }
-    return { v: 1, hide: !!hide, name: D.name || "", own: D.own, P: D.P, T, days: D.days.map((d) => ({ d: d.d, spend: hide ? (d.spend > 0 ? 1 : 0) : d.spend, placed: d.placed, delivered: d.delivered })), states: D.states, top: keep(D.top), topImg: D.topImg || "", bestAd: keep(D.bestAd), bestImg: D.bestImg || "", imgs: D.imgs || [], X: D.X, bySet: D.bySet };
-  }
-  // One link per recap and cash setting, so tapping Share link and Share to Status gives the same link (and uses one of the 20 daily links).
-  async function linkFor(D) {
-    const k = hideCash ? "h" : "s"; S.links = S.links || {};
-    if (!S.links[k]) {
-      const r = await supabaseClient.rpc("rv_recap_share_create", { p_snapshot: snapshot(D, hideCash), p_hide: hideCash });
-      if (r.error || !r.data) throw new Error(r.error ? r.error.message : "no link");
-      S.links[k] = location.origin + "/r/" + r.data;
-    }
-    return S.links[k];
+  async function paintPreview(host) {
+    const box = host.querySelector(".rc-prev"), img = host.querySelector("#rcPrev"); if (!box || !img || !S || !S.D) return;
+    const key = (hideCash ? "h" : "s") + (statusDark ? "d" : "l"); S.prev = S.prev || {};
+    try { if (!S.prev[key]) { const blob = await statusBlob(S.D, hideCash, statusDark); S.prev[key] = { blob, url: URL.createObjectURL(blob) }; } } catch (e) { console.error("recap picture", e); return; }
+    if (!S || !img.isConnected) return; img.src = S.prev[key].url; box.classList.add("on");
   }
   function bindShare(host) {
     // the switches re-draw the card, so they are re-bound here every time
     host.querySelectorAll("[data-cash]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hideCash = b.dataset.cash === "hide"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
     host.querySelectorAll("[data-look]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); statusDark = b.dataset.look === "dark"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
-    const lk = host.querySelector("#rcLink"); if (lk) lk.onclick = async (e) => {
-      e.stopPropagation(); const D = S && S.D; if (!D) return;
-      const label = ic(ICON.link, 17) + " Share link"; lk.textContent = "Making your link…";
-      try {
-        const url = await linkFor(D); lk.innerHTML = label;
-        try { if (navigator.share) { await navigator.share({ title: "My Revora recap", url }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
-        try { await navigator.clipboard.writeText(url); toast("Link copied. It works for 30 days."); } catch (er) { window.prompt("Copy your link", url); }
-      } catch (er) { console.error("recap link", er); lk.innerHTML = label; toast("Could not make the link. Try again."); }
-    };
+    paintPreview(host);
     const sh = host.querySelector("#rcShare"); if (sh) sh.onclick = async (e) => {
       e.stopPropagation(); const D = S && S.D; if (!D) return;
-      const label = ic(ICON.share, 17) + " Share to Status"; sh.textContent = "Preparing your picture…";
-      let url = "", blob = null;
-      try { url = await linkFor(D); } catch (er) { console.error("recap link", er); }
-      if (!url) { sh.innerHTML = label; return toast("Could not make the link. Try again."); }
-      try { blob = await statusBlob(D, hideCash, statusDark, url); } catch (er) { console.error("recap picture", er); }
+      const label = ic(ICON.share, 17) + " Share to Status", key = (hideCash ? "h" : "s") + (statusDark ? "d" : "l");
+      sh.textContent = "Preparing your picture…";
+      let blob = S.prev && S.prev[key] ? S.prev[key].blob : null;
+      if (!blob) { try { blob = await statusBlob(D, hideCash, statusDark); } catch (er) { console.error("recap picture", er); } }
       sh.innerHTML = label;
       if (!blob) return toast("Could not make the picture. Try again.");
       const file = new File([blob], "revora-recap.png", { type: "image/png" });
-      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: url, title: "My Revora recap" }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "revora-recap.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      try { await navigator.clipboard.writeText(url); toast("Picture saved and link copied. Post the picture, paste the link."); } catch (er) { toast("Picture saved to your device."); }
+      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "My Revora recap" }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "revora-recap.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Picture saved to your device.");
     };
   }
   function pauseNow() { if (!S || S.paused) return; S.paused = true; clearTimeout(S.timer); document.getElementById("rcStage").classList.add("paused"); S.left = Math.max(600, S.dur - (performance.now() - S.started)); }
   function resumeNow() { if (!S || !S.paused) return; S.paused = false; document.getElementById("rcStage").classList.remove("paused"); const c = S.cards[S.cur]; if (c && !c.last) { S.started = performance.now() - (S.dur - S.left); S.timer = setTimeout(() => show(S.cur + 1), S.left); } }
 
-  // Last card of a shared recap: an invitation, not the share tools.
-  const sharedEnd = (D) => `<div class="rc-eye rc-in">Made with Revora</div><div class="rc-h rc-in" style="--d:1">Your ads, orders and deliveries in one place.</div><div class="rc-t rc-in" style="--d:2">Revora shows sellers what their ad money really did, with real visitors and real orders.</div><button class="rc-btn rc-in" style="--d:3" data-href="/start">See your own recap</button><button class="rc-btn o rc-in" style="--d:4" id="rcAgain">Play again</button>`;
-  function playShared(snap, opts) {
-    const D = Object.assign({}, snap, { shared: true, hide: !!snap.hide, ads: [], imgs: snap.imgs || [], days: snap.days || [], states: snap.states || [], X: snap.X || { lpv: 0, clicks: 0, from: "" } });
-    mount(D.P, true);
-    S.D = D; S.cards = buildCards(D); const ld = document.getElementById("rcLoad"); if (ld) ld.remove();
-    if (opts && opts.music) musicStart();
-    show(0);
-  }
-  window.rcPlayShared = playShared;
 
   function mount(P, shared) {
     addCss(); if (S) close();
