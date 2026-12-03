@@ -6,9 +6,9 @@
   "author": {
     "name": "Pip install -AI Technologies",
     "email": "hello@pipinstallsofi.com",
-    "url": "https://metaautomationads.vercel.app"
+    "url": "https://revoracrm.app"
   },
-  "homepage": "https://metaautomationads.vercel.app/connector.html",
+  "homepage": "https://revoracrm.app/connector.html",
   "keywords": ["ads", "meta ads", "ecommerce", "orders", "payments", "nigeria"],
   "extensions": {
     "com.openai": {
@@ -19,9 +19,9 @@
         "developerName": "Pip install -AI Technologies",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
-        "websiteURL": "https://metaautomationads.vercel.app",
-        "privacyPolicyURL": "https://metaautomationads.vercel.app/privacy.html",
-        "termsOfServiceURL": "https://metaautomationads.vercel.app/terms.html",
+        "websiteURL": "https://revoracrm.app",
+        "privacyPolicyURL": "https://revoracrm.app/privacy.html",
+        "termsOfServiceURL": "https://revoracrm.app/terms.html",
         "defaultPrompt": [
           "How are my Facebook ads doing today, and what should I keep, pause or scale?",
           "Plan a WhatsApp campaign for one of my products at ₦5,000 a day and show me the plan before launching.",
