@@ -397,7 +397,7 @@ async function bvRenderPickup() {
     const msg = document.getElementById("pkMsg"), btn = document.getElementById("pkSave");
     const show = (t, ok) => { msg.innerHTML = `<div class="msg ${ok ? "ok" : "err"}" style="display:block;">${escH(t)}</div>`; };
     btn.disabled = true; btn.textContent = "Checking the address…"; msg.innerHTML = "";
-    const r = await sbFn("save-pickup-address", {
+    const r = await sbFn("create-shipbubble-delivery", { action: "save_pickup",
       name: document.getElementById("pk_name").value, phone: document.getElementById("pk_phone").value,
       email: document.getElementById("pk_email").value, address: document.getElementById("pk_address").value,
     });

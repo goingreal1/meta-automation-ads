@@ -102,13 +102,14 @@ export const BIRTHDAY = { kicker: "Birthday", headline: "Happy Birthday!", emoji
 // ---- Onboarding steps: send once, only while the condition is still true ----
 export const ONBOARDING = {
   welcome: { kicker: "Your 7-day free trial is live", headline: "Welcome to Revora", emojis: "👋",
-    subject: "Your 7-day Revora trial is live, {name}", preheader: "Four steps to your first order. Reply if you get stuck.",
+    subject: "Your 7-day Revora trial is live, {name}", preheader: "Five steps to your first order, no developer needed. Reply if you get stuck.",
     body: ["Your free trial has started and it runs for 7 days.",
-      "Revora runs your Facebook and Instagram ads, collects your orders and arranges delivery, all in one place. This is the quickest way to your first order:"],
+      "Revora runs your Facebook and Instagram ads, builds your sales page, collects your orders and arranges delivery, all in one place. No web developer needed. This is the quickest way to your first order:"],
     tips: [["1️⃣", "Connect Facebook", "Link your ad account and Page in a few taps."],
       ["2️⃣", "Add your product", "Add the name, price and a few clear photos."],
-      ["3️⃣", "Add your pickup address", "In Settings, so the courier knows where to collect your orders."],
-      ["4️⃣", "Launch your first ad", "Revora drafts it, you approve it."]],
+      ["3️⃣", "Build your sales page", "Revora builds a page that takes orders for you. No WordPress, no developer to pay or wait for."],
+      ["4️⃣", "Add your pickup address", "In Settings, so the courier knows where to collect your orders."],
+      ["5️⃣", "Launch your first ad", "Revora drafts it, you approve it."]],
     after: "Stuck on anything? Message me on WhatsApp on +234 810 461 1794, or just reply to this email. I read every message.",
     cta: "Get started", signoff: "Glad to have you with us.", sig: { name: "Ndidi ThankGod", title: "Founder, Revora" } },
   trial_ending: { kicker: "Trial update", headline: "Your free trial ends soon", emojis: "⏳",
