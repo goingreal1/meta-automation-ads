@@ -145,14 +145,17 @@
     const top = ads[0] || null;
     // Meta's own page-load count for the whole period, plus the day Revora's own visitor counting began (earlier days were never recorded).
     const X = await supabaseClient.rpc("rv_recap_extra", { p_from: P.from, p_to: P.to }).then((r) => r.data || {}, () => ({}));
-    const D = { X: { lpv: num(X.lpv), clicks: num(X.link_clicks), from: X.visits_from ? String(X.visits_from).slice(0, 10) : "" }, P, T: R.totals || {}, days, states: (R.states || []).filter((s) => num(s.placed) > 0).slice(0, 3), ads: pool0, top, topImg: "", imgs: [], bySet: !!sets.length };
+    // Meta's own per-ad numbers (video ads included). Only ads fully inside the period are used, because these are lifetime totals per ad.
+    const BA = await supabaseClient.rpc("rv_best_ads", { p_from: P.from, p_to: P.to }).then((r) => (Array.isArray(r.data) ? r.data : []), () => []);
+    const bestAd = BA.filter((a) => !a.partial && num(a.purchases) > 0)[0] || null;
+    const D = { bestAd, X: { lpv: num(X.lpv), clicks: num(X.link_clicks), from: X.visits_from ? String(X.visits_from).slice(0, 10) : "" }, P, T: R.totals || {}, days, states: (R.states || []).filter((s) => num(s.placed) > 0).slice(0, 3), ads: pool0, top, topImg: "", imgs: [], bySet: !!sets.length };
     // Pictures: the top ad's own image first, then other ads' images and product photos. Only pictures that really load are kept,
     // because stored links can be dead (older storage) or expired (Meta image links), and an empty box looks broken.
     const ids0 = [top, ...pool0.slice().sort((x, y) => num(y.spend) - num(x.spend))].filter(Boolean).map((a) => a.ad_id).filter((v, i, arr) => v && arr.indexOf(v) === i).slice(0, 6);
     // for campaigns, use the pictures of the ads inside them
     const kids = D.bySet && ids0.length ? await sbQuery("learn_objects", `select=meta_id,campaign_id&level=eq.ad&campaign_id=in.(${ids0.map(encodeURIComponent).join(",")})&limit=60`).catch(() => []) : [];
     const kidOf = {}; (kids || []).forEach((k) => { (kidOf[k.campaign_id] = kidOf[k.campaign_id] || []).push(k.meta_id); });
-    const ids = D.bySet ? ids0.flatMap((i) => kidOf[i] || []).slice(0, 30) : ids0;
+    const ids = (D.bySet ? ids0.flatMap((i) => kidOf[i] || []).slice(0, 30) : ids0).concat(bestAd ? [bestAd.ad_id] : []);
     const [cr, pr] = await Promise.all([
       ids.length ? sbQuery("creatives", `select=meta_ad_id,image_url&meta_ad_id=in.(${ids.map(encodeURIComponent).join(",")})&image_url=not.is.null&limit=60`).catch(() => []) : [],
       sbQuery("products", "select=product_image_url,ad_image_url&limit=12").catch(() => []),
@@ -160,9 +163,10 @@
     const byAd = {}; (cr || []).forEach((r) => { if (!byAd[r.meta_ad_id]) byAd[r.meta_ad_id] = r.image_url; });
     const pool = []; const add = (u) => { if (u && !pool.includes(u)) pool.push(u); };
     const imgOf = (id) => (D.bySet ? (kidOf[id] || []) : [id]).map((k) => byAd[k]).find(Boolean) || "";
-    ids0.forEach((i) => add(imgOf(i))); (pr || []).forEach((p) => { add(p.product_image_url); add(p.ad_image_url); });
+    ids0.forEach((i) => add(imgOf(i))); if (bestAd) add(byAd[bestAd.ad_id]); (pr || []).forEach((p) => { add(p.product_image_url); add(p.ad_image_url); });
     const ok = await Promise.all(pool.slice(0, 12).map(preload));
     D.imgs = ok.filter(Boolean).slice(0, 5);
+    D.bestImg = bestAd && byAd[bestAd.ad_id] && ok[pool.indexOf(byAd[bestAd.ad_id])] ? byAd[bestAd.ad_id] : "";
     D.topImg = top && imgOf(top.ad_id) && ok[pool.indexOf(imgOf(top.ad_id))] ? imgOf(top.ad_id) : "";
     cache[P.key] = { at: Date.now(), d: D };
     return D;
@@ -181,6 +185,7 @@
     return `<div class="rc-chart"><svg viewBox="0 0 ${W} ${H + 4}"><defs><linearGradient id="rcag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>${ticks}<path class="ar" fill="url(#rcag)" d="${d} L${W} ${H} L0 ${H}Z"/><path class="ln" pathLength="1" d="${d}"/><circle class="dot" cx="${x(pk)}" cy="${y(days[pk].spend)}" r="5"/></svg></div>`;
   }
   const dnum = (s) => +s.slice(8, 10);
+  const nice0 = (v) => String(v || "").replace(/-\d{8,}.*$/, "").replace(/\|\|\s*/g, " · ").replace(/[\s|\-·]+$/, "").trim();
   const dlabel = (s) => { const d = new Date(s + "T00:00:00Z"); return MONTHS[d.getUTCMonth()].slice(0, 3) + " " + d.getUTCDate(); };
   function calendar(days, key, hiVal, run) {
     const first = new Date(days[0].d + "T00:00:00Z").getUTCDay(), lead = days.length > 7 ? (first + 6) % 7 : 0; // week starts Monday
@@ -221,6 +226,13 @@
       const kp = (d) => `<div class="rc-kp rc-in" style="--d:${d};margin-top:14px"><div><b>${num(D.top.purchases)}</b><span>Meta purchases</span></div><div><b>${cpp == null ? "—" : fN(cpp)}</b><span>per purchase</span></div></div>`;
       if (D.topImg) c.push({ th: "light", dur: 7.5, key: "ad", img: 1, h: () => `<div class="rc-hero"><div class="rc-blur blur" style="background-image:url('${esc(D.topImg)}')"></div></div><div class="rc-eye rc-in" style="position:relative;z-index:3;align-self:flex-start;color:#fff;background:rgba(11,18,32,.4);backdrop-filter:blur(8px);border-radius:99px;padding:6px 12px;margin:2px 0 16px">Best campaign of ${tail}</div><div class="rc-art">${pic(D.topImg, "", "width:100%;height:100%")}</div><div class="rc-sheet"><div class="rc-n s rc-in" style="--d:3;font-size:28px;letter-spacing:-.035em;overflow-wrap:anywhere">${nm}</div>${sub}${kp(4)}</div>` });
       else c.push({ th: "blue", dur: 7, key: "ad", h: () => `<div class="rc-eye rc-in" style="color:rgba(255,255,255,.8)">Best campaign of ${tail}</div><div class="rc-h rc-in" style="--d:1;font-size:34px">${nm}</div>${sub}<div class="rc-t rc-in" style="--d:2">brought you the most purchases on Meta.</div>${kp(3)}` });
+    }
+    if (D.bestAd) {
+      const b = D.bestAd, bn = esc(nice0(b.label) || "Your best ad"), cpp = num(b.spend) > 0 ? num(b.spend) / num(b.purchases) : null;
+      const meta = `${b.is_video ? "Video ad" : "Image ad"} · made ${esc(dlabel(String(b.created).slice(0, 10)))}`;
+      const kp = (d) => `<div class="rc-kp rc-in" style="--d:${d};margin-top:14px"><div><b>${num(b.purchases)}</b><span>Meta purchases</span></div><div><b>${cpp == null ? "—" : fN(cpp)}</b><span>per purchase</span></div></div>`;
+      if (D.bestImg) c.push({ th: "light", dur: 7, key: "bestad", img: 1, h: () => `<div class="rc-hero"><div class="rc-blur blur" style="background-image:url('${esc(D.bestImg)}')"></div></div><div class="rc-eye rc-in" style="position:relative;z-index:3;align-self:flex-start;color:#fff;background:rgba(11,18,32,.4);backdrop-filter:blur(8px);border-radius:99px;padding:6px 12px;margin:2px 0 16px">Best ad of ${tail}</div><div class="rc-art">${pic(D.bestImg, "", "width:100%;height:100%")}</div><div class="rc-sheet"><div class="rc-n s rc-in" style="--d:3;font-size:26px;letter-spacing:-.035em;overflow-wrap:anywhere">${bn}</div><div class="rc-t rc-in" style="--d:3;margin-top:6px;font-size:14px;opacity:.7">${meta}</div>${kp(4)}</div>` });
+      else c.push({ th: "ink", dur: 7, key: "bestad", h: () => `<div class="rc-eye rc-in">Best ad of ${tail}</div><div class="rc-h rc-in" style="--d:1;font-size:32px;overflow-wrap:anywhere">${bn}</div><div class="rc-t rc-in" style="--d:2">${meta}. It brought you the most purchases on Meta.</div>${kp(3)}` });
     }
     if (D.states.length && num(T.placed) >= 2) { const mx = num(D.states[0].placed); c.push({ th: "light", dur: 6.5, key: "state", h: () => `<div class="rc-eye rc-in">Best state</div><div class="rc-n m rc-in" style="--d:1;overflow-wrap:anywhere">${esc(D.states[0].state)}</div><div class="rc-t rc-in" style="--d:2"><b>${mx} of ${num(T.placed)}</b> orders came from there.</div><div class="rc-rank">${D.states.map((s, i) => `<div class="rc-rk"><em>${i + 1}</em><div class="b"><i style="--i:${i};width:${Math.max(8, pct(s.placed, mx))}%"></i><span>${esc(s.state)}</span></div><b class="v">${num(s.placed)}</b></div>`).join("")}</div>` }); }
     if (ST.maxP >= 2 && n >= 7) { const names = ST.bestDays.slice(0, 3).map((x) => dlabel(x.d)), sh = pct(ST.bestDays.slice(0, 3).reduce((t, x) => t + x.placed, 0), T.placed); c.push({ th: "ink", dur: 6.5, key: "busy", h: () => `<div class="rc-eye rc-in">Busiest ${ST.bestDays.length > 1 ? "days" : "day"}</div><div class="rc-h rc-in" style="--d:1">${esc(names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0])}</div><div class="rc-t rc-in" style="--d:2"><b>${ST.maxP} orders${ST.bestDays.length > 1 ? " each" : ""}</b>. That is ${sh}% of your ${tail} ${ST.bestDays.length > 1 ? "in " + ST.bestDays.length + " days" : "in one day"}.</div>${calendar(D.days, "placed", ST.maxP)}<div class="rc-chip rc-in" style="--d:4">${ic(ICON.check, 15)} Repeat what you ran on ${ST.bestDays.length > 1 ? "those days" : "that day"}</div>` }); }

@@ -25,3 +25,8 @@ $f$;
 -- rv_recap_extra(p_from, p_to): Meta's page loads (learn_daily.lpv) and link clicks for the period, plus visits_from,
 -- the first day Revora recorded a visit. The recap uses it so months before visitor counting began are not understated.
 -- Owner/admin: whole company. Media buyer: own ad accounts only. (Applied as migration rv_recap_extra.)
+
+-- rv_best_ads(p_from, p_to): Meta's own per-ad purchases (learn_anatomy, lifetime per ad) for ads that ran in the period.
+-- partial = true when the ad was made more than 3 days before the period began or its campaign kept spending after it ended,
+-- because then the lifetime numbers include days outside the period. Owner/admin: whole company; media buyer: own ad accounts.
+-- (Applied as migration rv_best_ads.)
