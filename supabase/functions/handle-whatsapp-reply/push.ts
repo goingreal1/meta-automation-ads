@@ -15,7 +15,7 @@ import webpush from "npm:web-push@3.6.7";
 //
 // The VAPID signing key pair is generated here on first use and kept in
 // app_secrets (service role only), so no secret ever has to be pasted anywhere.
-const VAPID_SUBJECT = "https://metaautomationads.vercel.app";
+const VAPID_SUBJECT = "https://revoracrm.app";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
