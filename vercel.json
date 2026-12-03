@@ -373,6 +373,17 @@
       "has": [
         {
           "type": "host",
+          "value": "www.revoracrm.online"
+        }
+      ],
+      "destination": "https://revoracrm.online/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
           "value": "www.revoracrm.app"
         }
       ],
