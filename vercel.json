@@ -118,6 +118,10 @@
   ],
   "rewrites": [
     {
+      "source": "/r/:token",
+      "destination": "/recap.html"
+    },
+    {
       "source": "/",
       "has": [
         {
