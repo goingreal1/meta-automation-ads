@@ -1360,7 +1360,7 @@ async function handleMetaReport(slotHour, push = true) {
       // Email copy (owners/admins get the company report; buyers get their own). Off per person in Settings.
       if (push) {
         fetch(`${SUPABASE_URL}/functions/v1/send-internal-email`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_KEY}` },
-          body: JSON.stringify({ type: "user_email", pref: "email_reports", ...(userId ? { user_id: userId, only_role: "buyer" } : { company_admins: c.id }), subject: `${label}${who ? " · " + who : ""}`, title: `${label}${who ? " · " + who : ""}`, lines: bodyLines, cta_url: "https://dash.revoracrm.online/dashboard_new?open=tab:campaigns", cta_label: "Open campaigns" }) }).catch(()=>{});
+          body: JSON.stringify({ type: "user_email", pref: "email_reports", ...(userId ? { user_id: userId, only_role: "buyer" } : { company_admins: c.id }), subject: `${label}${who ? " · " + who : ""}`, title: `${label}${who ? " · " + who : ""}`, lines: bodyLines, cta_url: "https://dash.revoracrm.app/dashboard_new?open=tab:campaigns", cta_label: "Open campaigns" }) }).catch(()=>{});
       }
       // WhatsApp copy for people who switched it on (their own numbers only; template first, plain text as fallback).
       if (userId && push) {
@@ -2675,7 +2675,7 @@ async function handleLearnPages(limit = 8) {
     try {
       const u = safeFetchUrl(pg.url_norm);
       const ctl = new AbortController(), to = setTimeout(()=>ctl.abort(), 12_000);
-      const res = await fetch(u.toString(), { redirect: "follow", signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; RevoraLearner/1.0; +https://revoracrm.online)", Accept: "text/html,application/xhtml+xml" } }).finally(()=>clearTimeout(to));
+      const res = await fetch(u.toString(), { redirect: "follow", signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; RevoraLearner/1.0; +https://revoracrm.app)", Accept: "text/html,application/xhtml+xml" } }).finally(()=>clearTimeout(to));
       const fin = safeFetchUrl(res.url || u.toString());
       const ct = res.headers.get("content-type") ?? "";
       const reader = res.body?.getReader(); let html = "", bytes = 0; const dec = new TextDecoder();

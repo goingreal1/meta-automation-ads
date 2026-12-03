@@ -53,7 +53,7 @@ async function sellerFacts(companyId: string, productId?: string | null) {
   const { data: prods } = await q;
   const ids = (prods ?? []).map((x: any)=>x.id);
   const { data: tiers } = ids.length ? await db.from("product_tiers").select("product_id, label, price_naira").in("product_id", ids).order("sort_order", { ascending: true }) : { data: [] };
-  return (prods ?? []).map((x: any)=>({ name: x.product_name, currency: x.currency || "NGN", price: x.default_order_value_naira, about: String(x.description ?? "").slice(0, 280), packages: (tiers ?? []).filter((t: any)=>t.product_id === x.id).map((t: any)=>`${t.label}: ${t.price_naira}`), order_link: `https://dash.revoracrm.online/order.html?product=${x.id}&v=page` }));
+  return (prods ?? []).map((x: any)=>({ name: x.product_name, currency: x.currency || "NGN", price: x.default_order_value_naira, about: String(x.description ?? "").slice(0, 280), packages: (tiers ?? []).filter((t: any)=>t.product_id === x.id).map((t: any)=>`${t.label}: ${t.price_naira}`), order_link: `https://dash.revoracrm.app/order.html?product=${x.id}&v=page` }));
 }
 // AI reply from the seller's own facts only. Returns handover=true when it should not answer (unsure, wants a person, complaint).
 async function aiAnswer(kind: "comment" | "message", facts: any[], convo: string) {
@@ -706,7 +706,7 @@ Deno.serve(async (req)=>{
         "PHONE",
         "CITY"
       ]).map((x)=>String(x).toUpperCase()).filter((x)=>allowed.includes(x));
-      const privacy = /^https:\/\//.test(String(b.privacy_url ?? "")) ? String(b.privacy_url) : "https://revoracrm.online/privacy.html";
+      const privacy = /^https:\/\//.test(String(b.privacy_url ?? "")) ? String(b.privacy_url) : "https://revoracrm.app/privacy.html";
       const params = {
         name,
         questions: JSON.stringify(fields.map((type)=>({

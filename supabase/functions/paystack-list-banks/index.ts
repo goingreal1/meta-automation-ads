@@ -53,7 +53,7 @@ Deno.serve(async (req)=>{
             Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
             Accept: "application/json",
             "Content-Type": "application/json",
-            "User-Agent": "Revora/1.0 (+https://revoracrm.online)"
+            "User-Agent": "Revora/1.0 (+https://revoracrm.app)"
           }
         });
         const text = await res.text();

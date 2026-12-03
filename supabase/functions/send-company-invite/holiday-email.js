@@ -29,7 +29,7 @@ ${tips ? `<tr><td style="padding:4px 32px 8px"><table role="presentation" width=
 </td></tr>
 <tr><td bgcolor="#f6f7fb" style="background-color:#f6f7fb;padding:18px 32px;text-align:center;font-size:12px;line-height:1.6;color:#8a93a5">
   You are getting this because you have a Revora account.<br>
-  <a href="${c.unsubscribeUrl}" style="color:#8a93a5;text-decoration:underline">${c.unsubLabel || "Unsubscribe"}</a> &middot; <a href="${base}" style="color:#8a93a5">revoracrm.online</a>
+  <a href="${c.unsubscribeUrl}" style="color:#8a93a5;text-decoration:underline">${c.unsubLabel || "Unsubscribe"}</a> &middot; <a href="${base}" style="color:#8a93a5">revoracrm.app</a>
 </td></tr></table></td></tr></table></body></html>`;
   const text = `${o.headline}\n\nHi ${c.firstName || "there"},\n\n${o.body.join("\n\n")}\n\n${o.cta}: ${base}${o.ctaPath || "/dashboard_new.html"}\n\n${o.signoff}\nThe Revora team\n\nUnsubscribe: ${c.unsubscribeUrl}`;
   return { subject, html, text };

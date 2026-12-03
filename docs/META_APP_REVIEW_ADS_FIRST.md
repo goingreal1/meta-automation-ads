@@ -64,7 +64,7 @@ Use a test company with made-up names and orders. No real customer data, tokens 
 
 ## Reviewer instructions (fill the blanks in Meta's form only, never in this file)
 
-1. Open https://dash.revoracrm.online and sign in with the test login: [email] / [password].
+1. Open https://dash.revoracrm.app and sign in with the test login: [email] / [password].
 2. Go to Settings, then Ad accounts, and click Continue with Facebook.
 3. Use this Meta test access: [how the reviewer gets a test business, ad account and Page, and how to pass any code prompt].
 4. Choose the test assets and approve.
