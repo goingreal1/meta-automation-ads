@@ -359,6 +359,7 @@
     }
   },
   "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "sales.revoracrm.app" }], "destination": "https://sales.revoracrm.app/grow", "permanent": false },
     { "source": "/", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://api.revoracrm.app/v1", "permanent": false },
     { "source": "/:path((?!v1(?:/|$)|api/v1(?:/|$)).+)", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://api.revoracrm.app/v1", "permanent": false },
     {
