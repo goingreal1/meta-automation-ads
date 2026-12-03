@@ -66,7 +66,7 @@
   .rc-btn{all:unset;box-sizing:border-box;cursor:pointer;background:#0B1220;color:#fff;border-radius:14px;height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:15px;margin-top:12px;width:100%}
   .rc-card[data-th=ink] .rc-btn,.rc-card[data-th=blue] .rc-btn{background:#fff;color:#0B1220}
   .rc-btn.o{background:transparent;color:var(--fg);border:1.5px solid var(--line)}.rc-card[data-th=ink] .rc-btn.o,.rc-card[data-th=blue] .rc-btn.o{background:transparent;color:#fff}
-  .rc-prev{height:min(42dvh,440px);aspect-ratio:9/16;margin:0 auto 12px;border-radius:20px;overflow:hidden;background:var(--soft);box-shadow:0 18px 40px rgba(11,18,32,.28)}.rc-prev img{width:100%;height:100%;display:block;opacity:0;transition:opacity .35s}.rc-prev.on img{opacity:1}
+  .rc-prev{height:min(42dvh,440px);aspect-ratio:9/16;margin:0 auto 12px;border-radius:20px;overflow:hidden;background:var(--soft);box-shadow:0 18px 40px rgba(11,18,32,.28)}.rc-prev img{width:100%;height:100%;display:block;opacity:0;transition:opacity .35s}.rc-prev.on img{opacity:1}.rc-prev.busy img{opacity:.4}
   .rc-seg{display:flex;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;margin-top:14px}
   .rc-seg button{all:unset;cursor:pointer;flex:1;text-align:center;padding:9px 6px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--mute)}.rc-seg .on{background:var(--fg);color:var(--bg)}
   .rc-step{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:20px}
@@ -266,13 +266,14 @@
   let hideCash = true, statusDark = false;
   // The last card shows the same 9:16 picture that gets shared to Status (drawn once per setting, then reused).
   function posterHtml(D) {
-    return `<div class="rc-prev rc-in" style="--d:1"><img id="rcPrev" alt="Your recap picture"></div><div class="rc-seg rc-in" style="--d:2"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><div class="rc-seg rc-in" style="--d:2;margin-top:8px"><button data-look="light" class="${statusDark ? "" : "on"}">Light picture</button><button data-look="dark" class="${statusDark ? "on" : ""}">Dark picture</button></div><button class="rc-btn rc-in" style="--d:3" id="rcShare">${ic(ICON.share, 17)} Share to Status</button><button class="rc-btn o rc-in" style="--d:4" id="rcAgain">Play again</button><div class="rc-t rc-in" style="--d:4;font-size:12px;text-align:center;opacity:.65;margin-top:8px">${hideCash ? "Cash is hidden in the picture." : "Cash is shown in the picture."}</div>`;
+    return `<div class="rc-prev rc-in" style="--d:1"><img id="rcPrev" alt="Your recap picture"></div><div class="rc-seg rc-in" style="--d:2"><button data-cash="show" class="${hideCash ? "" : "on"}">Show cash</button><button data-cash="hide" class="${hideCash ? "on" : ""}">Hide cash</button></div><div class="rc-seg rc-in" style="--d:2;margin-top:8px"><button data-look="light" class="${statusDark ? "" : "on"}">Light picture</button><button data-look="dark" class="${statusDark ? "on" : ""}">Dark picture</button></div><button class="rc-btn rc-in" style="--d:3" id="rcShare">${ic(ICON.share, 17)} Share to Status</button><button class="rc-btn o rc-in" style="--d:4" id="rcAgain">Play again</button><div class="rc-t rc-in" id="rcNote" style="--d:4;font-size:12px;text-align:center;opacity:.65;margin-top:8px">${hideCash ? "Cash is hidden in the picture." : "Cash is shown in the picture."}</div>`;
   }
   const loadImg = (u) => new Promise((res) => { if (!u) return res(null); const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
   // The picture for WhatsApp / Instagram Status: 9:16, light or dark, 
   // Key numbers sit in the middle so the top and bottom bars of the Status screen never cover them.
-  async function statusBlob(D, hide, dark) {
-    const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  const imgCache = {}; const cachedImg = (u) => (imgCache[u] = imgCache[u] || loadImg(u));
+  async function statusCanvas(D, hide, dark, scale) {
+    const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = Math.round(W * scale); cv.height = Math.round(H * scale); const g = cv.getContext("2d"); g.scale(scale, scale);
     const F = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", P = D.P, T = D.T;
     const C = dark ? { bg: "#0E1016", ink: "#FFFFFF", mut: "#A9B2C6", glass: "rgba(255,255,255,.07)", line: "rgba(255,255,255,.12)", acc: "#7DB4FF", chip: "rgba(125,180,255,.14)", barTx: "#0E1016" }
       : { bg: "#FFFFFF", ink: "#0B1220", mut: "#6B7385", glass: "rgba(255,255,255,.72)", line: "rgba(11,18,32,.08)", acc: "#1877F2", chip: "rgba(24,119,242,.14)", barTx: "#FFFFFF" };
@@ -287,7 +288,7 @@
     if (dark) { wash(86, 115, 800, 700, "#F6A27A", 0.4); wash(1080, 230, 860, 700, "#5AA2FF", 0.4); wash(540, 2016, 900, 600, "#8E6CFF", 0.33); }
     else { wash(0, 0, 900, 760, "#FFB8A0", 1); wash(777, -77, 960, 640, "#FFD76A", 1); wash(1166, 576, 680, 900, "#8CC2FF", 1); wash(1080, 1920, 800, 600, "#FFC38A", 1); wash(0, 1920, 700, 600, "#FFE1D1", 1); }
     // brand
-    const logo = await loadImg(location.origin + "/images/brands/revora-logo-192.png");
+    const logo = await cachedImg(location.origin + "/images/brands/revora-logo-192.png");
     if (logo) { g.save(); rr(80, 180, 64, 64, 16); g.clip(); g.drawImage(logo, 80, 180, 64, 64); g.restore(); }
     text("Revora", 160, 184, 50, 700, C.ink); text("Recap", 1000, 192, 34, 600, C.mut, "right");
     // who + period
@@ -298,7 +299,7 @@
     const placed = num(T.placed), lpv = num(D.X && D.X.lpv);
     const hero = placed > 0 ? { n: placed, l: placed === 1 ? "order" : "orders", s: num(T.confirmed) > 0 ? num(T.confirmed) + " confirmed" : "" }
       : lpv >= 20 ? { n: lpv, l: "page visits", s: "from your ads (Meta)" } : D.top && num(D.top.purchases) > 0 ? { n: num(D.top.purchases), l: "purchases", s: "on Meta" } : null;
-    const pickUrl = D.bestImg || D.topImg || (D.imgs && D.imgs[0]) || "", pim = await loadImg(pickUrl);
+    const pickUrl = D.bestImg || D.topImg || (D.imgs && D.imgs[0]) || "", pim = await cachedImg(pickUrl);
     if (hero) {
       const ns = hero.n.toLocaleString("en-NG"); let fs = 280; g.font = `800 ${fs}px ${F}`; while (fs > 120 && g.measureText(ns).width > (pim ? 400 : 560)) { fs -= 10; g.font = `800 ${fs}px ${F}`; }
       const nw = text(ns, 80, 560 + (280 - fs) * 0.4, fs, 800, C.ink), tx = 80 + nw + 50, maxT = (pim ? 760 : 1000) - tx;
@@ -338,8 +339,10 @@
       });
     }
     text("Made with Revora", 80, Math.max(y + 40, 1584), 32, 600, C.mut);
-    return new Promise((res, rej) => { try { cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); } });
+    return cv;
   }
+  // full size PNG for sharing; the on-screen preview is drawn at half size (see paintPreview) so switches stay quick
+  const statusBlob = async (D, hide, dark) => { const cv = await statusCanvas(D, hide, dark, 1); return new Promise((res, rej) => { try { cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png"); } catch (e) { rej(e); } }); };
 
   // ── music: a calm original piano-and-pad loop made in the browser (no licence needed)
   let ac = null, master = null, mt = null, bar = 0, nextT = 0, musicOn = false;
@@ -356,7 +359,6 @@
   function close() {
     if (!S || S.shared) return;
     clearTimeout(S.timer); document.removeEventListener("keydown", onKey); musicStop(false);
-    Object.values(S.prev || {}).forEach((v) => { try { URL.revokeObjectURL(v.url); } catch (e) {} });
     const ov = document.getElementById("rcOv"); if (ov) ov.remove();
     document.documentElement.style.overflow = S.prevOverflow || ""; S = null;
   }
@@ -382,23 +384,33 @@
     const again = document.getElementById("rcAgain"); if (again) again.onclick = (e) => { e.stopPropagation(); show(0); };
     bindShare(host);
   }
+  const tick = () => new Promise((r) => setTimeout(r, 30));
   async function paintPreview(host) {
     const box = host.querySelector(".rc-prev"), img = host.querySelector("#rcPrev"); if (!box || !img || !S || !S.D) return;
-    const key = (hideCash ? "h" : "s") + (statusDark ? "d" : "l"); S.prev = S.prev || {};
-    try { if (!S.prev[key]) { const blob = await statusBlob(S.D, hideCash, statusDark); S.prev[key] = { blob, url: URL.createObjectURL(blob) }; } } catch (e) { console.error("recap picture", e); return; }
-    if (!S || !img.isConnected) return; img.src = S.prev[key].url; box.classList.add("on");
+    const key = (hideCash ? "h" : "s") + (statusDark ? "d" : "l"), tok = (S.tok = (S.tok || 0) + 1); S.prev = S.prev || {};
+    if (!S.prev[key]) {
+      box.classList.add("busy"); await tick(); if (!S) return;
+      try { const cv = await statusCanvas(S.D, hideCash, statusDark, 0.5); S.prev[key] = cv.toDataURL("image/jpeg", 0.9); } catch (e) { console.error("recap picture", e); if (S && tok === S.tok) box.classList.remove("busy"); return; }
+    }
+    if (!S || tok !== S.tok || !img.isConnected) return; img.src = S.prev[key]; box.classList.add("on"); box.classList.remove("busy");
   }
   function bindShare(host) {
-    // the switches re-draw the card, so they are re-bound here every time
-    host.querySelectorAll("[data-cash]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hideCash = b.dataset.cash === "hide"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
-    host.querySelectorAll("[data-look]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); statusDark = b.dataset.look === "dark"; host.querySelector(".rc-body").innerHTML = posterHtml(S.D); bindShare(host); }));
+    // The switches only flip their own state and redraw the small picture. The card is not rebuilt, so nothing flickers or loses its buttons.
+    const sync = () => {
+      host.querySelectorAll("[data-cash]").forEach((b) => b.classList.toggle("on", (b.dataset.cash === "hide") === hideCash));
+      host.querySelectorAll("[data-look]").forEach((b) => b.classList.toggle("on", (b.dataset.look === "dark") === statusDark));
+      const nt = host.querySelector("#rcNote"); if (nt) nt.textContent = hideCash ? "Cash is hidden in the picture." : "Cash is shown in the picture.";
+      paintPreview(host);
+    };
+    host.querySelectorAll("[data-cash]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); hideCash = b.dataset.cash === "hide"; sync(); }));
+    host.querySelectorAll("[data-look]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); statusDark = b.dataset.look === "dark"; sync(); }));
     paintPreview(host);
     const sh = host.querySelector("#rcShare"); if (sh) sh.onclick = async (e) => {
       e.stopPropagation(); const D = S && S.D; if (!D) return;
       const label = ic(ICON.share, 17) + " Share to Status", key = (hideCash ? "h" : "s") + (statusDark ? "d" : "l");
       sh.textContent = "Preparing your picture…";
-      let blob = S.prev && S.prev[key] ? S.prev[key].blob : null;
-      if (!blob) { try { blob = await statusBlob(D, hideCash, statusDark); } catch (er) { console.error("recap picture", er); } }
+      S.full = S.full || {}; let blob = S.full[key] || null; await tick();
+      if (!blob) { try { blob = S.full[key] = await statusBlob(D, hideCash, statusDark); } catch (er) { console.error("recap picture", er); } }
       sh.innerHTML = label;
       if (!blob) return toast("Could not make the picture. Try again.");
       const file = new File([blob], "revora-recap.png", { type: "image/png" });
