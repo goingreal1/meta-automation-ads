@@ -83,7 +83,7 @@ function isFromRevora(rawBody, header, secret) {
 <p>Zapier, Make and n8n do not need this. Use their "catch webhook" step and paste its address into Revora.</p>
 
 <h2>REST API</h2>
-<p>Base address: <code>https://revoracrm.online/api/v1</code>. Create a key in Settings and send it with every request:</p>
+<p>Base address: <code>https://api.revoracrm.app/v1</code>. Create a key in Settings and send it with every request:</p>
 <pre><code>Authorization: Bearer rvk_your_key_here</code></pre>
 <p>A key only ever sees its own company's data. Requests are limited to 120 per minute per key. Responses are JSON. Errors look like <code>{"error": {"code": "...", "message": "..."}}</code>.</p>
 <table><tr><th>Endpoint</th><th>What it does</th></tr>
@@ -95,7 +95,7 @@ function isFromRevora(rawBody, header, secret) {
 <tr><td><span class="verb post">POST</span><code>/leads</code></td><td>Creates a lead</td></tr>
 <tr><td><span class="verb">GET</span><code>/products</code></td><td>Lists your products</td></tr></table>
 <h3>Create an order</h3>
-<pre><code>curl -X POST https://revoracrm.online/api/v1/orders \
+<pre><code>curl -X POST https://api.revoracrm.app/v1/orders \
   -H "Authorization: Bearer rvk_your_key_here" \
   -H "Content-Type: application/json" \
   -d '{
@@ -111,7 +111,7 @@ function isFromRevora(rawBody, header, secret) {
   }'</code></pre>
 <p>Required: <code>customer_name</code>, <code>customer_phone</code> and <code>product_name</code>. The order is created as <code>pending</code> and follows the same steps as any other Revora order. Optional: <code>product_id</code> (from <code>/products</code>), <code>customer_email</code>.</p>
 <h3>Create a lead</h3>
-<pre><code>curl -X POST https://revoracrm.online/api/v1/leads \
+<pre><code>curl -X POST https://api.revoracrm.app/v1/leads \
   -H "Authorization: Bearer rvk_your_key_here" \
   -H "Content-Type: application/json" \
   -d '{ "name": "Tunde Bello", "phone": "08031234567", "source": "Zapier" }'</code></pre>

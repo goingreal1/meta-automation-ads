@@ -1,4 +1,4 @@
-/* Revora public REST API (v1). Reached at /api/v1/<path> (rewritten here by vercel.json).
+/* Revora public REST API (v1). Official address: https://api.revoracrm.app/v1/<path>. Also reachable at /api/v1/<path> on the main site (both rewritten here by vercel.json).
    The API key is the credential: send it as "Authorization: Bearer rvk_...". The work happens in the database
    function rv_api(), which checks the key, rate-limits it and only ever touches that key's own company. */
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://oicqtpjjwmgsiluvkmpu.supabase.co";
@@ -13,6 +13,11 @@ module.exports = async (req, res) => {
   res.setHeader("cache-control", "no-store");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET" && req.method !== "POST") return send(res, 405, { error: { code: "method_not_allowed", message: "Use GET or POST." } });
+
+  const p0 = req.query && req.query.p;
+  const p0s = Array.isArray(p0) ? p0.join("/") : String(p0 || "");
+  if (p0s === "") return send(res, 200, { name: "Revora API", version: "v1", docs: "https://developers.revoracrm.app" });
+  if (p0s === "__not_found") return send(res, 404, { error: { code: "not_found", message: "Unknown address. The API lives under /v1, for example /v1/me." } });
 
   const auth = String(req.headers.authorization || "");
   const key = /^Bearer\s+/i.test(auth) ? auth.replace(/^Bearer\s+/i, "").trim() : "";

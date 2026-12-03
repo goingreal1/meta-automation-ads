@@ -7,7 +7,7 @@
     ["order.cancelled", "Order cancelled"], ["order.returned", "Order returned"], ["lead.created", "New lead"], ["payment.received", "Payment received"],
   ];
   const LABEL = Object.fromEntries(EV);
-  const API = () => location.origin + "/api/v1";
+  const API = () => "https://api.revoracrm.app/v1";
   const esc = (s) => (typeof escH === "function" ? escH(s) : String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
   const when = (t) => (t ? (typeof ago === "function" ? ago(t) : new Date(t).toLocaleString()) : "never");
   const host = (u) => { try { const x = new URL(u); return x.host + (x.pathname.length > 1 ? x.pathname.slice(0, 18) + (x.pathname.length > 18 ? "…" : "") : ""); } catch (_) { return u; } };
