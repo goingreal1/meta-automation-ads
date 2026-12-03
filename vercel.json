@@ -359,8 +359,8 @@
     }
   },
   "redirects": [
-    { "source": "/", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://developers.revoracrm.app/", "permanent": false },
-    { "source": "/:path((?!v1(?:/|$)|api/v1(?:/|$)).+)", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://developers.revoracrm.app/", "permanent": false },
+    { "source": "/", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://api.revoracrm.app/v1", "permanent": false },
+    { "source": "/:path((?!v1(?:/|$)|api/v1(?:/|$)).+)", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://api.revoracrm.app/v1", "permanent": false },
     {
       "source": "/:path*",
       "has": [
