@@ -21,3 +21,7 @@ $f$;
 -- rv_facts_rebuild: same as before plus the 'campaign' block (see the function in the database for the full body).
 -- rv_report: adds a 'campaigns' list (campaign_id, label, spend, clicks, purchases), best first.
 -- Both were applied with this migration; see 20261203100000_daily_facts.sql and 20261203110000_report_rpc.sql for the unchanged parts.
+
+-- rv_recap_extra(p_from, p_to): Meta's page loads (learn_daily.lpv) and link clicks for the period, plus visits_from,
+-- the first day Revora recorded a visit. The recap uses it so months before visitor counting began are not understated.
+-- Owner/admin: whole company. Media buyer: own ad accounts only. (Applied as migration rv_recap_extra.)
