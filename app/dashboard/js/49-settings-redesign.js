@@ -346,7 +346,8 @@
       const rows = (ctx.buyers || []).map((b) => `<tr><td><b>${escH(b.name)}</b></td><td><code>[${escH(b.code)}]</code></td></tr>`).join("");
       if (rows) buyersPanel.insertAdjacentHTML("beforeend", `<div class="sx-scroll sx-buyers"><table class="sx-table"><thead><tr><th>Media buyer</th><th>Code</th></tr></thead><tbody>${rows}</tbody></table></div>`);
     }
-    tabsFor(body, "business", "sxCompanyTab", [["team", "Team", [team]], ["buyers", "Media buyers", [buyersPanel]], ["pay", "Payment accounts", [pay]]]);
+    const pickup = body.querySelector("#pickupPanel");
+    tabsFor(body, "business", "sxCompanyTab", [["team", "Team", [team]], ["pickup", "Pickup address", [pickup]], ["buyers", "Media buyers", [buyersPanel]], ["pay", "Payment accounts", [pay]]]);
   }
 
   // ── Security: sign-in protection lives here ───────────────────────────────

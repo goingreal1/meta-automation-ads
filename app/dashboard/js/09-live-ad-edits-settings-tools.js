@@ -374,6 +374,42 @@ async function bvRenderTransferNames() {
   };
 }
 
+// ── PICKUP ADDRESS (Settings → Company) ─────────────────────────────────────────
+// Where the courier collects parcels. Saved by the save-pickup-address function, which checks the address with Shipbubble first.
+async function bvRenderPickup() {
+  const el = document.getElementById("pickupPanel"); if (!el) return;
+  const c = (await sbQuery("companies", "select=name,pickup_name,pickup_phone,pickup_email,pickup_address&limit=1").catch(() => []))?.[0] || {};
+  const set = !!c.pickup_address;
+  const v = (x, d = "") => escH(x || d || "");
+  el.innerHTML = `
+    <div class="ph"><div class="ph-title">Pickup address</div><div class="ph-count">${set ? "set" : "not set"}</div></div>
+    <div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;">Where the courier collects your parcels when a customer's order is confirmed. We check the address with the courier before saving it, so a wrong address is caught now, not on delivery day.</div>
+    <form id="pickupForm" autocomplete="off" style="max-width:420px;">
+      <div class="field"><label>Contact name at pickup</label><input id="pk_name" required maxlength="80" value="${v(c.pickup_name, c.name)}" placeholder="Who the courier should ask for"></div>
+      <div class="field"><label>Phone number</label><input id="pk_phone" required inputmode="tel" value="${v(c.pickup_phone)}" placeholder="0803 123 4567"></div>
+      <div class="field"><label>Email</label><input id="pk_email" type="email" required maxlength="120" value="${v(c.pickup_email, sessionData?.user?.email)}" placeholder="you@example.com"></div>
+      <div class="field"><label>Full address</label><textarea id="pk_address" required rows="3" maxlength="300" placeholder="House number, street, area and city. Example: 12 Allen Avenue, Ikeja, Lagos">${v(c.pickup_address)}</textarea></div>
+      <button type="submit" class="btn btn-a" id="pkSave">${set ? "Save changes" : "Save pickup address"}</button>
+      <div id="pkMsg" style="margin-top:8px;"></div>
+    </form>`;
+  document.getElementById("pickupForm").onsubmit = async ev => {
+    ev.preventDefault();
+    const msg = document.getElementById("pkMsg"), btn = document.getElementById("pkSave");
+    const show = (t, ok) => { msg.innerHTML = `<div class="msg ${ok ? "ok" : "err"}" style="display:block;">${escH(t)}</div>`; };
+    btn.disabled = true; btn.textContent = "Checking the address…"; msg.innerHTML = "";
+    const r = await sbFn("save-pickup-address", {
+      name: document.getElementById("pk_name").value, phone: document.getElementById("pk_phone").value,
+      email: document.getElementById("pk_email").value, address: document.getElementById("pk_address").value,
+    });
+    btn.disabled = false; btn.textContent = "Save changes";
+    if (!r || !r.ok) return show(r?.error || "Could not save. Try again.", false);
+    show(r.checked ? "Saved. The courier can find this address." : "Saved. We will check it with the courier on your first delivery.", true);
+    bvToast("Pickup address saved");
+    const pc = el.querySelector(".ph-count"); if (pc) pc.textContent = "set";
+    try { bvRenderSetupSlot(); } catch (e) {}
+  };
+}
+
 // ── TRANSFER PIN (Settings → Security) ────────────────────────────────────────
 // The PIN that approves money sent through ChatGPT / Claude. It is checked by the server (hashed, locks after 5 wrong tries) and is only
 // ever typed here or on approve.html, never into an AI chat.
