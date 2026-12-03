@@ -17,7 +17,7 @@ const VERSION = "1.0.0";
 const DIRECT = `${SUPABASE_URL}/functions/v1/mcp`;
 // Revora's own address (a Vercel rewrite to this function). It carries the Revora favicon and logo, so Claude and ChatGPT show our brand.
 const SITE = "https://metaautomationads.vercel.app"; // the connector address (OAuth metadata): unchanged so existing connectors keep working
-const LINKS = "https://dash.revoracrm.online"; // links handed to people (approve, edit, set up)
+const LINKS = "https://dash.revoracrm.app"; // links handed to people (approve, edit, set up)
 const BRANDED = `${SITE}/mcp`;
 const SUPPORTED = [
   "2025-06-18",

@@ -1,5 +1,5 @@
 /* Revora purchase marker. Put this on the page a buyer lands on after ordering (your thank-you page):
-     <script async src="https://revoracrm.online/rv/thanks.js" data-project="rp_xxxxxxxxxxxxxx"></script>
+     <script async src="https://revoracrm.app/rv/thanks.js" data-project="rp_xxxxxxxxxxxxxx"></script>
    It tells Revora that this visit bought something, so the visit shows "Ordered" and the ad is credited. It must be on the same website
    (and same browser tab) as the page that carries rec.js. Optional: if your order system adds ?amount=7500&order=ABC123 to the thank-you
    address, the value and reference are saved with the visit. It never reads anything the buyer typed. */

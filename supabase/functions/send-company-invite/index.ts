@@ -17,7 +17,7 @@ function json(obj, status = 200) {
   });
 }
 
-const BASE = (DASHBOARD_BASE_URL || "https://revoracrm.online");
+const BASE = (DASHBOARD_BASE_URL || "https://revoracrm.app");
 const SEND_CAP = 90; // Resend free plan allows 100/day
 async function tokenFor(uid) {
   await supabase.from("email_unsub").upsert({ user_id: uid }, { onConflict: "user_id", ignoreDuplicates: true });

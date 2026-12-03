@@ -46,13 +46,13 @@ async function sendEmail(to, subject, html) {
 }
 
 // Branded shell shared by report and alert emails (same look as the sign-in emails).
-const LOGO = "https://revoracrm.online/images/brands/revora-logo-64.png";
+const LOGO = "https://revoracrm.app/images/brands/revora-logo-64.png";
 const esc = (v)=>String(v ?? "").replace(/[&<>"']/g, (c)=>({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function brandedHtml(title, lines, cta) {
   const P = "font-size:15px;line-height:1.6;color:#55524a;margin:0 0 10px 0;";
   const body = (lines ?? []).map((l)=>`<p style="${P}">${esc(l)}</p>`).join("");
   const btn = cta?.url ? `<p style="margin:22px 0 6px 0;"><a href="${esc(cta.url)}" style="display:inline-block;background:#1877F2;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 26px;border-radius:99px;">${esc(cta.label || "Open Revora")}</a></p>` : "";
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#f5f5f2;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f2;padding:28px 12px;"><tr><td align="center"><table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#ffffff;border:1px solid #e7e3da;border-radius:18px;"><tr><td style="padding:26px 30px 6px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"><img src="${LOGO}" width="30" height="30" alt="" style="vertical-align:middle;border-radius:8px;border:0;"> <span style="font-size:19px;font-weight:700;color:#14130f;vertical-align:middle;margin-left:6px;">Revora</span></td></tr><tr><td style="padding:14px 30px 28px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#14130f;"><h1 style="font-size:22px;line-height:1.25;margin:10px 0 12px 0;">${esc(title)}</h1>${body}${btn}</td></tr></table><table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;"><tr><td style="padding:16px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8c887c;text-align:center;">Sent by Revora. You can turn these emails off in Settings.<br>revoracrm.online</td></tr></table></td></tr></table></body></html>`;
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f5f5f2;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f2;padding:28px 12px;"><tr><td align="center"><table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#ffffff;border:1px solid #e7e3da;border-radius:18px;"><tr><td style="padding:26px 30px 6px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"><img src="${LOGO}" width="30" height="30" alt="" style="vertical-align:middle;border-radius:8px;border:0;"> <span style="font-size:19px;font-weight:700;color:#14130f;vertical-align:middle;margin-left:6px;">Revora</span></td></tr><tr><td style="padding:14px 30px 28px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#14130f;"><h1 style="font-size:22px;line-height:1.25;margin:10px 0 12px 0;">${esc(title)}</h1>${body}${btn}</td></tr></table><table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;"><tr><td style="padding:16px 30px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#8c887c;text-align:center;">Sent by Revora. You can turn these emails off in Settings.<br>revoracrm.app</td></tr></table></td></tr></table></body></html>`;
 }
 
 // New-device sign-in alert helpers (used by type "login_alert").
@@ -246,7 +246,7 @@ Deno.serve(async (req)=>{
       else await supabase.from("login_devices").insert({ user_id: uid, fingerprint: fp, device: dv.label, country, alerted_at: (count ?? 0) > 0 ? new Date().toISOString() : null });
       const isNew = !known && (count ?? 0) > 0;
       const when = new Date().toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" });
-      const html = brandedHtml(`Your sign-in code: ${code}`, ["Enter this code to finish signing in. It works once and expires in 10 minutes.", `Device: ${dv.label}${isNew ? " (new to this account)" : ""}`, `Country: ${country ?? "unknown"}`, `Time: ${when} (Lagos)`, "If this wasn't you, someone has your password. Don't share the code, and reset your password now."], { url: "https://dash.revoracrm.online/login", label: "Secure my account" });
+      const html = brandedHtml(`Your sign-in code: ${code}`, ["Enter this code to finish signing in. It works once and expires in 10 minutes.", `Device: ${dv.label}${isNew ? " (new to this account)" : ""}`, `Country: ${country ?? "unknown"}`, `Time: ${when} (Lagos)`, "If this wasn't you, someone has your password. Don't share the code, and reset your password now."], { url: "https://dash.revoracrm.app/login", label: "Secure my account" });
       const smsText = `Revora sign-in code: ${code}. Valid 10 minutes. If this wasn't you, reset your password.`;
       const phoneOf = async ()=>{ const { data: pr } = await supabase.from("profiles").select("whatsapp_number").eq("id", uid).maybeSingle(); return pr?.whatsapp_number ?? ""; };
       // The person can ask for the code by SMS; if the email cannot be sent, SMS is used automatically (when switched on and a number is saved).
@@ -278,7 +278,7 @@ Deno.serve(async (req)=>{
       const emails = [];
       for (const id of ids) { const { data } = await supabase.auth.admin.getUserById(id); if (data?.user?.email) emails.push(data.user.email); }
       let link = String(reqBody.url ?? "");
-      link = link.startsWith("/") ? "https://dash.revoracrm.online" + link.replace(/\.html(?=\?|$)/, "") : "https://dash.revoracrm.online/dashboard_new";
+      link = link.startsWith("/") ? "https://dash.revoracrm.app" + link.replace(/\.html(?=\?|$)/, "") : "https://dash.revoracrm.app/dashboard_new";
       const title = String(reqBody.title ?? "Revora").replace(/^[^\p{L}\p{N}]+/u, "").trim() || "Revora";
       const html = brandedHtml(title, String(reqBody.body ?? "").split("\n").filter(Boolean), { url: link, label: "Open in Revora" });
       return json({ ok: true, to: emails.length, results: await sendToMany(emails, title, html) });
