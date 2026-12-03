@@ -4,6 +4,7 @@
 // takes orders for the linked product, fires the product's pixel, and can still be opened in the builder.
 // No AI call happens here. Modes: page_brief, page_build, page_get, page_edit, page_publish, page_import_html.
 const SITE = "https://dash.revoracrm.app";
+const PAGE_SITE = "https://sites.revoracrm.online"; // customer pages are served from their own address, never from the dashboard
 const FONT_Q = {
   "Inter": "Inter:wght@400;500;600;700;800",
   "Poppins": "Poppins:wght@400;500;600;700;800",
@@ -629,7 +630,7 @@ export async function handlePage(admin, mode, b, companyId, userId) {
   const links = async (s)=>{
     const { data: doms } = await admin.from("site_domains").select("hostname, site_id").eq("company_id", companyId).eq("status", "active").order("created_at");
     const d = (doms ?? []).find((x)=>x.site_id === s.id) ?? (doms ?? [])[0];
-    const base = d ? `https://${d.hostname}${d.site_id === s.id ? "" : `/s/${s.slug}`}` : `${SITE}/s/${s.slug}`;
+    const base = d ? `https://${d.hostname}${d.site_id === s.id ? "" : `/s/${s.slug}`}` : `${PAGE_SITE}/s/${s.slug}`;
     return {
       site_id: s.id,
       builder_link: `${SITE}/builder.html?site=${s.id}`,
