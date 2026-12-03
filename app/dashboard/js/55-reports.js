@@ -11,6 +11,12 @@
   .rp svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
   .rp-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}.rp-head>div:first-child{flex:1;min-width:220px}
   .rp h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em}.rp .sub{font-size:13.5px;color:var(--muted);margin-top:2px}
+  .rp-rc{background:linear-gradient(135deg,#1877F2,#4B5BF0 62%,#7A4DF2);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 14px;display:flex;flex-direction:column;gap:12px}
+  .rp-rc-t{display:flex;gap:12px;align-items:center;min-width:0}.rp-rc-t i{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:none}.rp-rc-t i svg{margin-left:2px}
+  .rp-rc-t b{display:block;font-size:16px;font-weight:750;letter-spacing:-.01em}.rp-rc-t span{display:block;font-size:12.5px;opacity:.85;line-height:1.35;margin-top:1px}
+  .rp-rc-b{display:flex;gap:8px}.rp-rc-b button{flex:1;min-width:0;border:0;border-radius:11px;height:38px;padding:0 10px;background:#fff;color:#0B1220;font-weight:700;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap}.rp-rc-b button.g{background:rgba(255,255,255,.22);color:#fff}
+  .rp-own{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:0 2px 12px}.rp-own svg{width:15px;height:15px}
+  .rp-need{display:flex;align-items:center;gap:10px;margin-top:12px}.rp-need i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.rp-need u{display:block;height:100%;background:#7DB4FF;border-radius:4px}.rp-need span{font-size:12px;color:#b4b0a6;font-weight:600;white-space:nowrap}
   .rp-seg{display:flex;background:var(--panel2);border:1px solid var(--border);border-radius:11px;padding:2px}
   .rp-seg button{border:0;background:transparent;color:var(--text2);padding:7px 14px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
   .rp-seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(15,30,70,.14)}
@@ -27,7 +33,7 @@
   .rp-k{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px 16px;min-width:0}
   .rp-k small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600}.rp-k small svg{width:15px;height:15px}
   .rp-k b{display:block;font-size:26px;font-weight:800;margin:4px 0 1px;letter-spacing:-.01em;white-space:nowrap}.rp-k b em{font-style:normal;font-size:14px;color:var(--muted);font-weight:600}
-  .rp-k span{font-size:12px;color:var(--muted)}
+  .rp-k span{font-size:12px;color:var(--muted);line-height:1.4;display:block}
   .rp-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:14px;min-width:0}
   .rp-card h3{margin:0 0 2px;font-size:16px;font-weight:750}.rp-card .s{font-size:12.5px;color:var(--muted);margin-bottom:12px}
   .rp-fun{display:flex;align-items:stretch}
@@ -51,7 +57,9 @@
   .rp-empty{padding:30px 18px;text-align:center;color:var(--text2);font-size:14px;line-height:1.55}
   .rp-sk{background:var(--panel2);border-radius:16px;animation:rpsh 1.25s ease-in-out infinite}@keyframes rpsh{50%{opacity:.55}}
   .rp-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.rp-mini div{background:var(--panel2);border-radius:11px;padding:8px 10px}.rp-mini b{display:block;font-size:16px}.rp-mini span{font-size:11px;color:var(--muted)}
+  @media (min-width:901px){.rp-rc{flex-direction:row;align-items:center;justify-content:space-between}.rp-rc-b button{flex:none;padding:0 18px}}
   @media (max-width:900px){.rp-hero,.rp-cols,.rp-cols3{grid-template-columns:1fr}.rp h1{display:none}.rp-big .n{font-size:42px}.rp-big{padding:16px 18px}
+    .rp-head{margin-bottom:10px}.rp-head>div:first-child{min-width:100%}.rp-head .rp-seg{width:100%}.rp-head .rp-seg button{flex:1;padding:9px 10px}
     .rp-fun{flex-direction:column}.rp-fc{width:auto;flex-direction:row;padding:3px 0;justify-content:flex-start;gap:6px}.rp-fc svg{transform:rotate(90deg)}.rp-fs small{min-height:0}
     .rp .hm{display:none}.rp td:first-child{max-width:150px}}`;
   const addCss = () => { if (document.getElementById("rpCss")) return; const st = document.createElement("style"); st.id = "rpCss"; st.textContent = css; document.head.appendChild(st); };
@@ -65,6 +73,7 @@
     pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>',
     phone: '<svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>',
+    play: '<svg viewBox="0 0 24 24" style="fill:#fff;stroke:#fff;width:18px;height:18px"><path d="M8 5.5v13l11-6.5z"/></svg>',
     down: '<svg viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M7 7l10 10M17 8v9H8"/></svg>',
     up: '<svg viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M7 17L17 7M8 7h9v9"/></svg>',
   };
@@ -136,16 +145,23 @@
     const vis = num(T.real_visits) + num(T.bot_visits);
     const days = RP.days;
     const seg = `<div class="rp-seg">${[7, 30].map((n) => `<button type="button" class="${RP.days === n ? "on" : ""}" onclick="rpRange(${n})">Last ${n} days</button>`).join("")}</div>`;
-    const head = `<div class="rp-head"><div><h1>Reports</h1><div class="sub">${esc(D.from)} to ${esc(D.to)} · compared with the ${days} days before</div></div>${seg}<div class="rp-seg" title="Play your recap"><button type="button" onclick="openRecap('month')">Month recap</button><button type="button" onclick="openRecap('week')">Week recap</button>${(() => { const m = +String(typeof watDate === "function" ? watDate(0) : new Date().toISOString()).slice(5, 7); return m === 12 || m === 1 ? `<button type="button" onclick="openRecap('year')">Year recap</button>` : ""; })()}</div></div>
-      ${isBuyerOnly() ? `<div class="rp-info">You are looking at your own ads and orders only.</div>` : ""}`;
+    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], MONTHS_L = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const dshort = (d) => +d.slice(8, 10) + " " + MON[+d.slice(5, 7) - 1];
+    const today = typeof watDate === "function" ? watDate(0) : new Date().toISOString().slice(0, 10), tm = +today.slice(5, 7), lastMonth = MONTHS_L[(tm + 10) % 12];
+    const recaps = `<div class="rp-rc"><div class="rp-rc-t"><i>${I.play}</i><div><b>Your recaps</b><span>Your numbers as a short story to share</span></div></div>
+      <div class="rp-rc-b"><button type="button" onclick="openRecap('month')">${lastMonth}</button><button type="button" class="g" onclick="openRecap('week')">Last 7 days</button>${tm === 12 || tm === 1 ? `<button type="button" class="g" onclick="openRecap('year')">${tm === 12 ? today.slice(0, 4) : +today.slice(0, 4) - 1} year</button>` : ""}</div></div>`;
+    const head = `<div class="rp-head"><div><h1>Reports</h1><div class="sub">${dshort(D.from)} – ${dshort(D.to)} · compared with the ${days} days before</div></div>${seg}</div>
+      ${isBuyerOnly() ? `<div class="rp-own">${I.eye}Showing your own ads and orders only</div>` : ""}${recaps}`;
     if (!hasAny) { c.innerHTML = `<div class="rp">${head}<div class="rp-card"><div class="rp-empty">No numbers for these days yet. Reports fill in from your ads, pages and orders, and refresh every hour.</div></div></div>`; return; }
 
     const heroNote = hl.kind === "delivered" ? `You spent ${fN(T.spend)} and <b>${num(T.delivered)} orders reached the customer</b>.`
       : hl.kind === "none" ? `You spent ${fN(T.spend)}. There are not enough orders yet to work out a cost per order (it needs 3).`
       : `You spent ${fN(T.spend)}. <b>${num(T.delivered) === 0 ? "No orders have been delivered yet" : "Only " + num(T.delivered) + " order" + (num(T.delivered) === 1 ? " has" : "s have") + " been delivered so far"}</b>, so this shows the cost per ${hl.kind === "confirmed" ? "confirmed" : "placed"} order. It switches to cost per delivered order once 3 are delivered.`;
     const metaCpp = num(T.meta_purchases) > 0 ? num(T.spend) / num(T.meta_purchases) : null;
-    const hero = `<div class="rp-hero"><div class="rp-big"><small>${hl.label}</small><div class="n">${hl.value == null ? "—" : fN(hl.value)}</div>${hl.value == null ? "" : delta(hl.value, prevVal, true)}<p>${heroNote}</p>
-      <div class="rp-cmp"><div><b>${metaCpp == null ? "—" : fN(metaCpp)}</b><span>what Meta says per purchase</span></div>${hl.kind === "delivered" && metaCpp != null ? `<div><b>${hl.value - metaCpp >= 0 ? "+" : "−"}${fN(Math.abs(hl.value - metaCpp))}</b><span>hidden cost per order</span></div>` : ""}<div><b>${fN(T.delivered_value)}</b><span>value of delivered orders</span></div></div></div>
+    const tiles = [metaCpp != null ? `<div><b>${fN(metaCpp)}</b><span>what Meta says per purchase</span></div>` : "", hl.kind === "delivered" && metaCpp != null ? `<div><b>${hl.value - metaCpp >= 0 ? "+" : "−"}${fN(Math.abs(hl.value - metaCpp))}</b><span>hidden cost per order</span></div>` : "", num(T.delivered_value) > 0 ? `<div><b>${fN(T.delivered_value)}</b><span>value of delivered orders</span></div>` : ""].join("");
+    const need = hl.kind === "none" ? `<div class="rp-need"><i><u style="width:${Math.round((Math.min(num(T.placed), 3) / 3) * 100)}%"></u></i><span>${Math.min(num(T.placed), 3)} of 3 orders</span></div>` : "";
+    const hero = `<div class="rp-hero"><div class="rp-big"><small>${hl.kind === "none" ? "YOUR AD SPEND" : hl.label}</small><div class="n">${hl.kind === "none" ? fN(T.spend) : fN(hl.value)}</div>${hl.value == null ? "" : delta(hl.value, prevVal, true)}<p>${hl.kind === "none" ? "Your real cost per order shows here once you have <b>3 orders</b>." : heroNote}</p>${need}
+      ${tiles ? `<div class="rp-cmp">${tiles}</div>` : ""}</div>
       <div class="rp-kpis">
         <div class="rp-k"><small>${I.cart}Orders placed</small><b>${num(T.placed)}</b><span>${num(T.confirmed)} confirmed · ${num(T.cancelled)} cancelled</span></div>
         <div class="rp-k"><small>${I.truck}Delivered</small><b>${num(T.delivered)} <em>of ${num(T.placed)}</em></b><span>${num(T.placed) ? pct(T.delivered, T.placed) + "% delivery rate" : "no orders yet"}${num(T.returned) ? " · " + num(T.returned) + " returned" : ""}</span></div>
