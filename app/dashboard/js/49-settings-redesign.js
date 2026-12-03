@@ -9,6 +9,7 @@
     pages: ["Pages and datasets", "The Facebook Page your ads run as, and the dataset that counts your orders."],
     domains: ["Domains", "Put your sales pages on your own web address."],
     whatsapp: ["WhatsApp", "Your WhatsApp numbers and messages."],
+    integrations: ["Integrations and API", "Connect Revora to Zapier, Make, Google Sheets and your own tools."],
     aiapps: ["AI apps", "Use Revora from ChatGPT or Claude, and see what is connected."],
     business: ["Company and team", "Your company, your people and what each person can do."],
     billing: ["Billing", "Your plan and payments."],
