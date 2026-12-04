@@ -300,7 +300,9 @@ Deno.serve(async (req)=>{
       if (companyErr || !company) throw new Error(`Could not create company: ${companyErr?.message}`);
       // Free while we launch: new workspaces get full access (the plan can be switched back later), and we keep which ad / page brought the person.
       try {
-        const a = body?.attribution && typeof body.attribution === "object" ? body.attribution : null;
+        // The ad details saved on the account when it was created win over this browser's own copy: the confirmation link is often opened in a different browser, which has none.
+        const meta: any = (user as any)?.user_metadata?.attribution;
+        const a = meta && typeof meta === "object" ? meta : (body?.attribution && typeof body.attribution === "object" ? body.attribution : null);
         const clip = (o: any) => (o && typeof o === "object") ? Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof v === "string" || typeof v === "number" || (v && typeof v === "object")).slice(0, 14).map(([k, v]) => [String(k).slice(0, 40), typeof v === "object" ? Object.fromEntries(Object.entries(v as any).slice(0, 12).map(([k2, v2]) => [String(k2).slice(0, 40), String(v2).slice(0, 200)])) : String(v).slice(0, 200)])) : null;
         await supabase.from("companies").update({ plan: "comped", ...(a ? { signup_attribution: clip(a) } : {}) }).eq("id", company.id);
       } catch (e) { console.error("signup attribution / free plan:", (e as Error).message); }
