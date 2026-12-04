@@ -231,6 +231,16 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
         <div class="switch" id="codeLinks" style="margin-top:14px;"><a href="#" id="codeResend">Send a new code</a> &nbsp;·&nbsp; <a href="#" id="codeSms">Text me the code</a><br><a href="#" id="codeOut" style="display:inline-block;margin-top:8px;">Use a different account</a></div>
       </form>
 
+      <div id="checkEmail" style="display:none;text-align:center;">
+        <div style="width:64px;height:64px;border-radius:50%;background:var(--accentBg);border:1px solid var(--accentBdr);display:flex;align-items:center;justify-content:center;margin:4px auto 14px;" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accentDk)"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
+        <div id="ceAddr" style="font-weight:700;font-size:16px;word-break:break-all;margin-bottom:6px;"></div>
+        <p style="color:var(--text2);font-size:14.5px;line-height:1.5;margin:0 0 16px;">Open the email we sent and <b>tap the button inside</b>. That finishes your sign-up. It can take a minute to arrive. If you don't see it, check <b>Spam</b> or <b>Promotions</b>.</p>
+        <a class="btn btn-a" id="ceOpen" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;text-align:center;align-items:center;justify-content:center;">Open Gmail</a>
+        <button type="button" class="btn" id="ceResend" style="margin-top:10px;background:transparent;border:1px solid var(--accentBdr);color:var(--accentDk);">Send the email again</button>
+        <div id="ceNote" style="font-size:13px;margin-top:10px;min-height:18px;color:var(--text2);"></div>
+        <div class="switch" style="margin-top:8px;"><a href="#" id="ceBack">Wrong email? Use a different one</a></div>
+      </div>
+
       <div class="switch" id="mainSwitch">
         <span id="switchText">Don't have an account? <a href="#" id="switchMode">Sign up</a></span>
       </div>
@@ -430,6 +440,43 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
     document.getElementById('f_code').value = '';
     document.getElementById('f_code').focus();
   }
+  // After "Sign Up" the account exists but must be confirmed from the email. Show one clear screen (not a small note above the form),
+  // a button that opens the person's mailbox, and a resend button, so nobody presses Sign Up twice and wonders what happened.
+  const MAIL_APPS = [[/^(gmail|googlemail)\.com$/i, 'Gmail', 'https://mail.google.com/mail/u/0/#inbox'], [/^(yahoo|ymail|rocketmail)\./i, 'Yahoo Mail', 'https://mail.yahoo.com/'], [/^(outlook|hotmail|live|msn)\./i, 'Outlook', 'https://outlook.live.com/mail/'], [/^(icloud|me|mac)\.com$/i, 'iCloud Mail', 'https://www.icloud.com/mail']];
+  let ceEmail = '', ceTimer = null;
+  function showCheckEmail(email) {
+    ceEmail = email;
+    statusMsg.textContent = ''; statusMsg.className = 'msg';
+    form.style.display = 'none';
+    ['socialBox', 'mainSwitch', 'forgotWrap'].forEach((id) => { const el = document.getElementById(id); if (el) { el.dataset.was = el.style.display; el.style.display = 'none'; } });
+    const box = document.getElementById('checkEmail');
+    box.style.display = 'block';
+    authTitle.textContent = 'Check your email';
+    authSub.textContent = 'We sent a confirmation link to:';
+    document.getElementById('ceAddr').textContent = email;
+    const dom = String(email.split('@')[1] || ''), app = MAIL_APPS.find((m) => m[0].test(dom)), open = document.getElementById('ceOpen');
+    if (app) { open.textContent = 'Open ' + app[1]; open.href = app[2]; open.style.display = 'flex'; } else { open.style.display = 'none'; }
+    document.getElementById('ceNote').textContent = '';
+    ceCooldown(30);
+    try { const a = document.getElementById('auth'); window.scrollTo({ top: Math.max(0, a.getBoundingClientRect().top + window.scrollY - 84), behavior: 'smooth' }); } catch (_) {}
+  }
+  function ceCooldown(sec) {
+    const b = document.getElementById('ceResend'); clearInterval(ceTimer); let left = sec;
+    const tick = () => { if (left > 0) { b.disabled = true; b.textContent = 'Send the email again (' + left + 's)'; left--; } else { clearInterval(ceTimer); b.disabled = false; b.textContent = 'Send the email again'; } };
+    tick(); ceTimer = setInterval(tick, 1000);
+  }
+  document.getElementById('ceResend').addEventListener('click', async () => {
+    const note = document.getElementById('ceNote'); note.style.color = ''; note.textContent = 'Sending...';
+    const { error } = await supaClient.auth.resend({ type: 'signup', email: ceEmail, options: { emailRedirectTo: absoluteSetupUrl } });
+    if (error) { note.style.color = '#c43d3d'; note.textContent = /rate|seconds|too many/i.test(error.message) ? 'Please wait a minute, then try again.' : error.message; ceCooldown(30); return; }
+    note.style.color = 'var(--accentDk)'; note.textContent = 'Sent again. Check your inbox and Spam.'; ceCooldown(60);
+  });
+  document.getElementById('ceBack').addEventListener('click', (e) => {
+    e.preventDefault(); clearInterval(ceTimer);
+    document.getElementById('checkEmail').style.display = 'none';
+    form.style.display = ''; ['socialBox', 'mainSwitch', 'forgotWrap'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = el.dataset.was || ''; });
+    paintMode(); document.getElementById('f_email').focus();
+  });
   async function proceed() {
     const { data: { session } } = await supaClient.auth.getSession();
     if (!session) return;
@@ -588,17 +635,17 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
         // SIGNUP FLOW
         const confirmPass = document.getElementById('f_pass2').value;
         if (password !== confirmPass) throw new Error("Passwords don't match.");
-        const { data, error } = await supaClient.auth.signUp({ email, password, options: { emailRedirectTo: absoluteSetupUrl } });
+        let attrMeta; try { attrMeta = window.rvAttr ? JSON.parse(JSON.stringify(window.rvAttr())) : undefined; } catch (_) {}
+        const { data, error } = await supaClient.auth.signUp({ email, password, options: { emailRedirectTo: absoluteSetupUrl, ...(attrMeta ? { data: { attribution: attrMeta } } : {}) } });
         if (error) throw error;
         if (data.session) {
           statusMsg.textContent = "Account created. Redirecting...";
           statusMsg.className = "msg ok";
           setTimeout(() => window.location.href = (nextUrl || setupUrl), 800);
         } else {
-          statusMsg.textContent = "Check your email for the confirmation link.";
-          statusMsg.className = "msg ok";
           authBtn.disabled = false;
           authBtn.textContent = "Sign Up";
+          showCheckEmail(email);
         }
       }
     } catch (err) {
