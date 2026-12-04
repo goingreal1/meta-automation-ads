@@ -165,7 +165,7 @@ async function bvHqProbe() {
   } catch {}
 }
 async function renderHq(el) {
-  const secs = [["overview", "Overview"], ["companies", "Companies & people"], ["accounts", "Ad accounts"], ["pixels", "Pixels"], ["money", "Money"], ["fees", "Fees & revenue"], ["social", "Social"], ["support", "Support"]];
+  const secs = [["overview", "Overview"], ["companies", "Companies & people"], ["signups", "Signups"], ["accounts", "Ad accounts"], ["pixels", "Pixels"], ["money", "Money"], ["fees", "Fees & revenue"], ["social", "Social"], ["support", "Support"]];
   el.innerHTML = `<div class="sh"><div class="sh-title">Revora HQ</div></div>
     <div class="set-wrap"><nav class="set-nav" id="hqNav">${secs.map(([id, l]) => `<button type="button" class="set-nav-btn ${id === bvHqSec ? "active" : ""}" data-s="${id}">${l}</button>`).join("")}</nav>
     <div class="set-body" style="display:block" id="hqBody"></div></div>`;
@@ -191,6 +191,15 @@ async function renderHq(el) {
           <div class="set-lbl" style="margin-top:10px;">Wallets</div>${tbl(["Holder", "Balance"], [["Company wallet", fN(c.company_wallet)], ...c.buyer_wallets.map(w => [escH(w.name), fN(w.wallet)])])}</div>`);
         const m = document.querySelector("#bvModalOverlay .bv-modal"); if (m) m.style.maxWidth = "640px";
       });
+    } else if (bvHqSec === "signups") {
+      const r = await sbFn("hq-admin", { action: "signups", days: 30 }); if (r.error) throw new Error(r.error);
+      const when = t => t ? new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+      const from = x => x.from_ad ? `<b>${escH(x.ad || (x.ad_id ? "Ad " + x.ad_id : "Meta ad"))}</b>${x.campaign ? `<div style="font-size:10.5px;color:var(--muted);">${escH(x.campaign)}</div>` : ""}` : escH(x.referrer ? x.referrer.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "Direct / unknown");
+      body.innerHTML = `<div class="g4">${kc("Signups, last " + r.days + " days", r.total)}${kc("From Meta ads", r.from_ads, r.total ? Math.round(r.from_ads / r.total * 100) + "% of signups" : "")}</div>
+        <div class="set-lbl" style="margin-top:14px;">Signups per ad</div>${tbl(["Ad", "Campaign", "Signups"], r.by_ad.map(a => [escH(a.ad || (a.ad_id ? "Ad " + a.ad_id : "Unknown ad")), escH(a.campaign || ""), a.signups]))}
+        <div class="set-lbl" style="margin-top:14px;">Every signup</div>${tbl(["When", "Company", "Came from", "Landing page", "Visit"], r.signups.map(x => [when(x.created_at), `<b>${escH(x.company || "—")}</b>`, from(x), escH(x.landing ? "/" + x.landing.replace(/^\//, "") : ""), x.session_id ? `<button type="button" class="btn btn-g hqRec" data-id="${x.session_id}" style="padding:2px 9px;font-size:10px;">${x.has_recording ? "Watch" : "Visit"}</button>` : `<span style="color:var(--muted);font-size:10.5px;">no recording</span>`]))}
+        <div style="font-size:10.5px;color:var(--muted);margin-top:8px;">A recording appears when the person visited a Revora page that records visits before signing up. Older signups have none.</div>`;
+      body.querySelectorAll(".hqRec").forEach(b => b.onclick = () => jyOpenVisit(b.dataset.id));
     } else if (bvHqSec === "accounts") {
       const r = await sbFn("hq-admin", { action: "accounts" }); if (r.error) throw new Error(r.error);
       body.innerHTML = `<div class="set-lbl">Add an ad account to sell</div>

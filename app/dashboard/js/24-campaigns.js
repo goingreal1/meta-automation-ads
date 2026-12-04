@@ -95,7 +95,7 @@ function cpFindSel() {
 function cpMetrics(r) {
   const n = (v) => Number(v || 0), clk = n(r.clicks), imp = n(r.impressions);
   const cpc = clk > 0 ? n(r.spend) / clk : null, rate = clk > 0 && r.landing_page_views != null ? Math.min(100, n(r.landing_page_views) / clk * 100) : null;
-  const web = r.kind === "purchase" || (r.landing_page_views > 0);
+  const web = amWeb(r.kind) || (r.landing_page_views > 0);
   const tiles = [
     ["Spend", fN(r.spend)], [r.result_label || "Results", r.results == null ? "—" : ovNum(r.results)], [amCostLabel(r.kind), r.cost_per_result != null ? fN(r.cost_per_result) : "—"],
     ["Impressions", ovShort(imp)], ["Reach", r.reach ? ovShort(r.reach) : "—"], ["Frequency", r.reach ? Number(r.frequency).toFixed(2) + "×" : "—"], ["CPM", r.cpm ? fN2(r.cpm) : "—"],
@@ -103,10 +103,12 @@ function cpMetrics(r) {
     ["Page views", web ? ovNum(r.landing_page_views) : "—", 1], ["Cost / page view", web && r.cost_per_landing_page_view != null ? fN2(r.cost_per_landing_page_view) : "—", 1], ["Page view rate", web && rate != null ? rate.toFixed(1) + "%" : "—", 1],
     ["Messages started", r.conversations != null ? ovNum(r.conversations) : "—"], ["Purchases", r.purchases != null ? ovNum(r.purchases) : "—"],
   ];
+  // website sign-up ads: show leads (taps on a sign-up button) and finished sign-ups next to the main result
+  if (amWeb(r.kind) && (r.kind === "lead" || r.kind === "registration" || n(r.leads) > 0 || n(r.registrations) > 0)) tiles.push(["Leads", ovNum(n(r.leads))], ["Cost / lead", r.cost_per_lead != null ? fN(r.cost_per_lead) : "—"], ["Signups", ovNum(n(r.registrations))], ["Cost / signup", r.cost_per_registration != null ? fN(r.cost_per_registration) : "—"]);
   // everything else Meta reported for this one (only numbers that have something in them)
   const have = new Set(["Results", "Traffic", "Delivery"]), extra = ["pval", "roas", "outb", "cpoutb", "vc", "atc", "cpatc", "ic", "cpic", "prate", "eng", "react", "comm", "share", "save", "v3", "cpv3", "thru", "cpthru", "hook", "hold", "p25", "p50", "p75", "p100", "avgw"];
   for (const m of CP_METRICS) { if (!extra.includes(m.k) || (m.web && !web)) continue; const v = m.v(r); if (v != null && Number(v) > 0) tiles.push([m.label, m.f(v)]); }
-  return tiles.filter((t, i) => i < 3 || !((t[0] === "Messages started" && r.result_label === "Conversations") || (t[0] === "Purchases" && r.result_label === "Purchases"))); // the 2nd and 3rd tiles are the main result; do not repeat it later
+  return tiles.filter((t, i) => i < 3 || !((t[0] === "Messages started" && r.result_label === "Conversations") || (t[0] === "Purchases" && r.result_label === "Purchases") || (t[0] === "Leads" && r.result_label === "Leads") || (t[0] === "Signups" && r.result_label === "Signups") || (t[0] === "Cost / lead" && r.result_label === "Leads") || (t[0] === "Cost / signup" && r.result_label === "Signups"))); // the 2nd and 3rd tiles are the main result; do not repeat it later
 }
 function cpStatusPill(r) {
   const sd = amScheduled(r);
@@ -122,8 +124,8 @@ function cpMetaUrl(l, id) {
 
 function cpChildTable(f, l) {
   const rows = f.kids; if (!rows.length) return `<div class="rv-empty" style="padding:14px 20px">${l === "campaigns" ? "No ad sets in this campaign." : "No ads in this ad set."}</div>`;
-  const nl = l === "campaigns" ? "adsets" : "ads", web = rows.some((r) => r.kind === "purchase");
-  return `<div style="padding:0 8px;overflow:auto"><table class="rv-tbl rv-at"><thead><tr><th>${l === "campaigns" ? "Ad set" : "Ad"}</th><th>Status</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th>${web ? `<th class="num">Page views</th><th class="num">Cost / page view</th>` : ""}</tr></thead><tbody>${rows.map((r) => `<tr class="rv-click" onclick="cpSelect('${nl}','${r.id}')"><td><div class="rv-cell">${nl === "ads" ? `<div class="rv-th">${r.thumbnail_url ? `<img src="${escH(r.thumbnail_url)}" alt="" loading="lazy">` : ""}</div>` : ""}<div><b>${escH(cpCopy(r.name) ? cpName(r.name) : r.name)}</b>${cpCopy(r.name) ? ` <span class="rv-cp2">${cpCopy(r.name)}</span>` : ""}</div></div></td><td>${cpStatusPill(r)}</td><td class="num">${fN(r.spend)}</td><td class="num">${r.results == null ? "—" : ovNum(r.results)}</td><td class="num">${r.cost_per_result != null ? fN(r.cost_per_result) : "—"}</td>${web ? `<td class="num">${r.kind === "purchase" ? ovNum(r.landing_page_views) : "—"}</td><td class="num">${r.kind === "purchase" && r.cost_per_landing_page_view != null ? fN2(r.cost_per_landing_page_view) : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  const nl = l === "campaigns" ? "adsets" : "ads", web = rows.some((r) => amWeb(r.kind));
+  return `<div style="padding:0 8px;overflow:auto"><table class="rv-tbl rv-at"><thead><tr><th>${l === "campaigns" ? "Ad set" : "Ad"}</th><th>Status</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th>${web ? `<th class="num">Page views</th><th class="num">Cost / page view</th>` : ""}</tr></thead><tbody>${rows.map((r) => `<tr class="rv-click" onclick="cpSelect('${nl}','${r.id}')"><td><div class="rv-cell">${nl === "ads" ? `<div class="rv-th">${r.thumbnail_url ? `<img src="${escH(r.thumbnail_url)}" alt="" loading="lazy">` : ""}</div>` : ""}<div><b>${escH(cpCopy(r.name) ? cpName(r.name) : r.name)}</b>${cpCopy(r.name) ? ` <span class="rv-cp2">${cpCopy(r.name)}</span>` : ""}</div></div></td><td>${cpStatusPill(r)}</td><td class="num">${fN(r.spend)}</td><td class="num">${r.results == null ? "—" : ovNum(r.results)}</td><td class="num">${r.cost_per_result != null ? fN(r.cost_per_result) : "—"}</td>${web ? `<td class="num">${r.kind === "purchase" ? ovNum(r.landing_page_views) : "—"}</td><td class="num">${amWeb(r.kind) && r.cost_per_landing_page_view != null ? fN2(r.cost_per_landing_page_view) : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 
 function cpDetailHtml() {
@@ -141,7 +143,7 @@ function cpDetailHtml() {
   const rules = l === "ads" && r.suggestion
     ? `<div class="rv-rules">${r.suggestion.kill && on ? `<div class="rv-rule bad">${rvIc("alert")}<span>${escH(r.suggestion.reason)}</span><button type="button" class="rv-btn s" onclick="amSetStatus('ad','${r.id}','PAUSED','kill rule suggestion')">Pause this ad</button></div>` : `<div class="rv-rule">${rvIc("check")}<span>Within your kill rules</span></div>`}</div>`
     : (flagged.length ? `<div class="rv-rules">${flagged.slice(0, 4).map((a) => `<div class="rv-rule bad">${rvIc("alert")}<span><b>${escH(a.name)}</b>: ${escH(a.suggestion.reason)}</span><button type="button" class="rv-btn s" onclick="amSetStatus('ad','${a.id}','PAUSED','kill rule suggestion')">Pause this ad</button></div>`).join("")}</div>` : "");
-  const kindWord = r.kind === "purchase" ? "Website purchases" : r.kind === "messaging" ? "WhatsApp messages" : "Other";
+  const kindWord = amKindWord(r.kind);
   const started = r.start_time ? new Date(r.start_time) : (r.created_time ? new Date(r.created_time) : null);
   const settings = `<div class="rv-set"><div><div class="l">Budget</div><div class="v">${r.daily_budget ? fN(r.daily_budget) + " a day" : l === "campaigns" ? "Set on each ad set" : "Set on the ad set"}</div></div>
     <div><div class="l">Goal</div><div class="v">${kindWord}</div></div><div><div class="l">${r.start_time ? "Starts" : "Created"}</div><div class="v">${started ? escH(started.toLocaleString("en-NG", { dateStyle: "medium" })) : "—"}</div></div>
@@ -311,7 +313,7 @@ function cpMRow(level, r) {
   if (level !== "ads" && r.daily_budget) sub += (sub ? " · " : "") + fN(r.daily_budget) + "/day";
   const flag = level === "ads" && on && r.suggestion?.kill;
   const thumb = level === "ads" && r.thumbnail_url ? `<img class="cp-mth" src="${escH(r.thumbnail_url)}" alt="" loading="lazy">` : "";
-  const cl = r.kind === "messaging" ? "Per chat" : r.kind === "purchase" ? "Per purchase" : "Per result";
+  const cl = r.kind === "messaging" ? "Per chat" : r.kind === "purchase" ? "Per purchase" : r.kind === "lead" ? "Per lead" : r.kind === "registration" ? "Per signup" : "Per result";
   return `<div class="cp-mr${on ? "" : " off"}${flag ? " flag" : ""}" onclick="cpSelect('${level}','${r.id}')">
     <div class="cp-mt"><label class="switch" onclick="event.stopPropagation()"><input type="checkbox" ${on ? "checked" : ""} ${busy ? "disabled" : ""} onchange="amSwitch('${AM_SINGULAR[level]}','${r.id}',this)" aria-label="${on ? "Pause" : "Turn on"}"><span class="sw-track"></span></label>
       ${thumb}<div class="cp-mn"><b>${escH(r.name)}</b>${sub ? `<small>${escH(sub)}</small>` : ""}<div class="cp-md">${busy ? '<span class="spin"></span>' : amDelivery(r)}</div></div></div>
@@ -338,14 +340,14 @@ function amCampaignTable(rows, tot, allChecked) {
     const busy = am.busy.has(r.id);
     const sets = d.adsets.filter(s => s.campaign_id === r.id && !["DELETED", "ARCHIVED"].includes(s.effective_status)).length;
     const ads = d.ads.filter(a => a.campaign_id === r.id && !["DELETED", "ARCHIVED"].includes(a.effective_status)).length;
-    const web = r.kind === "purchase";
+    const web = amWeb(r.kind);
     return `<tr class="${on ? "" : "off"}${am.sel.campaigns.has(r.id) ? " sel" : ""}" onclick="amTapRow(event,'campaigns','${r.id}')">
       <td class="c-chk"><input type="checkbox" ${am.sel.campaigns.has(r.id) ? "checked" : ""} onchange="amToggleSel('campaigns','${r.id}',this.checked)" aria-label="Select"></td>
       <td><a class="am-link" onclick="amDrill('campaigns','${r.id}')" title="View ad sets"><span class="am-name-t">${escH(r.name)}</span><span class="am-sub">${sets} ad set${sets === 1 ? "" : "s"} · ${ads} ad${ads === 1 ? "" : "s"}</span></a>${busy ? '<span class="spin"></span>' : ""}</td>
       <td class="c-type">${web ? '<span class="tp web">Website</span>' : r.kind === "messaging" ? '<span class="tp wa">WhatsApp</span>' : '<span class="tp">—</span>'}</td>
       <td class="num">${r.daily_budget ? fN(r.daily_budget) : "—"}</td>
       <td class="num"><b>${fN(r.spend)}</b></td>
-      <td class="num">${r.results != null ? Number(r.results).toLocaleString("en-NG") + (web ? " purchases" : " chats") : "—"}</td>
+      <td class="num">${r.results != null ? Number(r.results).toLocaleString("en-NG") + (r.kind === "lead" ? " leads" : r.kind === "registration" ? " signups" : web ? " purchases" : " chats") : "—"}</td>
       <td class="num">${r.cost_per_result != null ? fN(r.cost_per_result) : "—"}</td>
       <td class="c-sw"><label class="switch am-sw" title="${on ? "Pause on Meta" : "Turn on in Meta"}"><input type="checkbox" ${on ? "checked" : ""} ${busy ? "disabled" : ""} onchange="amSwitch('campaign','${r.id}',this)"><span class="sw-track"></span></label></td>
     </tr>${cpMetricsRow(r, ["purchases", "cpp", "msgs", "cpmsg"]) ? `<tr class="am-xtr"><td></td><td colspan="7">${cpMetricsRow(r, ["purchases", "cpp", "msgs", "cpmsg"])}</td></tr>` : ""}`;
@@ -361,6 +363,8 @@ function amHeadLabels(rows) {
   const kinds = new Set(rows.map(r => r.kind));
   if (kinds.size === 1 && kinds.has("messaging")) return { res: "Conversations", cpr: "Cost / conversation" };
   if (kinds.size === 1 && kinds.has("purchase")) return { res: "Purchases", cpr: "Cost / purchase" };
+  if (kinds.size === 1 && kinds.has("lead")) return { res: "Leads", cpr: "Cost / lead" };
+  if (kinds.size === 1 && kinds.has("registration")) return { res: "Signups", cpr: "Cost / signup" };
   return { res: "Results", cpr: "Cost / result" };
 }
 function amFmtResult(r) {
@@ -397,8 +401,8 @@ function amRowHtml(level, r) {
       <div class="am-metrics">
         <div class="am-c am-c-res" data-label="${escH(r.result_label || "Results")}"><b>${amFmtResult(r)}</b></div>
         <div class="am-c am-c-cpr" data-label="${escH(amCostLabel(r.kind))}"><b>${r.cost_per_result != null ? fN(r.cost_per_result) : "—"}</b></div>
-        ${am.showLpv ? `<div class="am-c am-c-lpv" data-label="Landing page views"><b>${r.kind === "purchase" ? Number(r.landing_page_views || 0).toLocaleString("en-NG") : "—"}</b></div>
-        <div class="am-c am-c-clpv" data-label="Cost / landing page view"><b>${r.kind === "purchase" && r.cost_per_landing_page_view != null ? fN(r.cost_per_landing_page_view) : "—"}</b></div>` : ""}
+        ${am.showLpv ? `<div class="am-c am-c-lpv" data-label="Landing page views"><b>${amWeb(r.kind) ? Number(r.landing_page_views || 0).toLocaleString("en-NG") : "—"}</b></div>
+        <div class="am-c am-c-clpv" data-label="Cost / landing page view"><b>${amWeb(r.kind) && r.cost_per_landing_page_view != null ? fN(r.cost_per_landing_page_view) : "—"}</b></div>` : ""}
         <div class="am-c am-c-spend" data-label="Spent"><b>${fN(r.spend)}</b></div>
         <div class="am-c am-c-reach" data-label="Reach">${Number(r.reach).toLocaleString("en-NG")}</div>
         <div class="am-c am-c-freq" data-label="Frequency">${r.reach ? Number(r.frequency).toFixed(2) + "×" : "—"}</div>
@@ -424,12 +428,13 @@ CP.mxOpen = true;
 function cpAgg(rows) {
   if (rows.length === 1) return rows[0];
   const sum = (k) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
-  const msg = rows.filter((r) => r.kind === "messaging"), pur = rows.filter((r) => r.kind === "purchase"), pick = msg.length ? msg : pur;
-  const results = pick.reduce((t, r) => t + (r.results || 0), 0), pspend = pick.reduce((t, r) => t + r.spend, 0), lpv = pur.reduce((t, r) => t + (Number(r.landing_page_views) || 0), 0), wspend = pur.reduce((t, r) => t + r.spend, 0);
+  const msg = rows.filter((r) => r.kind === "messaging"), pur = rows.filter((r) => r.kind === "purchase"), led = rows.filter((r) => r.kind === "lead" || r.kind === "registration"), web = rows.filter((r) => amWeb(r.kind)), pick = msg.length ? msg : pur.length ? pur : led;
+  const ledKind = led.length && led.every((r) => r.kind === led[0].kind) ? led[0].kind : "other";
+  const results = pick.reduce((t, r) => t + (r.results || 0), 0), pspend = pick.reduce((t, r) => t + r.spend, 0), lpv = web.reduce((t, r) => t + (Number(r.landing_page_views) || 0), 0), wspend = web.reduce((t, r) => t + r.spend, 0);
   const imp = sum("impressions"), clk = sum("clicks");
   return { spend: sum("spend"), impressions: imp, clicks: clk, ctr: imp ? clk / imp * 100 : 0, cpm: imp ? sum("spend") / imp * 1000 : null, reach: null, frequency: null,
-    kind: msg.length ? "messaging" : pur.length ? "purchase" : "other", result_label: msg.length ? "Conversations" : pur.length ? "Purchases" : "Results", results: pick.length ? results : null,
-    cost_per_result: results > 0 ? pspend / results : null, landing_page_views: pur.length ? lpv : null, cost_per_landing_page_view: lpv > 0 ? wspend / lpv : null, conversations: sum("conversations"), purchases: sum("purchases") };
+    kind: msg.length ? "messaging" : pur.length ? "purchase" : led.length ? ledKind : "other", result_label: msg.length ? "Conversations" : pur.length ? "Purchases" : led.length ? (ledKind === "lead" ? "Leads" : ledKind === "registration" ? "Signups" : "Results") : "Results", results: pick.length ? results : null,
+    cost_per_result: results > 0 ? pspend / results : null, landing_page_views: web.length ? lpv : null, cost_per_landing_page_view: lpv > 0 ? wspend / lpv : null, conversations: sum("conversations"), purchases: sum("purchases"), leads: sum("leads"), registrations: sum("registrations") };
 }
 function cpToggleMx() { CP.mxOpen = !CP.mxOpen; amDraw(); }
 function cpMxCard(lvl, rows) {
@@ -459,7 +464,7 @@ function cpOldHtml() {
   }
 
   const rows = amRows(lvl);
-  am.showLpv = rows.some(r => r.kind === "purchase");
+  am.showLpv = rows.some(r => amWeb(r.kind));
   const tot = amTotals(rows);
   const hl = amHeadLabels(rows);
   const allChecked = lvl !== "ads" && rows.length > 0 && rows.every(r => am.sel[lvl].has(r.id));
@@ -530,7 +535,7 @@ function amDraw() {
   const summary = `<div class="rv-card rv-sum">${[
     tile("Spent", fN(T.spend), escH(rangeLbl)),
     tile(escH(T.label || "Results"), ovNum(T.results), T.label === "Conversations" ? "WhatsApp chats started" : ""),
-    tile("Cost per " + (T.label === "Purchases" ? "purchase" : "conversation"), T.cpr != null ? fN(T.cpr) : "—", ""),
+    tile("Cost per " + (T.label === "Purchases" ? "purchase" : T.label === "Leads" ? "lead" : T.label === "Signups" ? "signup" : "conversation"), T.cpr != null ? fN(T.cpr) : "—", ""),
     tile("Ads delivering", `${liveAds} <span class="of">of ${d.ads.filter(cpAlive).length}</span>`, ""),
     ...(T.hasWeb ? [tile("Page views", ovNum(T.lpv), "website ads"), tile("Cost / page view", T.cpl != null ? fN2(T.cpl) : "—", "website spend ÷ page views"), tile("Page view rate", T.lpvRate != null ? T.lpvRate.toFixed(0) + "%" : "—", "page views ÷ link clicks")] : []),
   ].join("")}</div>`;

@@ -543,7 +543,10 @@ async function amBulk(status) {
   }
 }
 
-const amCostLabel = kind => kind === "messaging" ? "Cost / conversation" : kind === "purchase" ? "Cost / purchase" : "Cost / result";
+// Website ads are judged on a purchase, a lead (a tap on a sign-up button) or a finished sign-up. Everything that loads a landing page counts as "website".
+const amWeb = kind => kind === "purchase" || kind === "lead" || kind === "registration";
+const amCostLabel = kind => kind === "messaging" ? "Cost / conversation" : kind === "purchase" ? "Cost / purchase" : kind === "lead" ? "Cost / lead" : kind === "registration" ? "Cost / signup" : "Cost / result";
+const amKindWord = kind => kind === "purchase" ? "Website purchases" : kind === "lead" ? "Website leads" : kind === "registration" ? "Website signups" : kind === "messaging" ? "WhatsApp messages" : "Other";
 // Column titles follow what the rows on screen are: all message ads -> "Conversations".
 
 
@@ -551,18 +554,22 @@ function amTotals(rows) {
   const sum = k => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
   const msg = rows.filter(r => r.kind === "messaging");
   const pur = rows.filter(r => r.kind === "purchase");
-  const pick = msg.length ? msg : pur;
+  const led = rows.filter(r => r.kind === "lead" || r.kind === "registration");
+  const web = rows.filter(r => amWeb(r.kind));
+  const pick = msg.length ? msg : pur.length ? pur : led;
   const results = pick.reduce((s, r) => s + (r.results || 0), 0);
   const spend = pick.reduce((s, r) => s + r.spend, 0);
-  const lpv = pur.reduce((s, r) => s + (Number(r.landing_page_views) || 0), 0);
+  const lpv = web.reduce((s, r) => s + (Number(r.landing_page_views) || 0), 0);
   const webSpend = pur.reduce((s, r) => s + r.spend, 0);
-  const webClicks = pur.reduce((s, r) => s + (Number(r.clicks) || 0), 0);
+  const allWebSpend = web.reduce((s, r) => s + r.spend, 0);
+  const webClicks = web.reduce((s, r) => s + (Number(r.clicks) || 0), 0);
+  const ledLabel = led.length ? (led.every(r => r.kind === led[0].kind) ? (led[0].kind === "lead" ? "Leads" : "Signups") : "Results") : "";
   const webPurchases = pur.reduce((s, r) => s + (Number(r.purchases) || 0), 0);
   return {
-    spend: sum("spend"), imp: sum("impressions"), clk: sum("clicks"), results, label: msg.length ? "Conversations" : pur.length ? "Purchases" : "",
+    spend: sum("spend"), imp: sum("impressions"), clk: sum("clicks"), results, label: msg.length ? "Conversations" : pur.length ? "Purchases" : ledLabel,
     cpr: results > 0 ? spend / results : null,
-    hasWeb: pur.length > 0, lpv, webSpend, webClicks, webPurchases,
-    cpl: lpv > 0 ? webSpend / lpv : null,
+    hasWeb: web.length > 0, lpv, webSpend, webClicks, webPurchases,
+    cpl: lpv > 0 ? allWebSpend / lpv : null,
     lpvRate: webClicks > 0 ? Math.min(100, lpv / webClicks * 100) : null,
   };
 }
