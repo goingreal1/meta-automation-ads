@@ -96,6 +96,40 @@ Deno.serve(async (req)=>{
         pending_wallet_requests: pendReq ?? 0
       });
     }
+    if (action === "signups") {
+      // Who signed up, which ad / page brought them, and the recording of their visit (matched by the recorder's visitor id).
+      const days = Math.min(Math.max(Number(body.days) || 30, 1), 180), since = new Date(Date.now() - days * 86400_000).toISOString();
+      const { data: rows } = await db.from("companies").select("id, name, created_at, signup_attribution").gte("created_at", since).order("created_at", { ascending: false }).limit(500);
+      const list = rows ?? [];
+      const ids = new Set<string>(), vids = new Set<string>();
+      for (const c of list) {
+        const a: any = c.signup_attribution ?? {}, src: any = a.last ?? a.first ?? {};
+        if (src.utm_content) ids.add(String(src.utm_content)); if (src.utm_campaign) ids.add(String(src.utm_campaign)); if (a.vid) vids.add(String(a.vid));
+      }
+      const names = new Map<string, string>();
+      if (ids.size) { const { data: lo } = await db.from("learn_objects").select("meta_id, name").in("meta_id", [...ids]); for (const o of lo ?? []) names.set(o.meta_id, o.name); }
+      const sess = new Map<string, any[]>();
+      if (vids.size) {
+        const { data: ss } = await db.from("site_sessions").select("id, visitor_id, started_at, has_recording, page_slug").in("visitor_id", [...vids]).not("project_id", "is", null).order("started_at", { ascending: false }).limit(2000);
+        for (const x of ss ?? []) { const k = String(x.visitor_id); sess.set(k, [...(sess.get(k) ?? []), x]); }
+      }
+      const out = list.map((c)=>{
+        const a: any = c.signup_attribution ?? {}, src: any = a.last ?? a.first ?? {};
+        const mine = (a.vid ? sess.get(String(a.vid)) : null) ?? [];
+        const before = mine.filter((x)=>new Date(x.started_at) <= new Date(c.created_at));
+        const pick = before.find((x)=>x.has_recording) ?? before[0] ?? mine.find((x)=>x.has_recording) ?? mine[0] ?? null;
+        return {
+          company_id: c.id, company: c.name, created_at: c.created_at,
+          landing: a.landing ?? null, referrer: a.referrer ?? null,
+          source: src.utm_source ?? null, campaign_id: src.utm_campaign ?? null, ad_id: src.utm_content ?? null,
+          campaign: src.utm_campaign ? (names.get(String(src.utm_campaign)) ?? null) : null, ad: src.utm_content ? (names.get(String(src.utm_content)) ?? null) : null,
+          from_ad: !!(src.utm_source === "facebook" || src.fbclid), session_id: pick?.id ?? null, has_recording: !!pick?.has_recording
+        };
+      });
+      const byAd = new Map<string, any>();
+      for (const r of out) if (r.from_ad) { const k = r.ad_id || r.campaign_id || "unknown"; const e = byAd.get(k) ?? { ad_id: r.ad_id, ad: r.ad, campaign: r.campaign, signups: 0 }; e.signups++; byAd.set(k, e); }
+      return json({ days, total: out.length, from_ads: out.filter((r)=>r.from_ad).length, signups: out, by_ad: [...byAd.values()].sort((x, y)=>y.signups - x.signups) });
+    }
     if (action === "companies") {
       const { data: profs } = await db.from("profiles").select("company_id, role");
       const { data: accts } = await db.from("ad_accounts").select("company_id, billing_mode");

@@ -9,7 +9,12 @@
   if (!cur.first_at) { cur.first_at = now; cur.landing = location.pathname.replace(/^\//, "") || "home"; cur.referrer = String(document.referrer || "").slice(0, 200); if (any) cur.first = add; }
   if (any) cur.last = Object.assign({ at: now }, add);
   try { localStorage.setItem(LS, JSON.stringify(cur)); } catch (e) {}
-  window.rvAttr = function () { return read() || cur; };
+  // The recorder's visitor id travels with the sign-up, so the new account can be matched to its recording.
+  window.rvAttr = function () {
+    var r = read() || cur, o = Object.assign({}, r);
+    try { var v = localStorage.getItem("rv_vid"); if (v) o.vid = String(v).slice(0, 64); } catch (e) {}
+    return o;
+  };
   // Meta Pixel (only where the page sets REVORA_PIXEL_ID)
   var id = window.REVORA_PIXEL_ID;
   if (id && !window.fbq) {
