@@ -156,7 +156,7 @@
   const SHORT = { ctr: "CTR", lpv: "Page views", cplpv: "Per view", cpp: "Per purchase", cpmsg: "Per chat", msgs: "Chats", clicks: "Clicks", cpc: "Per click", impr: "Views", freq: "Seen", reach: "Reach", pval: "Sales value", purchases: "Purchases" };
   const mOn = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(v)) return v; } catch (e) {} return DEFAULTS.slice(); };
   const heroCost = (r) => (r.cost_per_result != null ? Number(r.cost_per_result) : null);
-  const heroLabel = (r) => (r.kind === "purchase" ? "Cost per purchase" : r.kind === "messaging" ? "Cost per chat" : "Cost per result");
+  const heroLabel = (r) => (r.kind === "purchase" ? "Cost per purchase" : r.kind === "lead" ? "Cost per lead" : r.kind === "registration" ? "Cost per signup" : r.kind === "messaging" ? "Cost per chat" : "Cost per result");
   function pillsFor(r, limit) {
     const on = new Set(mOn()), out = [], seen = new Set();
     for (const m of CAT()) {
@@ -256,7 +256,7 @@
       const ids = (f.ads || []).map((x) => x.id), t = ids.reduce((a, id) => { const c = JYC.map[id]; return c ? { n: a.n + c.n, o: a.o + (c.o || 0) } : a; }, { n: 0, o: 0 }); return t.n ? t : null; })();
     const kids = f.kids || [], kidsLevel = l === "campaigns" ? "adsets" : l === "adsets" ? "ads" : null;
     const started = r.start_time ? new Date(r.start_time) : (r.created_time ? new Date(r.created_time) : null);
-    const goal = r.kind === "purchase" ? "Website purchases" : r.kind === "messaging" ? "WhatsApp messages" : "Other";
+    const goal = amKindWord(r.kind);
     const act = (icon, label, js) => `<button type="button" class="cx-act" onclick="${js}"><i>${icon}</i>${label}</button>`;
     const acts = real ? [
       l === "ads" ? act(ic.edit, "Message", `amOpenMsgEdit('${r.id}')`) : act(ic.money, "Budget", `cpEditBudget('${l}','${r.id}')`),

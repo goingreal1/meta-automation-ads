@@ -127,7 +127,7 @@ async function renderOverview(el) {
 
   // ---- best ad sets (from the live rows)
   const bySet = new Map();
-  curRows.forEach((r) => { const k = r.adset_id; const x = bySet.get(k) || { name: r.adset_name, camp: r.campaign_name, kind: r.kind, spend: 0, res: 0, lpv: 0 }; x.spend += r.spend; x.res += (r.kind === "purchase" ? r.purchases : r.conversations) || 0; x.lpv += r.landing_page_views || 0; bySet.set(k, x); });
+  curRows.forEach((r) => { const k = r.adset_id; const x = bySet.get(k) || { name: r.adset_name, camp: r.campaign_name, kind: r.kind, spend: 0, res: 0, lpv: 0 }; x.spend += r.spend; x.res += (r.results != null ? r.results : r.kind === "purchase" ? r.purchases : r.conversations) || 0; x.lpv += r.landing_page_views || 0; bySet.set(k, x); });
   const sets = [...bySet.values()].filter((x) => x.spend > 0).sort((a, b) => b.res - a.res || b.spend - a.spend).slice(0, 5);
 
   // ---- media buyers (admins)

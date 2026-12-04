@@ -34,6 +34,16 @@ const PURCHASE_ACTIONS = [
   "omni_purchase",
   "offsite_conversion.fb_pixel_purchase"
 ];
+const LEAD_ACTIONS = [
+  "lead",
+  "offsite_conversion.fb_pixel_lead",
+  "omni_lead"
+]; // a lead event: on Revora's own signup ads this is the "Start free" tap
+const REG_ACTIONS = [
+  "complete_registration",
+  "omni_complete_registration",
+  "offsite_conversion.fb_pixel_complete_registration"
+]; // a finished sign-up
 const LPV_ACTIONS = [
   "landing_page_view",
   "omni_landing_page_view"
@@ -187,6 +197,8 @@ function insightRow(r, factor = 1) {
   ]);
   const purchases = actionValue(r.actions, PURCHASE_ACTIONS);
   const landingPageViews = actionValue(r.actions, LPV_ACTIONS);
+  const leads = actionValue(r.actions, LEAD_ACTIONS);
+  const registrations = actionValue(r.actions, REG_ACTIONS);
   return {
     spend,
     impressions: num(r.impressions),
@@ -201,6 +213,10 @@ function insightRow(r, factor = 1) {
     cost_per_purchase: purchases > 0 ? spend / purchases : null,
     landing_page_views: landingPageViews,
     cost_per_landing_page_view: landingPageViews > 0 ? spend / landingPageViews : null,
+    leads,
+    cost_per_lead: leads > 0 ? spend / leads : null,
+    registrations,
+    cost_per_registration: registrations > 0 ? spend / registrations : null,
     // more of what Meta reports: outbound clicks, the buying funnel, post engagement, video watching, and what purchases were worth
     outbound_clicks: firstValue(r.outbound_clicks),
     add_to_cart: actionValue(r.actions, ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"]),
@@ -262,6 +278,10 @@ const MESSAGING_GOALS = new Set([
 function adsetKind(a) {
   const dest = String(a.destination_type ?? "").toUpperCase();
   if (MESSAGING_GOALS.has(a.optimization_goal) || /WHATSAPP|MESSENGER|DIRECT|MESSAGING/.test(dest)) return "messaging";
+  // A website ad set that is judged on a lead or a finished sign-up is not a purchase ad: it must not be measured, or paused, for having no purchases.
+  const ev = String(a.promoted_object?.custom_event_type ?? "").toUpperCase();
+  if (a.optimization_goal === "LEAD_GENERATION" || a.optimization_goal === "QUALITY_LEAD" || ev === "LEAD") return "lead";
+  if (ev === "COMPLETE_REGISTRATION") return "registration";
   if ([
     "OFFSITE_CONVERSIONS",
     "VALUE",
@@ -280,6 +300,16 @@ function withResults(kind, m) {
     cost_per_result: m.cost_per_purchase,
     result_label: "Purchases"
   };
+  if (kind === "lead") return {
+    results: m.leads,
+    cost_per_result: m.cost_per_lead,
+    result_label: "Leads"
+  };
+  if (kind === "registration") return {
+    results: m.registrations,
+    cost_per_result: m.cost_per_registration,
+    result_label: "Signups"
+  };
   return {
     results: null,
     cost_per_result: null,
@@ -295,7 +325,7 @@ function evaluateRule(rule, ad, life) {
   if (hours < 0) return null;
   // Landing page view cost (website ads only): its own switch. Kill when each view costs more than the limit, or when money was spent and nobody landed on the page.
   const lpvLimit = Number(rule.max_cost_per_lpv);
-  if (rule.lpv_enabled && lpvLimit > 0 && ad.kind !== "messaging") {
+  if (rule.lpv_enabled && lpvLimit > 0 && (ad.kind === "purchase" || ad.kind === "other")) {
     const lpvSpend = Number(rule.lpv_min_spend ?? rule.min_spend ?? 0), lpv = Number(life.landing_page_views ?? 0), n = (v)=>"₦" + Math.round(v).toLocaleString("en-NG");
     // Only ads with no purchases are judged here: an ad that sold keeps running whatever its page views cost.
     if (life.spend >= lpvSpend && !(Number(life.purchases ?? 0) > 0)) {
@@ -307,9 +337,9 @@ function evaluateRule(rule, ad, life) {
   if (hours < Number(rule.min_hours)) return null;
   if (life.spend < Number(rule.min_spend)) return null;
   // "Never pause an ad that has sold": only ads with no purchases are judged, like campaign and ad set spend limits.
-  if (rule.skip_if_purchase && ad.kind !== "messaging" && Number(life.purchases ?? 0) > 0) return null;
-  const results = ad.kind === "messaging" ? life.conversations : life.purchases;
-  const label = ad.kind === "messaging" ? "conversation" : "purchase";
+  if (rule.skip_if_purchase && ad.kind !== "messaging" && Number(ad.kind === "lead" ? life.leads : ad.kind === "registration" ? life.registrations : life.purchases ?? 0) > 0) return null;
+  const results = ad.kind === "messaging" ? life.conversations : ad.kind === "lead" ? life.leads : ad.kind === "registration" ? life.registrations : life.purchases;
+  const label = ad.kind === "messaging" ? "conversation" : ad.kind === "lead" ? "lead" : ad.kind === "registration" ? "signup" : "purchase";
   const cost = results > 0 ? life.spend / results : null;
   const naira = (n)=>"₦" + Math.round(n).toLocaleString("en-NG");
   if (results === 0) {
@@ -394,7 +424,7 @@ async function loadAccountObjects(actId, token, range, needLifetimeAds, factor =
       ...eff("campaign")
     }, token),
     graphGetAll(`act_${actId}/adsets`, {
-      fields: "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,destination_type,created_time,start_time,source_adset_id",
+      fields: "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,destination_type,promoted_object,created_time,start_time,source_adset_id",
       ...eff("adset")
     }, token),
     graphGetAll(`act_${actId}/ads`, {
@@ -489,7 +519,7 @@ async function handleList(userClient, profile, body) {
   });
   const campaignRows = campaigns.map((c)=>{
     const kinds = campKinds[c.id] ?? new Set();
-    const kind = kinds.has("messaging") ? "messaging" : kinds.has("purchase") ? "purchase" : "other";
+    const kind = kinds.has("messaging") ? "messaging" : kinds.has("purchase") ? "purchase" : kinds.has("lead") ? "lead" : kinds.has("registration") ? "registration" : "other";
     const m = cIns[c.id] ?? EMPTY;
     return {
       id: c.id,
@@ -574,7 +604,7 @@ async function handleDaily(userClient, body) {
     }, token, 12);
     // which ad sets are website-purchase vs messaging, so the dashboard can total website numbers on their own
     const adsetRows = await graphGetAll(`act_${actId}/adsets`, {
-      fields: "id,optimization_goal,destination_type"
+      fields: "id,optimization_goal,destination_type,promoted_object"
     }, token, 10).catch(()=>[]);
     const kindById = new Map(adsetRows.map((x)=>[
         String(x.id),
@@ -590,6 +620,7 @@ async function handleDaily(userClient, body) {
         adset_id: r.adset_id,
         adset_name: r.adset_name,
         ...insightRow(r, factor),
+        ...withResults(kindById.get(String(r.adset_id)) ?? "other", insightRow(r, factor)),
         cpc: num(r.cpc) * factor
       }));
   }));
@@ -3264,7 +3295,7 @@ async function handleAutoKill(dryRun = false) {
           ])
         }, token),
         graphGetAll(`act_${actId}/adsets`, {
-          fields: "id,name,campaign_id,optimization_goal,destination_type,start_time,status,effective_status,created_time"
+          fields: "id,name,campaign_id,optimization_goal,destination_type,promoted_object,start_time,status,effective_status,created_time"
         }, token),
         graphGetAll(`act_${actId}/ads`, {
           fields: "id,name,adset_id,campaign_id,status,effective_status,created_time",

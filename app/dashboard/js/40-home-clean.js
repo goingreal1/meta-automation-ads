@@ -187,7 +187,7 @@
 
     // campaigns as bars
     const byC = new Map();
-    curRows.forEach((r) => { const k = r.campaign_id || r.campaign_name || "Campaign"; const x = byC.get(k) || { name: r.campaign_name || "Campaign", id: r.campaign_id || "", spend: 0, res: 0 }; x.spend += r.spend; x.res += (r.kind === "purchase" ? r.purchases : r.conversations) || 0; byC.set(k, x); });
+    curRows.forEach((r) => { const k = r.campaign_id || r.campaign_name || "Campaign"; const x = byC.get(k) || { name: r.campaign_name || "Campaign", id: r.campaign_id || "", spend: 0, res: 0 }; x.spend += r.spend; x.res += (r.results != null ? r.results : r.kind === "purchase" ? r.purchases : r.conversations) || 0; byC.set(k, x); });
     const camps = [...byC.values()].filter((x) => x.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 3), topSpend = camps.length ? camps[0].spend : 1;
     const campHtml = hasAds ? `<section class="hx-card"><div class="hx-ch"><h3>Campaigns</h3><button type="button" class="hx-link" onclick="hxCampaign()">See all</button></div>
       ${camps.length ? `<div class="hx-camp">${camps.map((x) => `<div data-id="${esc(x.id || "")}" data-name="${esc(x.name)}" onclick="hxCampaign(this)"><div class="hx-cn"><b>${esc(x.name)}</b><span>${fN(x.spend)}</span></div><div class="hx-cb"><i style="width:${Math.max(4, x.spend / topSpend * 100)}%"></i></div><div class="hx-dots">${Array.from({ length: Math.min(8, x.res) }, () => "<i></i>").join("")}<span style="margin-left:${x.res ? 4 : 0}px">${x.res} result${x.res === 1 ? "" : "s"}</span></div></div>`).join("")}</div>` : `<div class="hx-empty">No campaign spent money in this period.</div>`}</section>` : "";
