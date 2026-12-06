@@ -148,7 +148,22 @@ async function snapCapi(token, pixelId, events, { validate = false, testCode = "
 const SUPA_HOST = new URL(SUPA).host;
 // Snapchat rejects emoji (and most symbols) in a brand name, and profile names often have them.
 const cleanBrand = (v) => String(v || "").replace(/[^\p{L}\p{N} &'.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 32);
-// Only pictures and videos we stored ourselves are sent to Snapchat.
+// Width and height of a JPEG or PNG, read from the file header (no libraries).
+function imageSize(b) {
+  try {
+    if (b[0] === 0x89 && b[1] === 0x50) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i < b.length - 9) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+    }
+  } catch (_) { /* unreadable header: let Snapchat decide */ }
+  return null;
+}
 async function fetchMedia(mediaUrl, allowData) {
   // Only for AWS-signed direct invokes (the build machine's backend tests): a picture passed inline as data:image/...;base64,...
   const m = allowData && /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(mediaUrl));
@@ -158,7 +173,8 @@ async function fetchMedia(mediaUrl, allowData) {
     return { buf, type: m[1], isVideo: false, name: m[1] === "image/png" ? "test.png" : "test.jpg" };
   }
   let u; try { u = new URL(mediaUrl); } catch (_) { throw new Error("The picture or video link is not valid."); }
-  if (u.protocol !== "https:" || u.host !== SUPA_HOST) throw new Error("Use a picture or video from your Revora vault.");
+  // Our own storage, or any public https address (a creative library link can sit on R2 or the seller's own domain). Never an IP address or an internal name.
+  if (u.protocol !== "https:" || /^[\d.]+$/.test(u.hostname) || u.hostname.includes(":") || u.hostname === "localhost" || /\.(internal|local|localhost)$/.test(u.hostname)) throw new Error("Use a picture or video from your Revora vault (an https link).");
   const r = await fetch(u);
   if (!r.ok) throw new Error("Could not read the picture or video (" + r.status + ").");
   const buf = Buffer.from(await r.arrayBuffer());
@@ -166,6 +182,11 @@ async function fetchMedia(mediaUrl, allowData) {
   const isVideo = type.startsWith("video/"), isImage = type === "image/jpeg" || type === "image/png";
   if (!isVideo && !isImage) throw new Error("Snapchat takes JPG or PNG pictures and MP4 or MOV videos.");
   if (isImage && buf.length > 5 * 1024 * 1024) throw new Error("This picture is over 5 MB, Snapchat's limit.");
+  if (isImage) {
+    const d = imageSize(buf);
+    if (d && Math.abs(d.w / d.h - 9 / 16) > 0.03) throw new Error(`This picture is ${d.w}x${d.h}. Snapchat needs a tall 9:16 picture (1080x1920). Make a tall version first.`);
+    if (d && d.w < 540) throw new Error(`This picture is only ${d.w} pixels wide. Snapchat needs at least 540x960, ideally 1080x1920.`);
+  }
   if (isVideo && buf.length > 32 * 1024 * 1024) throw new Error("This video is over 32 MB. Snapchat needs a smaller file.");
   return { buf, type, isVideo, name: u.pathname.split("/").pop() || (isVideo ? "video.mp4" : "image.jpg") };
 }
@@ -280,8 +301,18 @@ const routes = {
   // Creates the whole campaign on Snapchat: one campaign, one ad squad (budget and targeting), and one creative + ad for each picture or video.
   // Budgets are in the ad account's own currency. "paused" (the default) creates everything switched off.
   async "/snap/launch"(who, b) {
+    // No connection given (the AI apps): use the company's active Snapchat login that holds the chosen (or default) ad account.
+    if (!b.connection_id) {
+      const all = await rest(`platform_connections?company_id=eq.${who.companyId}&platform=eq.snapchat&status=eq.active&select=id,ad_accounts,default_ad_account_id&order=connected_at.asc`);
+      const hit = (b.ad_account_id ? all.find((x) => (x.ad_accounts || []).some((a) => a.id === b.ad_account_id)) : all.find((x) => x.default_ad_account_id) || all[0]);
+      if (!hit) return reply(404, { error: "No Snapchat login is connected. Connect Snapchat in Revora under Settings, Ad accounts." });
+      b = { ...b, connection_id: hit.id };
+    }
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
+    if (!b.ad_account_id) b = { ...b, ad_account_id: c.default_ad_account_id };
+    if (!b.profile_id) b = { ...b, profile_id: c.default_profile_id };
+    if (!b.pixel_id && b.goal && b.goal !== "traffic") b = { ...b, pixel_id: c.default_pixel_id };
     const acct = (c.ad_accounts || []).find((a) => a.id === b.ad_account_id);
     if (!acct) return reply(400, { error: "That ad account is not on this Snapchat login." });
     const profile = (c.profiles || []).find((p) => p.id === b.profile_id);
@@ -407,7 +438,7 @@ const routes = {
   // Server to server (the order functions, with the service key): send one order's Purchase to Snapchat's Conversions API.
   // Skipped quietly when the company has no Snapchat login with a pixel, the mode is off, or (mode "attributed") the order has no Snapchat click id.
   async "/snap/event"(who, b) {
-    if (who.internal !== true) return reply(403, { error: "Not allowed." });
+    if (who.internal !== true && who.server !== true) return reply(403, { error: "Not allowed." });
     const oid = String(b.order_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(oid)) return reply(400, { error: "order_id is required." });
     const o = (await rest(`orders?id=eq.${oid}&select=id,company_id,event_id,customer_name,customer_phone,customer_email,customer_city,customer_state,customer_country,order_value_naira,currency,product_name,quantity,delivered_at,sc_click_id,sc_cookie,snap_capi_sent_at&limit=1`))[0];
@@ -472,8 +503,11 @@ exports.handler = async (event) => {
     const fn = routes[path];
     if (!fn) return reply(404, { error: "Unknown route." });
     const given = String(event.headers?.["x-internal-key"] || event.headers?.["X-Internal-Key"] || "");
-    const isServer = path === "/snap/event" && await serverKeyOk(given);
-    const who = path === "/snap/callback" ? null : isServer ? { internal: true } : await caller(event);
+    const isServer = (path === "/snap/event" || path === "/snap/launch") && await serverKeyOk(given);
+    let sbody = {}; if (isServer) { try { sbody = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body || "{}"); } catch (_) { /* handled below */ } }
+    const isId = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
+    const serverWho = isServer && isId(sbody.company_id) ? { server: true, companyId: sbody.company_id, userId: isId(sbody.user_id) ? sbody.user_id : null } : null;
+    const who = path === "/snap/callback" ? null : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
     if (!who && path !== "/snap/callback") return reply(401, { error: "Sign in first." });
     let body = {};
     try { body = event.body ? JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : {}; } catch (_) { return reply(400, { error: "Bad request." }); }
