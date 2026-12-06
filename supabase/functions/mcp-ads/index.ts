@@ -637,7 +637,9 @@ const TOOLS = [
     },
     run: async (a, c)=>{
       if (!["owner", "admin", "buyer"].includes(c.role)) return { error: "Your role cannot use ad platforms." };
-      const { data } = await admin.from("platform_connections").select("id, external_user_name, status, ad_accounts, profiles, default_ad_account_id, default_profile_id, default_pixel_id, capi_mode, capi_last_event_at, capi_last_status, capi_last_error, capi_sent_count").eq("company_id", c.companyId).eq("platform", "snapchat");
+      let cq = admin.from("platform_connections").select("id, external_user_name, status, ad_accounts, profiles, default_ad_account_id, default_profile_id, default_pixel_id, capi_mode, capi_last_event_at, capi_last_status, capi_last_error, capi_sent_count").eq("company_id", c.companyId).eq("platform", "snapchat");
+      if (c.role === "buyer") cq = cq.eq("media_buyer_id", c.mediaBuyerId);
+      const { data } = await cq;
       if (!data?.length) return { connected: false, next: "No Snapchat login is connected. The person opens Revora, Settings, Ad accounts, Snapchat, and presses Connect Snapchat." };
       return {
         connected: true,
@@ -669,7 +671,9 @@ const TOOLS = [
     },
     run: async (a, c)=>{
       if (!["owner", "admin", "buyer"].includes(c.role)) return { error: "Your role cannot use ad platforms." };
-      const { data } = await admin.from("platform_campaigns").select("id, name, goal, daily_budget_micro, currency, status, error, landing_url, created_at, external_campaign_id").eq("company_id", c.companyId).eq("platform", "snapchat").order("created_at", { ascending: false }).limit(20);
+      let pq = admin.from("platform_campaigns").select("id, name, goal, daily_budget_micro, currency, status, error, landing_url, created_at, external_campaign_id").eq("company_id", c.companyId).eq("platform", "snapchat");
+      if (c.role === "buyer") pq = pq.eq("media_buyer_id", c.mediaBuyerId);
+      const { data } = await pq.order("created_at", { ascending: false }).limit(20);
       return { campaigns: (data ?? []).map((x)=>({ id: x.id, name: x.name, goal: x.goal, daily_budget: Number(x.daily_budget_micro) / 1e6, currency: x.currency, status: x.status, problem: x.error || null, link: x.landing_url, created: String(x.created_at).slice(0, 16), snapchat_campaign_id: x.external_campaign_id })) };
     }
   },
