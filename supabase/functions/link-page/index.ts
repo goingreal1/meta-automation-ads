@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { ensureBotAssigned as assignBot } from "../_shared/adAssets.ts";
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 const TOKEN = Deno.env.get("META_ACCESS_TOKEN") ?? "";
 const BM = Deno.env.get("META_BUSINESS_ID") ?? "";
@@ -89,6 +90,7 @@ Deno.serve(async (req)=>{
       const { error: fe } = await db.from("ad_accounts").update({ fb_page_id: pageId, fb_page_name: fp?.name ?? (String(body.page_name ?? "").slice(0, 120) || null), whatsapp_number: fp?.whatsapp_number ?? null, connection_verified_at: new Date().toISOString() }).eq("id", acc.id);
       if (fe) return json({ error: fe.message }, 500);
       // Saved without Meta's check, so tell the person plainly if Revora still cannot advertise as this Page (launches would fail on it).
+      await assignBot(pageId, TOKEN);
       let canAdvertise = false;
       for (const t of ftoks) { if ((await allIds(`act_${act}/promote_pages`, t)).has(pageId)) { canAdvertise = true; break; } }
       const warning = canAdvertise ? null : `Saved, but Meta does not yet let this ad account advertise as that Page, so launches will fail until you give Revora access: Business Settings \u2192 Pages \u2192 Add partner${BM ? ", Business ID " + BM : ""}, with Advertiser (Create ads) access.`;
@@ -102,6 +104,10 @@ Deno.serve(async (req)=>{
     toks.push(TOKEN);
     let usable = false, via = "";
     for (const t of toks) { if ((await allIds(`act_${act}/promote_pages`, t)).has(pageId)) { usable = true; via = t === TOKEN ? "Revora" : "your Meta login"; break; } }
+    // Shared with Revora but the system user is not on it yet: assign it, then look again.
+    if (!usable && await assignBot(pageId, TOKEN)) {
+      if ((await allIds(`act_${act}/promote_pages`)).has(pageId)) { usable = true; via = "Revora (system user assigned to the Page)"; }
+    }
     // Same Business owns the ad account and the Page: Meta lets that ad account advertise as the Page.
     let acBiz: any = null, pgBiz: any = null;
     if (!usable) {

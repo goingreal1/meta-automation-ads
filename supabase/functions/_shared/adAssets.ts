@@ -83,3 +83,28 @@ export async function checkDataset(db: any, accountId: string, wanted: unknown, 
   if (!list.data.some((p) => p.id === asked)) throw new Error("This ad account cannot use the dataset you chose. Choose another dataset.");
   return asked;
 }
+
+async function idSet(path: string, token: string): Promise<Set<string>> {
+  const r = await metaList(path, token);
+  return new Set(r.data.map((x) => x.id));
+}
+// When a Page is in Revora's Business (shared by the customer) but Revora's system user is not assigned to it, Meta refuses to create ads
+// ("Missing Page permission"). Assign the system user here so nobody has to do it by hand. Returns true if the assignment was made now.
+// Meta only grants tasks the customer shared, so try the full set first, then the minimum needed to advertise.
+export async function ensureBotAssigned(pageId: string, token: string): Promise<boolean> {
+  try {
+    const BM = REVORA_BUSINESS_ID;
+    if (!BM) return false;
+    const [shared, owned] = await Promise.all([idSet(`${BM}/client_pages`, token), idSet(`${BM}/owned_pages`, token)]);
+    if (!shared.has(pageId) && !owned.has(pageId)) return false;
+    if ((await idSet("me/assigned_pages", token)).has(pageId)) return false;
+    const me = await graph("me?fields=id", token);
+    if (!me?.id) return false;
+    for (const tasks of [["ADVERTISE", "ANALYZE", "CREATE_CONTENT", "MODERATE", "MESSAGING", "MANAGE_LEADS"], ["ADVERTISE", "ANALYZE"]]) {
+      const r = await fetch(`${GRAPH}/${pageId}/assigned_users`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: me.id, tasks, access_token: token }) }).then((x)=>x.json()).catch(()=>({}));
+      if (r?.success === true) return true;
+      console.error("assign system user to Page failed:", pageId, JSON.stringify(r?.error ?? r));
+    }
+  } catch (e) { console.error("ensureBotAssigned:", e); }
+  return false;
+}

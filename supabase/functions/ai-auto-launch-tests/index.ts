@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { checkDataset, checkPage } from "../_shared/adAssets.ts";
+import { checkDataset, checkPage, ensureBotAssigned } from "../_shared/adAssets.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const META_ACCESS_TOKEN = Deno.env.get("META_ACCESS_TOKEN") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -253,7 +253,7 @@ async function ensureMetaMedia(supabase, accountId, creative, maxWaitMs = 90 * 1
 }
 // Meta fills these in when someone clicks: every visit and order then knows its exact ad, ad set, campaign and placement.
 const RV_URL_TAGS = "ad_id={{ad.id}}&mas={{adset.id}}&mcm={{campaign.id}}&mpl={{placement}}&utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}&utm_term={{adset.id}}";
-async function createAdCreative(accountId, pageId, igUserId, creative, media, destinationLink, ctaType, destinationType, productName) {
+async function createAdCreative(accountId, pageId, igUserId, creative, media, destinationLink, ctaType, destinationType, productName, retried = false) {
   try {
     const tagField = !destinationType || destinationType === "website" || destinationType === "form" ? {
       url_tags: RV_URL_TAGS
@@ -553,6 +553,10 @@ async function createAdCreative(accountId, pageId, igUserId, creative, media, de
       console.error("Ad creative creation failed:", data);
       // Meta code 10 / subcode 3858749: Revora has no Ads role on the Page. Say what to do instead of Meta's generic text.
       if (data.error?.error_subcode === 3858749 || data.error?.error_user_title === "Missing Page permission") {
+        // The Page may be shared with Revora without the system user on it yet: assign it and try once more.
+        if (!retried && await ensureBotAssigned(String(pageId), META_ACCESS_TOKEN)) {
+          return await createAdCreative(accountId, pageId, igUserId, creative, media, destinationLink, ctaType, destinationType, productName, true);
+        }
         return {
           error: `Revora does not have permission to run ads as your Facebook Page (${pageId}). Share the Page with Revora first: Meta Business Settings \u2192 Pages \u2192 Add partner, Revora's Business ID, Advertiser (Create ads) access. Then launch again.`
         };
