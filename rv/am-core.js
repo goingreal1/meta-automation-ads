@@ -101,7 +101,7 @@
       <h6>TikTok</h6><button class="dis" disabled><span class="pd tt">T</span><span class="nm"><b>Not connected</b><span>Opens when TikTok approves Revora</span></span></button>
       <h6>Link another</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
     <span class="sp"></span>
-    <select class="sel-s hide-m" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>
+    <select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>
     <a class="btn pri" href="${DASH}" target="_blank" rel="noopener" title="Create a campaign in Revora">${ic("plus")}<span class="hide-m">Create</span></a>
     <div class="acct" style="position:relative"><button class="avatar" id="userBtn" aria-label="Your account" aria-haspopup="menu" style="border:0">${initial}</button>
      ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;

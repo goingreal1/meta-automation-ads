@@ -14,6 +14,8 @@
 //                     paused:false starts it (the default for the dashboard and AI apps); start_time in the future schedules it.
 //   /snap/preview     same as launch with dry_run:true, always (the AI apps' step 1)
 //   /auth/handoff     {}                           -> { token_hash }   one-time sign-in code so Ads Manager (ads-manager.revoracrm.app) opens already signed in
+//   /snap/manager     { connection_id, ad_account_id, range } -> { campaigns, adsets, ads, daily }   every campaign, ad squad and ad in the ad account, Meta-shaped numbers (Ads Manager)
+//   /snap/status      { connection_id, ad_account_id, level, object_id, status } -> { ok }   switch a campaign, ad squad (ad set) or ad on or off
 //   /snap/stats       { range, campaign_id? }      -> { campaigns: [...], totals }   spend, reach and results from Snapchat, per campaign made in Revora
 //
 // Secrets (Lambda environment, set by CloudFormation from GitHub secrets): SNAPCHAT_CLIENT_ID, SNAPCHAT_CLIENT_SECRET, SUPABASE_SERVICE_ROLE_KEY.
@@ -368,6 +370,73 @@ function summarize(j, days, tz) {
   };
 }
 
+
+// ---- Ads Manager (all campaigns, ad squads and ads of one Snapchat ad account, shaped like the Meta rows) ----
+const MGR_FIELD_TIERS = [
+  "impressions,swipes,spend,uniques,conversion_purchases,conversion_purchases_value,conversion_add_cart,conversion_page_views,conversion_view_content,conversion_sign_ups",
+  "impressions,swipes,spend,uniques,conversion_purchases,conversion_purchases_value,conversion_add_cart",
+  "impressions,swipes,spend",
+];
+function mgrWindow(range, tz) {
+  const days = { today: 1, yesterday: 1, last3: 3, last7: 7, last30: 30, lifetime: 90 }[range] || 7;
+  const start = localMidnight(tz, range === "today" ? 0 : range === "yesterday" ? 1 : days - 1);
+  const end = range === "yesterday" ? localMidnight(tz, 0) : localMidnight(tz, -1);
+  return { start: start.toISOString(), end: end.toISOString(), days };
+}
+// Follow Snapchat's paging for a list (campaigns, ad squads, ads).
+async function snapList(url, token, key, inner) {
+  const out = [];
+  let next = url;
+  for (let i = 0; next && i < 8; i++) {
+    const j = await snapGet(next, token);
+    for (const x of j[key] || []) { const e = x[inner]; if (e) out.push(e); }
+    next = j.paging && j.paging.next_link ? j.paging.next_link : null;
+  }
+  return out;
+}
+// Add up Snapchat stats (TOTAL or per-day) into one plain object per entity id. Money from Snapchat is in micro units.
+function addStats(into, id, st) {
+  const m = into.get(id) || { spend: 0, impressions: 0, clicks: 0, reach: 0, purchases: 0, purchase_value: 0, add_to_cart: 0, page_views: 0, view_content: 0, sign_ups: 0 };
+  m.spend += (st.spend || 0) / 1e6; m.impressions += st.impressions || 0; m.clicks += st.swipes || 0; m.reach = Math.max(m.reach, st.uniques || 0);
+  m.purchases += st.conversion_purchases || 0; m.purchase_value += (st.conversion_purchases_value || 0) / 1e6; m.add_to_cart += st.conversion_add_cart || 0;
+  m.page_views += st.conversion_page_views || 0; m.view_content += st.conversion_view_content || 0; m.sign_ups += st.conversion_sign_ups || 0;
+  into.set(id, m);
+}
+function parseStats(j, fallbackId) {
+  const into = new Map();
+  for (const x of j.total_stats || []) { const t = x.total_stat || {}; addStats(into, t.id || fallbackId, t.stats || {}); }
+  for (const x of j.timeseries_stats || []) {
+    const t = x.timeseries_stat || {};
+    const id = t.id || fallbackId;
+    const tot = { spend: 0, impressions: 0, swipes: 0, uniques: 0, conversion_purchases: 0, conversion_purchases_value: 0, conversion_add_cart: 0, conversion_page_views: 0, conversion_view_content: 0, conversion_sign_ups: 0 };
+    for (const d of t.timeseries || []) for (const k of Object.keys(tot)) tot[k] += (d.stats || {})[k] || 0;
+    addStats(into, id, tot);
+  }
+  return into;
+}
+async function statsTiered(urlFor) {
+  let lastErr = null;
+  for (const f of MGR_FIELD_TIERS) { try { return await urlFor(f); } catch (e) { lastErr = e; } }
+  throw lastErr;
+}
+const REVIEW_PENDING = /PENDING|REVIEW/i, REVIEW_BAD = /REJECT|DISAPPROV/i;
+function mgrResult(goal, m) {
+  const g = String(goal || "").toUpperCase();
+  if (g.includes("PURCHASE")) return { results: m.purchases, label: "Purchases" };
+  if (g.includes("SIGN")) return { results: m.sign_ups, label: "Sign-ups" };
+  if (g.includes("LANDING_PAGE")) return { results: m.page_views, label: "Page views" };
+  if (g.includes("SWIPE")) return { results: m.clicks, label: "Swipes" };
+  if (m.purchases) return { results: m.purchases, label: "Purchases" };
+  return { results: m.page_views || m.clicks, label: m.page_views ? "Page views" : "Swipes" };
+}
+function mgrRow(base, m, goal) {
+  const r = mgrResult(goal, m), spend = r2(m.spend);
+  return { ...base, spend, impressions: m.impressions, reach: m.reach, clicks: m.clicks, ctr: m.impressions ? r2(m.clicks / m.impressions * 100) : 0, cpm: m.impressions ? r2(spend / m.impressions * 1000) : 0,
+    frequency: m.reach ? r2(m.impressions / m.reach) : 0, purchases: m.purchases, cost_per_purchase: m.purchases ? r2(spend / m.purchases) : null, purchase_value: r2(m.purchase_value),
+    landing_page_views: m.page_views, cost_per_landing_page_view: m.page_views ? r2(spend / m.page_views) : null, add_to_cart: m.add_to_cart, view_content: m.view_content, sign_ups: m.sign_ups,
+    results: r.results, result_label: r.label, cost_per_result: r.results ? r2(spend / r.results) : null };
+}
+
 const routes = {
   async "/snap/start"(who) {
     if (!SNAP_ID || !SNAP_SECRET) return reply(500, { error: "Snapchat is not set up on the server yet." });
@@ -706,6 +775,104 @@ const routes = {
     const hash = j.hashed_token || j.properties?.hashed_token;
     if (!r.ok || !hash) return reply(502, { error: "Could not open Ads Manager. Please try again." });
     return reply(200, { token_hash: hash });
+  },
+
+  // Ads Manager: every campaign, ad squad (shown as "ad set") and ad in ONE Snapchat ad account, with Meta-shaped numbers. Money stays in the account's own currency.
+  async "/snap/manager"(who, b) {
+    const c = await ownConnection(who, b.connection_id);
+    if (!c) return reply(404, { error: "Connection not found." });
+    const acct = (c.ad_accounts || []).find((x) => x.id === b.ad_account_id);
+    if (!acct) return reply(400, { error: "That ad account is not on this Snapchat login." });
+    const range = ["today", "yesterday", "last3", "last7", "last30", "lifetime"].includes(b.range) ? b.range : "last7";
+    const key = `mgr|${acct.id}|${range}`;
+    const hit = statsCache.get(key);
+    if (hit && Date.now() - hit.at < 90000 && !b.fresh) return reply(200, hit.body);
+    const token = await accessTokenFor(c.id);
+    const tz = (await snapGet(`${ADS_API}/adaccounts/${acct.id}`, token).then((j) => j.adaccounts?.[0]?.adaccount?.timezone).catch(() => null)) || "UTC";
+    const win = mgrWindow(range, tz);
+    const [camps, squads, ads] = await Promise.all([
+      snapList(`${ADS_API}/adaccounts/${acct.id}/campaigns`, token, "campaigns", "campaign"),
+      snapList(`${ADS_API}/adaccounts/${acct.id}/adsquads`, token, "adsquads", "adsquad"),
+      snapList(`${ADS_API}/adaccounts/${acct.id}/ads`, token, "ads", "ad"),
+    ]);
+    // Numbers per campaign, ad squad and ad: one account-level call each, falling back to fewer fields if this account cannot report some of them.
+    const statsFor = async (breakdown) => {
+      const call = (f, gran) => snapGet(`${ADS_API}/adaccounts/${acct.id}/stats?granularity=${gran}&breakdown=${breakdown}&fields=${f}&start_time=${encodeURIComponent(win.start)}&end_time=${encodeURIComponent(win.end)}`, token);
+      try { return parseStats(await statsTiered((f) => call(f, "TOTAL"))); }
+      catch (_) { try { return parseStats(await statsTiered((f) => call(f, "DAY"))); } catch (e) { return { error: String(e.message || e).slice(0, 200) }; } }
+    };
+    const [cs, ss, as] = await Promise.all([statsFor("campaign"), statsFor("adsquad"), statsFor("ad")]);
+    const statsErr = [cs, ss, as].find((x) => x && x.error);
+    const get = (mp, id) => (mp instanceof Map && mp.get(id)) || { spend: 0, impressions: 0, clicks: 0, reach: 0, purchases: 0, purchase_value: 0, add_to_cart: 0, page_views: 0, view_content: 0, sign_ups: 0 };
+    const future = (t) => t && Date.parse(t) > Date.now();
+    const adEff = (a) => {
+      const rv = String(a.review_status || ""), st = String(a.status || "").toUpperCase();
+      if (st !== "ACTIVE") return "PAUSED";
+      if (REVIEW_BAD.test(rv)) return "DISAPPROVED";
+      if (REVIEW_PENDING.test(rv)) return "PENDING_REVIEW";
+      return "ACTIVE";
+    };
+    const adRows = ads.map((a) => {
+      const sq = squads.find((x) => x.id === a.ad_squad_id);
+      return mgrRow({ id: a.id, name: a.name, adset_id: a.ad_squad_id, campaign_id: sq?.campaign_id || null, status: String(a.status || "").toUpperCase(), effective_status: adEff(a), kind: "ad" }, get(as, a.id), sq?.optimization_goal);
+    });
+    const squadRows = squads.map((q) => {
+      const kids = adRows.filter((a) => a.adset_id === q.id && a.status === "ACTIVE");
+      let eff = String(q.status || "").toUpperCase() === "ACTIVE" ? (future(q.start_time) ? "SCHEDULED" : "ACTIVE") : "PAUSED";
+      if (eff === "ACTIVE" && kids.length && kids.every((k) => k.effective_status === "PENDING_REVIEW")) eff = "PENDING_REVIEW";
+      if (eff === "ACTIVE" && kids.length && kids.every((k) => k.effective_status === "DISAPPROVED")) eff = "DISAPPROVED";
+      return mgrRow({ id: q.id, name: q.name, campaign_id: q.campaign_id, status: String(q.status || "").toUpperCase(), effective_status: eff, daily_budget: q.daily_budget_micro ? r2(Number(q.daily_budget_micro) / 1e6) : null, start_time: q.start_time || null, kind: "adset" }, get(ss, q.id), q.optimization_goal);
+    });
+    const campRows = camps.map((k) => {
+      const kids = squadRows.filter((q) => q.campaign_id === k.id && q.status === "ACTIVE");
+      let eff = String(k.status || "").toUpperCase() === "ACTIVE" ? (future(k.start_time) ? "SCHEDULED" : "ACTIVE") : "PAUSED";
+      if (eff === "ACTIVE" && kids.length) {
+        if (kids.every((q) => q.effective_status === "PENDING_REVIEW")) eff = "PENDING_REVIEW";
+        else if (kids.every((q) => q.effective_status === "DISAPPROVED")) eff = "DISAPPROVED";
+        else if (kids.every((q) => q.effective_status === "SCHEDULED")) eff = "SCHEDULED";
+      }
+      const sqs = squadRows.filter((q) => q.campaign_id === k.id);
+      const budget = k.daily_budget_micro ? r2(Number(k.daily_budget_micro) / 1e6) : (kids.length ? r2(kids.reduce((x, q) => x + (q.daily_budget || 0), 0)) : null);
+      return mgrRow({ id: k.id, name: k.name, objective: k.objective || null, status: String(k.status || "").toUpperCase(), effective_status: eff, daily_budget: budget, start_time: k.start_time || null, kind: "campaign" }, get(cs, k.id), sqs[0]?.optimization_goal);
+    });
+    // Account trend by day (up to 30 days), for the Overview chart.
+    let daily = [];
+    try {
+      const dwin = range === "lifetime" ? mgrWindow("last30", tz) : win;
+      const dj = await statsTiered((f) => snapGet(`${ADS_API}/adaccounts/${acct.id}/stats?granularity=DAY&fields=${f}&start_time=${encodeURIComponent(dwin.start)}&end_time=${encodeURIComponent(dwin.end)}`, token));
+      for (const d of (dj.timeseries_stats || [])[0]?.timeseries_stat?.timeseries || []) {
+        const st = d.stats || {};
+        daily.push({ day: dayLabel(d.start_time, tz), spend: r2((st.spend || 0) / 1e6), results: st.conversion_purchases || 0, reach: st.uniques || 0, page_views: st.conversion_page_views || 0, roas: (st.spend || 0) > 0 && (st.conversion_purchases_value || 0) > 0 ? r2(st.conversion_purchases_value / st.spend) : 0 });
+      }
+    } catch (_) { daily = []; }
+    const body = { ok: true, range, currency: acct.currency, timezone: tz, account: { id: acct.id, name: acct.name }, campaigns: campRows, adsets: squadRows, ads: adRows, daily,
+      ...(statsErr ? { stats_error: statsErr.error } : {}), note: "Snapchat can take a few hours to report conversions. A purchase counts when Snapchat can match it to an ad click or view." };
+    statsCache.set(key, { at: Date.now(), body });
+    return reply(200, body);
+  },
+
+  // Switch a Snapchat campaign, ad squad or ad on or off. Reads the item first and sends it back with only the status changed.
+  async "/snap/status"(who, b) {
+    const c = await ownConnection(who, b.connection_id);
+    if (!c) return reply(404, { error: "Connection not found." });
+    const acct = (c.ad_accounts || []).find((x) => x.id === b.ad_account_id);
+    if (!acct) return reply(400, { error: "That ad account is not on this Snapchat login." });
+    const level = { campaign: "campaign", adset: "adsquad", adsquad: "adsquad", ad: "ad" }[b.level];
+    const status = String(b.status || "").toUpperCase();
+    if (!level || !["ACTIVE", "PAUSED"].includes(status) || !/^[0-9a-f-]{36}$/i.test(String(b.object_id || ""))) return reply(400, { error: "Say which item to switch, and whether to turn it on or off." });
+    const token = await accessTokenFor(c.id);
+    const list = level === "campaign" ? `${ADS_API}/adaccounts/${acct.id}/campaigns` : level === "adsquad" ? `${ADS_API}/adaccounts/${acct.id}/adsquads` : `${ADS_API}/adaccounts/${acct.id}/ads`;
+    const items = await snapList(list, token, level + "s", level); // only items inside this ad account can be changed
+    const item = items.find((x) => x.id === b.object_id);
+    if (!item) return reply(404, { error: "That item was not found in this ad account." });
+    if (String(item.status || "").toUpperCase() === status) return reply(200, { ok: true, status, unchanged: true });
+    const drop = ["created_at", "updated_at", "delivery_status", "creation_state", "targeting_reach_status", "review_status", "review_status_details", "forced_view_eligibility"];
+    const next = { ...item, status }; for (const k of drop) delete next[k];
+    const url = level === "campaign" ? `${ADS_API}/adaccounts/${acct.id}/campaigns` : level === "adsquad" ? `${ADS_API}/campaigns/${item.campaign_id}/adsquads` : `${ADS_API}/adsquads/${item.ad_squad_id}/ads`;
+    await snapSend("PUT", url, token, level + "s", { [level + "s"]: [next] });
+    for (const k of [...statsCache.keys()]) if (k.startsWith(`mgr|${acct.id}|`)) statsCache.delete(k);
+    if (level === "campaign") rest(`platform_campaigns?external_campaign_id=eq.${item.id}&company_id=eq.${who.companyId}`, { method: "PATCH", body: { status: status === "ACTIVE" ? "active" : "paused" } }).catch(() => {});
+    return reply(200, { ok: true, status });
   },
 
   async "/snap/disconnect"(who, b) {
