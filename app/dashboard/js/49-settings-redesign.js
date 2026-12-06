@@ -5,7 +5,7 @@
   "use strict";
 
   const HEAD = {
-    accounts: ["Ad accounts", "Connect your Meta accounts and choose what each one uses."],
+    accounts: ["Ad accounts", "Connect your ad platforms, then manage every ad account in one place."],
     pages: ["Pages and datasets", "The Facebook Page your ads run as, and the dataset that counts your orders."],
     domains: ["Domains", "Put your sales pages on your own web address."],
     whatsapp: ["WhatsApp", "Your WhatsApp numbers and messages."],
@@ -112,24 +112,27 @@
     const sub = !fb.buyer ? "Add one under Company and team, then come back here."
       : conn ? "You choose what Revora can access. You can remove access at any time." : "Facebook login is still waiting for Meta's approval, so it may not work for you yet. Use partner sharing below.";
     host.innerHTML = `<div class="sx-conn ${conn ? "on" : ""}"><span class="sx-conn-ic">${window.bvLogo ? window.bvLogo("meta", 32) : svg("fb")}</span>
-        <div class="sx-conn-tx"><b>${title}</b><span>${sub}</span></div>${pick}</div>`;
-    // The Facebook ad accounts we found go below ALL the connect cards (Facebook, Snapchat, TikTok), not between them.
-    const fh = document.getElementById("sxFound");
-    if (fh) fh.innerHTML = `${found.length ? `<div class="sx-card sx-found"><div class="sx-card-h"><b>Ad accounts we found</b><span>Add the ones you want to use.</span></div>
-        ${found.map((a) => `<div class="sx-found-row"><div><b>${escH(a.name || a.account_id)}</b><small>${escH(a.business_name || "")} act_${escH(a.account_id)}</small></div>
-          <button type="button" class="sx-btn primary" data-sx="add" data-id="${escH(String(a.account_id))}">Add</button></div>`).join("")}</div>` : ""}`;
+        <div class="sx-conn-tx"><b>${title}</b><span>${sub}${conn ? ` · ${(accountsList || []).filter((x) => viaFacebook(x)).length} ad accounts imported` : ""}</span></div>${pick}
+        ${conn && found.length ? `<button type="button" class="sx-btn" data-sx="discover">${found.length} more to add</button>` : ""}</div>`;
     host.querySelector('[data-sx="buyer"]')?.addEventListener("change", (e) => { fb.buyer = window.bvFbBuyer = e.target.value; paintConnection(host); });
-    (fh || host).querySelectorAll('[data-sx="add"]').forEach((btn) => btn.addEventListener("click", async () => {
-      const a = found.find((x) => String(x.account_id) === btn.dataset.id);
-      const buyer = fb.buyer;
-      await bvFbAddAccount(btn, conn.id, buyer, String(a.account_id), String(a.name || ""));
-      const added = (accountsList || []).find((x) => actDigits(x.meta_ad_account_id) === String(a.account_id));
-      if (added) openDrawer(added.id);
-    }));
+    host.querySelector('[data-sx="discover"]')?.addEventListener("click", () => openDiscover());
+    redrawAccounts && redrawAccounts();
     wireConnectButton();
   }
 
-  const stat = (icon, tone, label, value) => `<div class="sx-stat ${tone}"><span class="sx-stat-ic">${svg(icon)}</span><div><span>${label}</span><b>${value}</b></div></div>`;
+  const stat = (icon, tone, label, value, sub) => `<div class="sx-stat ${tone}"><span class="sx-stat-ic">${svg(icon)}</span><div><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
+
+  // ── Ad accounts: command center ───────────────────────────────────────────
+  // Overview, platform connections, one list of every ad account with its health, and "Discover accounts" for importing more.
+  // Health is a set of separate flags (an account can have several): Needs setup, Billing issue, No events, Read-only, Disconnected.
+  let redrawAccounts = null;
+  const ISSUE_TIP = { "Needs setup": "Missing a Page, profile or pixel.", "Billing issue": "Payment or funds need attention.", "No events": "The pixel is not receiving events.", "Read-only": "No permission to run ads: reporting only.", Disconnected: "The login is no longer valid. Reconnect it." };
+  const moneyBy = (m) => { const e = Object.entries(m); return e.length ? e.map(([c, v]) => `<div>${escH(v.toLocaleString(undefined, { maximumFractionDigits: 2 }))} ${escH(c)}</div>`).join("") : "Not reported"; };
+  // What Meta said the login may do with each ad account (only when it told us): without ADVERTISE or MANAGE the account is reporting-only.
+  const readOnly = (a) => {
+    for (const c of fb.conns || []) { const d = (c.discovered_ad_accounts || []).find((x) => String(x.account_id) === actDigits(a.meta_ad_account_id)); if (d && Array.isArray(d.user_tasks)) return !d.user_tasks.some((t) => t === "ADVERTISE" || t === "MANAGE"); }
+    return false;
+  };
 
   function buildAccounts(body) {
     // The older blocks: keep the Business Manager and add-by-ID forms (tucked away), drop the duplicated lists.
@@ -142,46 +145,134 @@
     body.querySelectorAll(':scope > [data-sec="accounts"]').forEach((el) => { if (!keep.includes(el) && el !== admin) el.remove(); });
 
     const list = accountsList || [];
-    const total = list.reduce((t, a) => t + (Number(a.balance_naira) || 0), 0);
-    const nReady = list.filter(ready).length;
     const root = document.createElement("div");
     root.id = "sxAccounts"; root.dataset.sec = "accounts";
-    root.innerHTML = `
-      <div id="sxConn"><div class="sx-conn"><span class="sx-conn-ic">${svg("fb")}</span><div class="sx-conn-tx"><b>Checking your Facebook connection…</b></div></div></div>
-      <div id="sxSnap" style="margin-top:14px"></div>
-      <div id="sxTikTok" style="margin-top:14px"></div>
-      <div id="sxFound" style="margin-top:14px"></div>
-      ${keep.length ? '<div class="sx-more"><div class="sx-more-body"></div></div>' : ""}
-      <div class="sx-stats">${stat("grid", "", "Ad accounts", `<span id="sxN">${list.length}</span>`)}${stat("check", "ok", "Ready for ads", `<span id="sxR">${nReady}</span>`)}${stat("alert", list.length - nReady ? "todo" : "", "Need setup", `<span id="sxT">${list.length - nReady}</span>`)}${stat("wallet", "", "Total balance", fN(total))}</div>
-      <div class="sx-card">
-        <div class="sx-card-h"><b>Your ad accounts</b><button type="button" class="sx-btn quiet" id="refreshBalBtn" data-sx="refresh">Refresh balances</button></div>
-        <div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Page or profile</th><th>Dataset or pixel</th><th class="num">Balance</th><th>Status</th><th><span class="sx-sr">Actions</span></th></tr></thead><tbody id="sxMetaRows">
-          ${list.map((a) => `<tr data-plat="Meta">
-            <td><div class="sx-who">${window.bvLogo ? window.bvLogo("meta", 38) : `<span class="sx-avatar">${escH(initials(a))}</span>`}<div><b>${escH(nameOf(a))}</b><small>Meta · ${escH(sourceOf(a))} · ${escH(a.meta_ad_account_id || "")}</small></div></div></td>
-            <td>${valueOrTodo(a.fb_page_id ? a.fb_page_name || a.fb_page_id : "", "Choose a Page")}</td>
-            <td>${valueOrTodo(a.meta_pixel_id ? a.pixel_name || a.meta_pixel_id : "", "Choose a dataset")}</td>
-            <td class="num">${fN(a.balance_naira)}</td>
-            <td>${statusPill(a)}</td>
-            <td class="act"><button type="button" class="sx-btn ${ready(a) ? "" : "primary"}" data-sx="manage" data-id="${a.id}">${ready(a) ? "Manage" : "Finish setup"}</button></td>
-          </tr>`).join("")}</tbody><tbody id="sxPlatRows"></tbody></table></div>
-        <div class="sx-empty" id="sxEmpty" ${list.length ? "hidden" : ""}><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Connect Facebook, Snapchat or TikTok above, then finish each ad account's setup.</p></div>
-      </div>`;
+    root.innerHTML = `<div id="sxOverview"></div>
+      <div class="sx-sec-h"><b>Platform connections</b><span>Log in once per platform. Refresh or disconnect a login here.</span></div>
+      <div class="sx-conns"><div id="sxConn"><div class="sx-conn"><span class="sx-conn-ic">${svg("fb")}</span><div class="sx-conn-tx"><b>Checking your Facebook connection…</b></div></div></div><div id="sxSnap"></div><div id="sxTikTok"></div></div>
+      <div id="sxList"></div>
+      <div class="sx-need"><div><b>Need another ad account?</b><span>Discover accounts from your connected logins, or connect an account shared with Revora's Business Manager.</span></div>
+        <button type="button" class="sx-btn primary" data-sx="discover">Discover accounts</button></div>
+      ${keep.length ? '<div class="sx-more"><div class="sx-more-body"></div></div>' : ""}`;
     body.insertBefore(root, body.querySelector(':scope > [data-sec="accounts"]') || body.querySelector(":scope > .panel"));
     const more = root.querySelector(".sx-more-body");
-    if (more) { keep.forEach((el) => more.appendChild(el)); popout(more, { button: "Connect by partner sharing", title: "Connect by partner sharing", sub: "Share your ad account with Revora's Business Manager.", note: "<b>Use this for now.</b> Share your ad account with Revora's Business Manager as a partner, or add a shared ad account by its ID." }); }
-    root.querySelectorAll('[data-sx="manage"]').forEach((b) => b.addEventListener("click", () => openDrawer(b.dataset.id)));
-    root.querySelector('[data-sx="refresh"]').addEventListener("click", () => window.refreshBalances && window.refreshBalances());
+    if (more) { keep.forEach((el) => more.appendChild(el)); popout(more, { button: "Partner sharing", title: "Partner sharing", sub: "Share your ad account with Revora's Business Manager.", note: "<b>Connect an external ad account.</b> Share an account with Revora's Business Manager as a partner, or add a shared ad account by its ID (Meta).", quiet: true }); }
+    root.querySelector('[data-sx="discover"]').addEventListener("click", () => openDiscover());
+
+    const st = { filter: "all", status: "all", q: "", plat: null };
+    const rowsOf = () => {
+      const out = [];
+      list.forEach((a) => {
+        const issues = [], ro = readOnly(a);
+        if (a.status && a.status !== "active") issues.push("Disconnected");
+        if (!a.fb_page_id || !a.meta_pixel_id) issues.push("Needs setup");
+        if (ro) issues.push("Read-only");
+        out.push({ plat: "meta", name: nameOf(a), sub: `Meta · ${sourceOf(a)} · ${a.meta_ad_account_id || ""}`, page: a.fb_page_id ? a.fb_page_name || a.fb_page_id : "", pixel: a.meta_pixel_id ? a.pixel_name || a.meta_pixel_id : "",
+          money: a.balance_naira != null ? { NGN: Number(a.balance_naira) || 0 } : null, bal: a.balance_naira != null ? fN(a.balance_naira) : "Not reported", issues, search: `${nameOf(a)} ${a.meta_ad_account_id || ""}`.toLowerCase(), manage: () => openDrawer(a.id) });
+      });
+      (st.plat || []).forEach((r, i) => {
+        const issues = [];
+        if (r.c.status !== "active") issues.push("Disconnected");
+        if (!r.profile || !r.pixel) issues.push("Needs setup");
+        if (r.plat === "tt" && r.funds === 0) issues.push("Billing issue");
+        if (r.plat === "snap" && r.note) issues.push("Billing issue");
+        if (r.plat === "tt" && r.pixel && r.events === false) issues.push("No events");
+        const cur = r.a.currency || "";
+        out.push({ plat: r.plat, name: r.a.name || PLAT[r.plat] + " ad account", sub: `${PLAT[r.plat]} · ${cur} ${r.a.status || ""}`.trim(), page: r.profile ? r.profile.name : "", pixel: r.pixel ? r.pixel.name || r.pixel.id : "",
+          money: r.plat === "tt" && r.funds != null ? { [cur || "?"]: r.funds } : null, bal: r.plat === "tt" ? (r.funds == null ? "Not reported" : r.funds + " " + cur) : "Not reported", issues, search: `${r.a.name || ""} ${r.a.id}`.toLowerCase(), manage: () => openPlatDrawer(r, reloadPlat) });
+      });
+      return out;
+    };
+    const draw = () => {
+      const all = rowsOf();
+      const ok = all.filter((r) => !r.issues.length).length, bad = all.length - ok;
+      const bal = {}; all.forEach((r) => { if (r.money) Object.entries(r.money).forEach(([c, v]) => { bal[c] = (bal[c] || 0) + v; }); });
+      const n = (k) => all.filter((r) => r.plat === k).length;
+      root.querySelector("#sxOverview").innerHTML = `<div class="sx-stats">${stat("grid", "", "Total accounts", all.length, "Across every platform")}${stat("check", "ok", "Ready to advertise", ok, "Fully configured")}${stat("alert", bad ? "todo" : "", "Needs attention", bad, "Setup or billing")}${stat("wallet", "", "Balances", moneyBy(bal), "Grouped by currency")}</div>`;
+      const shown = all.filter((r) => (st.filter === "all" || r.plat === st.filter) && (st.status === "all" || (st.status === "ready" ? !r.issues.length : st.status === "attention" ? r.issues.length : r.issues.includes(st.status))) && (!st.q || r.search.includes(st.q)));
+      const pill = (r) => r.issues.length ? r.issues.map((i) => `<span class="sx-pill ${i === "Read-only" ? "off" : "todo"}" title="${escH(ISSUE_TIP[i] || "")}">${i}</span>`).join("") : '<span class="sx-pill ok" title="Can launch campaigns">Ready</span>';
+      const chips = [["all", "All", all.length], ["meta", "Meta", n("meta")], ["tt", "TikTok", n("tt")], ["snap", "Snapchat", n("snap")]];
+      root.querySelector("#sxList").innerHTML = `<div class="sx-card sx-list">
+        <div class="sx-card-h"><b>Your ad accounts</b><span>${all.length} ${all.length === 1 ? "account" : "accounts"}</span><button type="button" class="sx-btn quiet" id="refreshBalBtn" data-sx="refresh">Refresh balances</button></div>
+        <div class="sx-tools"><input type="search" id="sxQ" placeholder="Search by name or ID…" value="${escH(st.q)}" aria-label="Search ad accounts">
+          <div class="sx-filter sx-chips">${chips.map((c) => `<button type="button" data-f="${c[0]}" class="${st.filter === c[0] ? "on" : ""}">${c[1]} <i>${c[2]}</i></button>`).join("")}</div>
+          <select id="sxS" aria-label="Filter by health">${[["all", "All health"], ["ready", "Ready"], ["attention", "Needs attention"], ["Needs setup", "Needs setup"], ["Billing issue", "Billing issue"], ["No events", "No events"], ["Read-only", "Read-only"], ["Disconnected", "Disconnected"]].map((o) => `<option value="${o[0]}" ${st.status === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div>
+        ${shown.length ? `<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Page or profile</th><th>Dataset or pixel</th><th class="num">Balance</th><th>Health</th><th><span class="sx-sr">Actions</span></th></tr></thead><tbody>
+          ${shown.map((r, i) => `<tr><td><div class="sx-who">${window.bvLogo ? window.bvLogo(r.plat, 38) : ""}<div><b>${escH(r.name)}</b><small>${escH(r.sub)}</small></div></div></td>
+            <td>${valueOrTodo(r.page, r.plat === "meta" ? "Choose a Page" : "No profile found")}</td><td>${valueOrTodo(r.pixel, r.plat === "meta" ? "Choose a dataset" : "No pixel yet")}</td>
+            <td class="num">${escH(r.bal)}</td><td><div class="sx-pills">${pill(r)}</div></td>
+            <td class="act"><button type="button" class="sx-btn ${r.issues.length ? "primary" : ""}" data-m="${i}">${r.issues.length ? "Fix" : "Manage"}</button></td></tr>`).join("")}</tbody></table></div>`
+          : `<div class="sx-empty"><span class="sx-empty-ic">${svg("grid")}</span><b>${all.length ? "No accounts match" : "No ad accounts yet"}</b><p>${all.length ? "Change the search or filters." : "Connect Facebook, Snapchat or TikTok above, then discover your accounts."}</p></div>`}</div>`;
+      const q = root.querySelector("#sxQ");
+      q.addEventListener("input", () => { st.q = q.value.trim().toLowerCase(); const pos = q.selectionStart; draw(); const nq = root.querySelector("#sxQ"); nq.focus(); nq.setSelectionRange(pos, pos); });
+      root.querySelector("#sxS").addEventListener("change", (e) => { st.status = e.target.value; draw(); });
+      root.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { st.filter = b.dataset.f; draw(); }));
+      root.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => shown[Number(b.dataset.m)].manage()));
+      root.querySelector('[data-sx="refresh"]').addEventListener("click", () => window.refreshBalances && window.refreshBalances());
+    };
+    const reloadPlat = () => (window.bvPlatData ? window.bvPlatData() : Promise.resolve([])).then((rows) => { st.plat = rows; if (root.isConnected) draw(); }).catch((e) => { console.warn("platform accounts:", e); st.plat = []; if (root.isConnected) draw(); });
+    redrawAccounts = () => { if (root.isConnected) draw(); };
+    draw(); reloadPlat();
     loadConnection();
     window.bvSnapPaint && window.bvSnapPaint(root.querySelector("#sxSnap"));
     window.bvTikTokPaint && window.bvTikTokPaint(root.querySelector("#sxTikTok"));
-    // Snapchat and TikTok ad accounts follow the Meta ones in the same list.
-    window.bvPlatAcctRows && window.bvPlatAcctRows().then((r) => {
-      if (!root.isConnected || !r.count) return;
-      root.querySelector("#sxPlatRows").innerHTML = r.html;
-      root.querySelector("#sxEmpty")?.setAttribute("hidden", "");
-      const set = (id, v) => { const e = root.querySelector(id); if (e) e.textContent = v; };
-      set("#sxN", list.length + r.count); set("#sxR", nReady + r.ready); set("#sxT", list.length - nReady + r.count - r.ready);
-    }).catch((e) => console.warn("platform accounts:", e));
+  }
+
+  // ── Discover ad accounts ──────────────────────────────────────────────────
+  // A large side panel: find the accounts each connected login can reach and import several at once. Accounts already in Revora show as Connected.
+  async function openDiscover() {
+    document.getElementById("sxDrawer")?.remove();
+    lastFocus = document.activeElement;
+    const wrap = document.createElement("div");
+    wrap.id = "sxDrawer"; wrap.className = "sx-drawer-wrap";
+    const conn = fb.conns.find((c) => c.media_buyer_id === fb.buyer);
+    const have = new Set((accountsList || []).map((a) => actDigits(a.meta_ad_account_id)));
+    const meta = (conn?.discovered_ad_accounts || []).map((d) => ({ plat: "meta", id: String(d.account_id), name: d.name || d.account_id, sub: `${d.business_name ? d.business_name + " · " : ""}act_${d.account_id}`, have: have.has(String(d.account_id)), ro: Array.isArray(d.user_tasks) && !d.user_tasks.some((t) => t === "ADVERTISE" || t === "MANAGE"), search: `${d.name || ""} ${d.account_id}`.toLowerCase() }));
+    const plat = (window.bvPlatData ? await window.bvPlatData().catch(() => []) : []).map((r) => ({ plat: r.plat, id: String(r.a.id), name: r.a.name || PLAT[r.plat] + " ad account", sub: `${r.a.currency || ""} ${r.a.status || ""}`.trim(), have: true, ro: false, search: `${r.a.name || ""} ${r.a.id}`.toLowerCase() }));
+    const all = [...meta, ...plat];
+    const st = { tab: "meta", q: "", sel: new Set(), more: 50 };
+    wrap.innerHTML = `<aside class="sx-drawer wide" role="dialog" aria-modal="true" aria-labelledby="sxDrawerTitle">
+      <div class="sx-drawer-h"><div><h2 id="sxDrawerTitle">Discover ad accounts</h2><small>Import advertising accounts into Revora</small></div><button type="button" class="sx-x" aria-label="Close">${svg("x")}</button></div>
+      <div class="sx-drawer-b"><div class="sx-dtabs"></div><input type="search" class="sx-dq" placeholder="Search by account name or ID…" aria-label="Search accounts"><div class="sx-dnote"></div><div class="sx-dlist"></div></div>
+      <div class="sx-drawer-f"><span class="sx-dsel"></span><button type="button" class="sx-btn" data-sx="cancel">Close</button><button type="button" class="sx-btn primary" data-sx="add" disabled>Add selected accounts</button></div></aside>`;
+    document.body.appendChild(wrap);
+    document.addEventListener("keydown", onKey);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeDrawer(); });
+    wrap.querySelector(".sx-x").addEventListener("click", closeDrawer);
+    wrap.querySelector('[data-sx="cancel"]').addEventListener("click", closeDrawer);
+    const addBtn = wrap.querySelector('[data-sx="add"]');
+    const draw = () => {
+      const tabs = [["meta", "Meta"], ["tt", "TikTok"], ["snap", "Snapchat"]];
+      wrap.querySelector(".sx-dtabs").innerHTML = tabs.map((t) => `<button type="button" data-t="${t[0]}" class="${st.tab === t[0] ? "on" : ""}">${window.bvLogo ? window.bvLogo(t[0], 20) : ""}${t[1]} <i>${all.filter((x) => x.plat === t[0]).length}</i></button>`).join("");
+      const items = all.filter((x) => x.plat === st.tab && (!st.q || x.search.includes(st.q)));
+      const todo = items.filter((x) => !x.have).length;
+      wrap.querySelector(".sx-dnote").innerHTML = st.tab === "meta"
+        ? (conn ? `${items.length} accounts found on this Facebook login${todo ? ` · ${todo} not added yet` : ""}. Accounts marked Read-only can be added for reporting but cannot run ads.` : "No Facebook login yet. Connect Facebook above, or use Partner sharing.")
+        : `${PLAT[st.tab]} accounts are added automatically when you connect the login. Use Refresh on the connection card to look for new ones.`;
+      wrap.querySelector(".sx-dlist").innerHTML = (items.slice(0, st.more).map((x) => `<label class="sx-drow ${x.have ? "have" : ""}"><input type="checkbox" data-id="${escH(x.id)}" ${x.have ? "disabled" : ""} ${st.sel.has(x.id) ? "checked" : ""}>
+        <div><b>${escH(x.name)}</b><small>${escH(x.sub)}</small></div>${x.have ? '<span class="sx-pill ok">Connected</span>' : x.ro ? '<span class="sx-pill off" title="No permission to run ads on this account">Read-only</span>' : ""}</label>`).join("")
+        + (items.length > st.more ? `<button type="button" class="sx-btn" data-sx="more">Show more (${items.length - st.more})</button>` : "")) || '<div class="sx-empty"><b>Nothing found</b></div>';
+      wrap.querySelector(".sx-dsel").textContent = `Selected: ${st.sel.size} ${st.sel.size === 1 ? "account" : "accounts"}`;
+      addBtn.disabled = !st.sel.size;
+      wrap.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { st.tab = b.dataset.t; st.more = 50; draw(); }));
+      wrap.querySelectorAll(".sx-drow input").forEach((c) => c.addEventListener("change", () => { c.checked ? st.sel.add(c.dataset.id) : st.sel.delete(c.dataset.id); wrap.querySelector(".sx-dsel").textContent = `Selected: ${st.sel.size} ${st.sel.size === 1 ? "account" : "accounts"}`; addBtn.disabled = !st.sel.size; }));
+      wrap.querySelector('[data-sx="more"]')?.addEventListener("click", () => { st.more += 50; draw(); });
+    };
+    wrap.querySelector(".sx-dq").addEventListener("input", (e) => { st.q = e.target.value.trim().toLowerCase(); st.more = 50; draw(); });
+    addBtn.addEventListener("click", async () => {
+      const picks = meta.filter((x) => st.sel.has(x.id) && !x.have);
+      if (!picks.length || !conn) return;
+      addBtn.disabled = true; addBtn.textContent = "Adding…";
+      const rows = picks.map((x) => ({ user_id: sessionData.user.id, media_buyer_id: fb.buyer, name: x.name, nickname: x.name, meta_ad_account_id: x.id, status: "active", meta_connection_id: conn.id, connected_via: "oauth" }));
+      const { error } = await supabaseClient.from("ad_accounts").insert(rows);
+      if (error) { addBtn.disabled = false; addBtn.textContent = "Add selected accounts"; bvToast("Could not add: " + error.message, "err"); return; }
+      bvToast(`${rows.length} ad ${rows.length === 1 ? "account" : "accounts"} added. Set up each one's Page and dataset next.`);
+      closeDrawer();
+      await loadAccounts(); if (activeTab === "settings") render();
+    });
+    document.addEventListener("keydown", onKey);
+    draw();
+    wrap.querySelector(".sx-x").focus();
   }
 
   // ── Side panel: choose the Page and dataset ───────────────────────────────
