@@ -344,6 +344,7 @@ Deno.serve(async (req)=>{
           let todo = [...hot, ...cold];
           if (Array.isArray(b.post_ids) && b.post_ids.length) todo = b.post_ids.map(String).filter((id)=>id.startsWith(pid + "_")).slice(0, 60);
           let k = 0;
+          const scanRows: any[] = []; // one write for the whole Page at the end, not one per post (that was ~100,000 requests a day)
           const worker = async ()=>{
             while (k < todo.length) {
               const postId = todo[k++];
@@ -357,12 +358,13 @@ Deno.serve(async (req)=>{
                   const answered = rows.filter((x: any)=>x.is_page_reply && x.parent_comment_id).map((x: any)=>x.parent_comment_id);
                   if (answered.length) await db.from("page_comments").update({ status: "replied" }).in("comment_id", answered).eq("status", "new");
                 }
-                await db.from("page_post_scan").upsert({ post_id: postId, page_id: pid, company_id, ad_id: info?.ad_id ?? null, ad_name: info?.ad_name ?? null, last_scanned_at: new Date().toISOString(), comment_count: Number(r?.summary?.total_count ?? 0) }, { onConflict: "post_id" });
+                scanRows.push({ post_id: postId, page_id: pid, company_id, ad_id: info?.ad_id ?? null, ad_name: info?.ad_name ?? null, last_scanned_at: new Date().toISOString(), comment_count: Number(r?.summary?.total_count ?? 0) });
                 rep.scanned++;
               } catch (e) { rep.errors++; rep.first_error = String(e.message ?? e).slice(0, 120); }
             }
           };
           await Promise.all(Array.from({ length: 6 }, worker));
+          if (scanRows.length) await db.from("page_post_scan").upsert(scanRows, { onConflict: "post_id" });
           try { const ig = await igOf(pid, pt); if (ig) rep.instagram = await syncIgComments(company_id, pid, ig, pt); } catch (e) { rep.ig_error = String(e.message ?? e).slice(0, 140); }
         } catch (e) { rep.error = String(e.message ?? e).slice(0, 160); }
         report.push(rep);
@@ -389,9 +391,16 @@ Deno.serve(async (req)=>{
             if (!after) break;
           }
           const attLabel = (atts: any[]) => { const n = atts.length, mt = atts.map((a: any)=>String(a.mime_type ?? "")); const all = (p: string)=>mt.every((m: string)=>m.startsWith(p)); return all("image") ? (n > 1 ? `Sent ${n} photos` : "Sent a photo") : all("video") ? (n > 1 ? `Sent ${n} videos` : "Sent a video") : all("audio") ? "Sent a voice message" : (n > 1 ? `Sent ${n} attachments` : "Sent an attachment"); };
+          // What is already saved for this Page, read once. A conversation Meta says has no newer message than we hold is skipped:
+          // no writes at all (before, every conversation was rewritten on every run, about 110,000 requests a day).
+          const known = new Map<string, any>();
+          if (!b.deep) { const { data: have } = await db.from("channel_threads").select("ext_id, last_message_at, avatar_url, avatar_at").eq("page_id", pid).eq("channel", "messenger").limit(2000); for (const t of have ?? []) known.set(String(t.ext_id), t); }
           for (const conv of convs) {
             const cust = (conv.participants?.data ?? []).find((p: any)=>String(p.id) !== pid);
             if (!cust?.id) continue;
+            const have = known.get(String(cust.id));
+            if (have?.last_message_at && conv.updated_time && Date.parse(conv.updated_time) <= Date.parse(have.last_message_at) + 60000
+              && have.avatar_url && have.avatar_at && Date.now() - Date.parse(have.avatar_at) <= 3 * 86400000) continue;
             const { data: th } = await db.from("channel_threads").upsert({ company_id, channel: "messenger", page_id: pid, ext_id: String(cust.id), name: cust.name ?? null, fb_thread_id: conv.id }, { onConflict: "page_id,ext_id,channel" }).select("id, unread_count, avatar_url, avatar_at").single();
             if (!th) continue;
             // Profile picture (Meta's User Profile API, page-scoped id): fetched when missing, then refreshed every 3 days because the link expires.
