@@ -127,7 +127,14 @@ async function snapSend(method, url, token, key, body) {
 
 const SUPA_HOST = new URL(SUPA).host;
 // Only pictures and videos we stored ourselves are sent to Snapchat.
-async function fetchMedia(mediaUrl) {
+async function fetchMedia(mediaUrl, allowData) {
+  // Only for AWS-signed direct invokes (the build machine's backend tests): a picture passed inline as data:image/...;base64,...
+  const m = allowData && /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(mediaUrl));
+  if (m) {
+    const buf = Buffer.from(m[2], "base64");
+    if (buf.length > 5 * 1024 * 1024) throw new Error("This picture is over 5 MB, Snapchat's limit.");
+    return { buf, type: m[1], isVideo: false, name: m[1] === "image/png" ? "test.png" : "test.jpg" };
+  }
   let u; try { u = new URL(mediaUrl); } catch (_) { throw new Error("The picture or video link is not valid."); }
   if (u.protocol !== "https:" || u.host !== SUPA_HOST) throw new Error("Use a picture or video from your Revora vault.");
   const r = await fetch(u);
@@ -271,12 +278,12 @@ const routes = {
     const cta = ["SHOP_NOW", "ORDER_NOW", "LEARN_MORE", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW";
     const micro = Math.round(budget * 1e6);
 
-    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId, status: "created" };
+    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, status: "created" };
     const made = { ads: [] };
     try {
       const token = await accessTokenFor(c.id);
       const files = [];
-      for (const x of ads) files.push(await fetchMedia(x.media_url)); // check every file before anything is created on Snapchat
+      for (const x of ads) files.push(await fetchMedia(x.media_url, who.internal === true)); // check every file before anything is created on Snapchat
       made.campaign = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/campaigns`, token, "campaigns", { campaigns: [{
         ad_account_id: acct.id, name, status, start_time: start, ...(end ? { end_time: end } : {}), objective: "WEB_CONVERSION",
       }] })).id;
@@ -319,10 +326,10 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && event.path === "/snap/inspect") {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
-      return await routes["/snap/inspect"]({ companyId: c.company_id }, event.body);
+      return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
     }
     if ((event.requestContext?.http?.method || "POST") !== "POST") return reply(405, { error: "POST only." });
     const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
