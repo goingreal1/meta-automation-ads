@@ -46,6 +46,36 @@ Parameters:
     Type: Number
     Default: -1
     Description: Max simultaneous calls to revora-ads (cost cap). -1 = no reservation (same rule as the other functions).
+  McpR2AccessKeyId:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "R2 key id, same as the Supabase secret R2_ACCESS_KEY_ID. Only needed once the MCP group is switched on."
+  McpR2SecretAccessKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "R2 secret key, same as the Supabase secret R2_SECRET_ACCESS_KEY."
+  McpR2AccountId:
+    Type: String
+    Default: ""
+  McpR2Bucket:
+    Type: String
+    Default: ""
+  McpR2PublicUrl:
+    Type: String
+    Default: ""
+  McpMetaAccessToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret META_ACCESS_TOKEN."
+  McpMetaBusinessId:
+    Type: String
+    Default: ""
+  McpReservedConcurrency:
+    Type: Number
+    Default: -1
   DashboardOrigins:
     Type: CommaDelimitedList
     Default: "https://metaautomationads.vercel.app,https://revoracrm.app,https://dash.revoracrm.app,https://revoracrm.online,https://dash.revoracrm.online,https://hq.revoracrm.online"
@@ -55,6 +85,7 @@ Conditions:
   ReserveScreenshot: !Not [!Equals [!Ref ScreenshotReservedConcurrency, -1]]
   ReserveTranscode: !Not [!Equals [!Ref TranscodeReservedConcurrency, -1]]
   ReserveAds: !Not [!Equals [!Ref AdsReservedConcurrency, -1]]
+  ReserveMcp: !Not [!Equals [!Ref McpReservedConcurrency, -1]]
 
 Resources:
   # ---------------------------------------------------------------- screenshot
@@ -278,6 +309,86 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  # ------------------------------------------------------------------ mcp-ads
+  # The same code as the Supabase edge function mcp-ads (run by aws/mcp/runtime.ts). Deployed SWITCHED OFF: the `mcp` router
+  # on Supabase only calls it after MCP_GROUP_URLS names it. Every call must carry x-internal-key = the Supabase service key.
+  McpAdsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-ads
+      RetentionInDays: 14
+
+  McpAdsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "revora-mcp-ads-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${McpAdsLogs.Arn}:*"
+
+  McpAdsFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpAdsLogs
+    Properties:
+      FunctionName: revora-mcp-ads
+      Description: MCP ads tools (same code as the Supabase function mcp-ads). Switched off until the mcp router points at it.
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpAdsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpAdsLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-ads
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+          META_BUSINESS_ID: !Ref McpMetaBusinessId
+
+  McpAdsUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpAdsFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpAdsUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpAdsFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpAdsInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpAdsFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -288,3 +399,6 @@ Outputs:
   AdsFunctionUrl:
     Value: !GetAtt AdsUrl.FunctionUrl
     Description: Put into ADS_API_URL in app/dashboard/js/60-platforms.js (ends with a slash).
+  McpAdsFunctionUrl:
+    Value: !GetAtt McpAdsUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function, as {"mcp-ads":"<this>"}. Until then nothing calls it.
