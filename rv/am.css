@@ -342,3 +342,12 @@ html{scroll-behavior:smooth}
 .cr-tag{position:absolute;left:8px;top:8px;background:rgba(11,22,48,.78);color:#fff;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
 .cr-meta{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;align-items:flex-start}.cr-meta b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:700px){.cr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* Dashboard screens shown inside Ads Manager (Journeys, Page insights) */
+.dash-host{--border:var(--line);--accentBg:var(--accent-soft);--text2:var(--text2,#4a5568)}
+.dash-host h1,.dash-host h2{letter-spacing:-.01em}
+.bv-overlay{position:fixed;inset:0;background:rgba(8,14,28,.5);z-index:500;display:flex;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto}
+.bv-sheet-ov{z-index:600}
+.bv-modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;max-width:640px;width:100%;padding:24px;position:relative;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:amrot .6s linear infinite;vertical-align:-2px}
+@keyframes amrot{to{transform:rotate(360deg)}}

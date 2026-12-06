@@ -16,7 +16,7 @@
   const SYMBOL = { NGN: "₦", USD: "$", EUR: "€", GBP: "£", GHS: "GH₵", KES: "KSh ", ZAR: "R", CAD: "CA$", AUD: "A$" };
   const CUR_NAME = { NGN: "Naira", USD: "US dollar", EUR: "Euro", GBP: "Pound", GHS: "Cedi", KES: "Shilling", ZAR: "Rand", CAD: "Canadian dollar", AUD: "Australian dollar" };
 
-  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pixels", "pix", "Datasets & pixels", "Pixels"], ["pages", "page", "Pages", "Pages"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
+  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pixels", "pix", "Datasets & pixels", "Pixels"], ["pages", "page", "Pages", "Pages"], ["journeys", "path", "Journeys", "Journeys"], ["insights", "bars", "Page insights", "Insights"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
   const TITLES = Object.fromEntries(NAV.map((n) => [n[0], n[2]]));
   const ICONS = {
     home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -27,6 +27,8 @@
     plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
     test: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7.5 15h9"/>',
     img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
+    path: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a3 3 0 0 1 0 6H10a3 3 0 0 0 0 6h5.5"/>',
+    bars: '<path d="M5 21V10M12 21V4M19 21v-7"/>',
     set: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     check: '<path d="M5 12l5 5 9-10"/>', warn: '<path d="M12 8v5M12 17h.01"/>', chev: '<path d="M6 9l6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   };
