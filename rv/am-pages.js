@@ -14,7 +14,7 @@
   };
   const PRESET_NAMES = [["Simple", "Simple view"], ["Performance", "All performance"], ["Website funnel", "Website funnel"], ["Delivery", "Delivery"]];
   const COL = { res: "Results", cpr: "Cost per result", spend: "Amount spent", reach: "Reach", imp: "Impressions", freq: "Frequency", pv: "Page views", cpv: "Cost per page view", roas: "ROAS", vc: "View content", atc: "Add to cart", cpa: "Cost per add to cart", co: "Checkout", pur: "Purchases", cpp: "Cost per purchase", val: "Purchase value", bud: "Budget", cpm: "CPM" };
-  const label = (k, a) => k === "clk" ? (a.p === "snap" ? "Swipes" : "Link clicks") : k === "ctr" ? (a.p === "snap" ? "Swipe-up rate" : "CTR (link)") : COL[k];
+  const label = (k, a) => k === "clk" ? (a.p === "snap" ? "Swipes" : a.p === "tt" ? "Clicks" : "Link clicks") : k === "ctr" ? (a.p === "snap" ? "Swipe-up rate" : "CTR (link)") : COL[k];
 
   // ---------- turn a Meta or Snapchat row into one shape ----------
   function norm(r, kind, byId) {
@@ -27,6 +27,7 @@
   function stText(r, a) {
     const e = r.eff;
     if (!r.on || /PAUSED|ARCHIVED|DELETED/.test(e)) return ["Off", "mut", "Switched off"];
+    if (/OUT_OF_FUNDS/.test(e)) return ["Out of funds", "warn", "Add money in " + a.plat + " Ads Manager, Billing"];
     if (/PENDING|IN_PROCESS|PREAPPROVED/.test(e)) return ["In review", "warn", a.plat + " is checking it"];
     if (/DISAPPROVED|WITH_ISSUES|REJECT/.test(e)) return ["Needs attention", "bad", "Open it in " + a.plat + " to see why"];
     if (e === "SCHEDULED" || (r.start && Date.parse(r.start) > Date.now())) return ["Scheduled", "blue", r.start ? "Starts " + new Date(r.start).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""];
@@ -97,14 +98,20 @@
     d.daily = j.daily || []; d.note = j.note || ""; d.statsError = j.stats_error || "";
     return d;
   }
+  async function loadTT(a) {
+    const j = await AM.ads("tiktok/manager", { connection_id: a.conn, ad_account_id: a.id, range: S.range });
+    const d = build(j);
+    d.daily = j.daily || []; d.note = j.note || ""; d.statsError = j.stats_error || "";
+    return d;
+  }
   const key = () => (AM.acct() ? AM.acct().key : "") + "|" + S.range;
   async function ensure(force) {
-    const a = AM.acct(); if (!a || a.p === "tt" || !["overview", "campaigns"].includes(S.page)) return;
+    const a = AM.acct(); if (!a || !["overview", "campaigns"].includes(S.page)) return;
     const k = key(), cur = store.get(k);
     if (cur && !force && (cur.loading || (!cur.err && Date.now() - cur.at < 90000))) return;
     store.set(k, { ...(cur || {}), loading: true, err: null });
     AM.draw();
-    try { const d = a.p === "meta" ? await loadMeta(a) : await loadSnap(a); store.set(k, { d, at: Date.now(), loading: false, err: null }); }
+    try { const d = a.p === "meta" ? await loadMeta(a) : a.p === "tt" ? await loadTT(a) : await loadSnap(a); store.set(k, { d, at: Date.now(), loading: false, err: null }); }
     catch (e) { store.set(k, { ...(store.get(k) || {}), loading: false, err: e.message || "Could not load." }); }
     if (key() === k) AM.draw();
   }
@@ -156,9 +163,14 @@
     for (const r of rows.filter((x) => x.on && /DISAPPROVED|WITH_ISSUES|REJECT/.test(x.eff))) todo.push([r.n + " needs attention", a.plat + " did not approve something in it.", "Open", "campaigns"]);
     for (const r of rows.filter((x) => !x.on && x.pur > 0)) todo.push([r.n + " is switched off", `It got ${r.pur} purchase${r.pur === 1 ? "" : "s"} for ${money(r.spend, a)}. Turn it on to keep going.`, "Open", "campaigns"]);
     for (const r of rows.filter((x) => x.eff === "SCHEDULED" || (x.on && x.start && Date.parse(x.start) > Date.now()))) todo.push([r.n + " is scheduled", "It goes live " + new Date(r.start).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + ". You can still change it."]);
+    if (a.p === "tt" && a.raw.balance && Number(a.raw.balance.available) === 0) todo.unshift(["Add money to TikTok", "TikTok will not show ads until this account has funds. Add them in TikTok Ads Manager, Billing."]);
+    if (a.p === "tt" && !(a.raw.pixels || []).length) todo.unshift(["Add a TikTok pixel", "Without it TikTok cannot count purchases from your website.", "Open", "pixels"]);
     if (a.p === "snap" && !(a.raw.pixels || []).length) todo.unshift(["Add a Snap pixel", "Without it Snapchat cannot count purchases from your website.", "Open", "pixels"]);
     if (!todo.length) todo.push(["Nothing needs you right now", "Your campaigns are running. Check back later."]);
-    const setup = a.p === "snap"
+    const ttPr = a.p === "tt" ? ((a.connection.profiles || []).filter((x) => x.org_id === a.id)).length : 0;
+    const setup = a.p === "tt"
+      ? [[ttPr, "TikTok profile"], [(a.raw.pixels || []).length, "TikTok pixel"], [!!(a.raw.balance && Number(a.raw.balance.available) > 0), "Funds"]]
+      : a.p === "snap"
       ? [[(a.connection.profiles || []).length, "Public Profile"], [(a.raw.pixels || []).length, "Snap Pixel"], [!(a.raw.billing && (a.raw.billing.issues || []).length), "Billing"]]
       : [[true, "Billing"], [!!a.raw.fb_page_name, "Facebook Page"], [!!a.raw.ig_username, "Instagram"]];
     const ok = setup.filter((x) => x[0]).length;
@@ -215,7 +227,7 @@
     S.busy.add(id); row.on = next === "ACTIVE"; row.eff = next === "ACTIVE" ? "ACTIVE" : "PAUSED"; AM.draw();
     try {
       if (a.p === "meta") await AM.meta({ action: "set_status", ad_account_id: a.id, level: row.kind, object_id: id, status: next, reason: "Ads Manager switch" });
-      else await AM.ads("snap/status", { connection_id: a.conn, ad_account_id: a.id, level: row.kind, object_id: id, status: next });
+      else await AM.ads(a.p === "tt" ? "tiktok/status" : "snap/status", { connection_id: a.conn, ad_account_id: a.id, level: row.kind, object_id: id, status: next });
       AM.toast(`${row.n} is now ${next === "ACTIVE" ? "on" : "off"}.`);
       c.at = 0; // reload from the platform next time so delivery status is the platform's own words
       setTimeout(() => ensure(true), 1500);

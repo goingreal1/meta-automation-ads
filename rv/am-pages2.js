@@ -223,18 +223,4 @@
     return true;
   });
 
-  // ---------- TikTok: setup check (results and launching come in the next steps) ----------
-  function ttPanel(a) {
-    const pr = ttProfile(a), px = ttPixel(a), f = ttFunds(a), b = a.raw.balance;
-    const item = (ok, t, sub, go) => `<div><span class="chk ${ok ? "ok" : "warn"}">${ic(ok ? "check" : "warn")}</span><span class="t"><b>${esc(t)}</b><span>${esc(sub)}</span></span>${go ? `<button class="btn sm" data-p="${go}">Open</button>` : ""}</div>`;
-    return `<section class="card" style="padding:22px"><h2 class="h3">${esc(a.name)} on TikTok</h2>
-      <p class="sub4" style="margin:6px 0 14px">This is what TikTok has ready for ${esc(a.name)}. Launching and results appear here next.</p>
-      <div class="list">
-        ${item(!!pr, pr ? "Profile: " + pr.name : "No TikTok profile found", pr ? "Your ads will run as this profile." : "Every TikTok ad needs a profile to run as.", "pages")}
-        ${item(!!px, px ? "Pixel: " + px.name : "No pixel yet", px ? (px.active ? "It is receiving events from your website." : "It has not received any events yet. Connecting it to your website is next.") : "Create one in TikTok Ads Manager, then reopen this screen.", "pixels")}
-        ${item(f != null && f > 0, f == null ? "Balance not available" : f > 0 ? "Balance " + AM.money(f, a) : "No funds on this account", f == null ? "TikTok did not return the balance just now." : f > 0 ? "Ads can run until it is used up." : "TikTok will not show ads until money is added in TikTok Ads Manager, Billing.", "accounts")}
-        ${item(String(a.raw.status).toUpperCase() === "ACTIVE", "Account " + (String(a.raw.status).toUpperCase() === "ACTIVE" ? "is active" : "is not active"), (a.raw.org_name ? a.raw.org_name + " · " : "") + a.curName + " (" + a.cur.trim() + ")", "")}
-      </div></section>`;
-  }
-  ["overview", "campaigns"].forEach((k) => { const f = AM.pages[k]; AM.pages[k] = function () { const a = AM.acct(); return a && a.p === "tt" ? ttPanel(a) : f ? f() : ""; }; });
 })();
