@@ -7,7 +7,7 @@
 (function () {
   const SUPA_URL = "https://oicqtpjjwmgsiluvkmpu.supabase.co";
   const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9pY3F0cGpqd21nc2lsdXZrbXB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDQyOTUsImV4cCI6MjExMDUyMDI5NX0.2Psx3_IHVSTL0wY0G6Y8M7IjNCtQi2RDKM0GG4WtMto";
-  const DASH = "https://dash.revoracrm.app/";
+  const DASH = "https://dash.revoracrm.app/dashboard_new";
   const sb = window.supabase.createClient(SUPA_URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -90,7 +90,7 @@
     const wide = window.innerWidth > 860;
     $("#nav").innerHTML = `<div class="brand"><i>R</i>Ads Manager</div><small>Manage</small>` +
       NAV.map((n) => `<button class="it${S.page === n[0] ? " on" : ""}" data-p="${n[0]}">${ic(n[1])}<span class="lbl">${wide ? n[2] : n[3]}</span></button>`).join("") +
-      `<div class="grow"></div><a class="ext" href="${DASH}" target="_blank" rel="noopener">${ic("set")}Revora dashboard</a>`;
+      `<div class="grow"></div><a class="ext" href="${DASH}" data-dash="1">${ic("set")}Revora dashboard</a>`;
   }
   function drawTop() {
     const a = AM.acct();
@@ -103,12 +103,12 @@
       ${metas.length ? `<h6>Meta</h6>${metas.map(item).join("")}` : ""}
       ${snaps.length ? `<h6>Snapchat</h6>${snaps.map(item).join("")}` : ""}
       <h6>TikTok</h6><button class="dis" disabled><span class="pd tt">T</span><span class="nm"><b>Not connected</b><span>Opens when TikTok approves Revora</span></span></button>
-      <h6>Link another</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
+      <h6>Link another</h6><a class="menu-link" href="${DASH}" data-dash="1">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
     <span class="sp"></span>
     <select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>
     <button type="button" class="btn pri" data-create title="Set up a new campaign">${ic("plus")}<span class="hide-m">Create</span></button>
     <div class="acct" style="position:relative"><button class="avatar" id="userBtn" aria-label="Your account" aria-haspopup="menu" style="border:0">${initial}</button>
-     ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;
+     ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" data-dash="1"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;
   }
   AM.draw = function draw() {
     if (AM.view !== "app") return;
@@ -119,19 +119,24 @@
   };
   AM.go = (p) => { S.page = p; S.detail = null; S.sel.clear(); try { localStorage.setItem("am_page", p); } catch (_) { /* ignore */ } window.scrollTo(0, 0); AM.draw(); if (AM.onPage) AM.onPage(p); };
 
-  // Create: the campaign setup screen is the dashboard's. Open it in a new tab already signed in (one-time code), landing on "Where do you want to launch?".
-  AM.create = async () => {
-    const w = window.open("about:blank", "_blank");
-    let url = DASH + "#go=new";
-    try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) url = DASH + "#h=" + encodeURIComponent(j.token_hash) + "&go=new"; } catch (_) { /* opens the dashboard anyway */ }
-    if (w) { w.opener = null; w.location.href = url; } else window.open(url, "_blank", "noopener");
+  // Open the Revora dashboard in THIS tab, already signed in. On dash.revoracrm.app the login is shared, so nothing is needed; on any other address a
+  // one-time code (#h=) is swapped for a session there. If the code cannot be made, the dashboard's own sign-in page still loads (never a blank tab).
+  AM.openDash = async (hash) => {
+    let url = DASH + (hash ? "#" + hash : "");
+    if (location.host !== "dash.revoracrm.app") {
+      try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) url = DASH + "#h=" + encodeURIComponent(j.token_hash) + (hash ? "&" + hash : ""); } catch (_) { /* dashboard sign-in handles it */ }
+    }
+    location.href = url;
   };
+  // Create: the campaign setup screen is the dashboard's ("Where do you want to launch?"). Same tab, no new window.
+  AM.create = () => AM.openDash("go=new");
   AM.onClick = (fn) => AM.clickHandlers.push(fn);
   AM.onChange = (fn) => AM.changeHandlers.push(fn);
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("[data-signout]")) { e.preventDefault(); AM.signOut(); return; }
     if (t.closest("[data-create]")) { e.preventDefault(); AM.create(); return; }
+    if (t.closest("a[data-dash]")) { e.preventDefault(); AM.openDash(); return; }
     if (t.closest("#userBtn")) { S.userMenu = !S.userMenu; S.menu = false; AM.draw(); return; }
     if (t.closest("#acctBtn")) { S.menu = !S.menu; S.userMenu = false; AM.draw(); return; }
     const a = t.closest("[data-a]");

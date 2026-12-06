@@ -509,7 +509,7 @@ function amDraw() {
   const d = am.data;
   const SEG = [["today", "Today"], ["last7", "7 days"], ["last30", "30 days"]], more = AM_RANGES.filter(([k]) => !SEG.some((x) => x[0] === k));
   const head = `<div class="rv-head rv-head2"><div><h1>Campaigns</h1></div><div class="rv-sp"></div>
-    <button type="button" class="rv-btn rv-hm" onclick="if(window.bvOpenAdsManager)bvOpenAdsManager()" title="Opens Ads Manager in a new tab: Meta and Snapchat in one table">Ads Manager &#8599;</button>
+    <button type="button" class="rv-btn rv-hm" onclick="if(window.bvOpenAdsManager)bvOpenAdsManager()" title="Opens Ads Manager: Meta and Snapchat in one table">Ads Manager &#8599;</button>
     <button type="button" class="rv-btn rv-hm" onclick="bvOpenDraftsModal()">Drafts</button>
     <button type="button" class="rv-btn" id="amRefresh" onclick="amFetch()" ${am.loading ? "disabled" : ""} aria-label="Refresh">${am.loading ? '<span class="spin"></span>' : rvIc("refresh")}</button>
     <button type="button" class="rv-btn p" onclick="bvOpenObjectiveGateModal()">${rvIc("plus")}New campaign</button></div>`;

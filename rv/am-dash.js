@@ -35,7 +35,7 @@
     } catch (e) { return { error: e.message }; }
   };
   // "go to the Websites / Catalog tab" style links inside those screens: Journeys and Page insights are here, everything else is in Revora.
-  w.bvGoToTab = (tab) => { if (tab === "journeys" || tab === "insights") AM.go(tab); else window.open(AM.DASH + "#" + tab, "_blank", "noopener"); };
+  w.bvGoToTab = (tab) => { if (tab === "journeys" || tab === "insights") AM.go(tab); else AM.openDash(tab); };
   Object.defineProperty(w, "activeTab", { get: () => S.page, configurable: true });
   w.render = () => mount(S.page);
 

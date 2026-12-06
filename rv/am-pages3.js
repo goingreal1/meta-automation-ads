@@ -39,13 +39,13 @@
     const card = (r) => { const [c, t] = stat(r); return `<button type="button" class="cr-card" data-cr="${esc(r.id)}"><span class="cr-img">${thumb(r)}${kindOf(r) !== "image" ? `<i class="cr-tag">${kindOf(r) === "video" ? "Video" : "Carousel"}</i>` : ""}</span><span class="cr-meta"><b>${esc(name(r))}</b><span class="hint">${esc(ago(r.uploaded_at))}</span><span class="pill ${c}">${esc(t)}</span></span></button>`; };
     const kinds = [["image", "Pictures"], ["video", "Videos"], ["carousel", "Carousels"], ["all", "All"]];
     const body = groups.size ? [...groups.values()].map((g) => `<section class="cr-group"><h3 class="h3">${esc(g.name)} <span class="hint">${g.rows.length}</span></h3><div class="cr-grid">${g.rows.map(card).join("")}</div></section>`).join("")
-      : `<section class="card" style="padding:28px"><h2 class="h3">${st.rows.length ? "Nothing matches" : "No creatives yet"}</h2><p class="hint" style="margin:6px 0 14px">${st.rows.length ? "Try another product or filter." : "Add pictures to a product in your Revora dashboard and they show up here."}</p>${st.rows.length ? "" : `<a class="btn pri" href="${AM.DASH}" target="_blank" rel="noopener">Open Revora</a>`}</section>`;
+      : `<section class="card" style="padding:28px"><h2 class="h3">${st.rows.length ? "Nothing matches" : "No creatives yet"}</h2><p class="hint" style="margin:6px 0 14px">${st.rows.length ? "Try another product or filter." : "Add pictures to a product in your Revora dashboard and they show up here."}</p>${st.rows.length ? "" : `<a class="btn pri" href="${AM.DASH}" data-dash="1">Open Revora</a>`}</section>`;
     const open = st.open && st.rows.find((r) => r.id === st.open);
     return `<div class="bar" style="margin-bottom:14px">
       <input class="search" id="crq" placeholder="Search creatives" value="${esc(st.q)}" aria-label="Search creatives">
       <select class="sel-s" id="crp" aria-label="Product"><option value="all">All products</option>${prods.map(([id, n]) => `<option value="${esc(id)}"${st.product === id ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
       <span class="sp"></span>${kinds.map(([k, l]) => `<button type="button" class="btn sm${st.kind === k ? " pri" : ""}" data-crk="${k}">${l}</button>`).join("")}
-      <a class="btn sm" href="${AM.DASH}" target="_blank" rel="noopener" title="Upload and edit creatives where the product is set up">${ic("plus")}Add</a></div>${body}${open ? drawer(open) : ""}`;
+      <a class="btn sm" href="${AM.DASH}" data-dash="1" title="Upload and edit creatives where the product is set up">${ic("plus")}Add</a></div>${body}${open ? drawer(open) : ""}`;
   };
 
   function drawer(r) {
@@ -54,7 +54,7 @@
     const row = (l, v) => v ? `<div style="margin-top:12px"><div class="hint">${l}</div><div style="margin-top:2px;white-space:pre-wrap">${esc(v)}</div></div>` : "";
     return `<div class="ov4" data-crclose></div><aside class="drawer" role="dialog" aria-label="${esc(name(r))}"><div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><h2>${esc(name(r))}</h2><div class="hint" style="margin-top:4px">${esc((r.products && r.products.product_name) || "No product")} · ${esc(ago(r.uploaded_at))}</div></div><button type="button" class="btn sm" data-crclose>Close</button></div>
       <div style="margin:14px 0"><span class="pill ${c}">${esc(t)}</span></div>${media}${row("Headline", r.headline)}${row("Main text", r.primary_text)}${row("Description", r.description)}${row("Button", r.cta_type && String(r.cta_type).replace(/_/g, " ").toLowerCase())}
-      <div style="margin-top:18px"><a class="btn" href="${AM.DASH}" target="_blank" rel="noopener">Edit in Revora</a></div></aside>`;
+      <div style="margin-top:18px"><a class="btn" href="${AM.DASH}" data-dash="1">Edit in Revora</a></div></aside>`;
   }
 
   AM.onClick((e) => {

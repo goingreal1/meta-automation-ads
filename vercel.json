@@ -298,6 +298,10 @@
       "destination": "/oauth/snap.html"
     },
     {
+      "source": "/v1/tiktok-oauth-callback",
+      "destination": "/oauth/tiktok.html"
+    },
+    {
       "source": "/ads-api/:path*",
       "destination": "https://4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws/:path*"
     },

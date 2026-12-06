@@ -10,7 +10,7 @@
   const defPixel = (a) => { const c = snapConn(a), px = a.raw.pixels || []; return px.find((p) => p.id === (c && c.default_pixel_id)) || px[0] || null; };
   const issues = (a) => (a.p === "snap" && a.raw.billing && a.raw.billing.issues) || [];
   const hardIssues = (a) => issues(a).filter((i) => i.code !== "no_pixel");
-  const emptyCard = `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here.</p><a class="btn pri" href="${AM.DASH}" target="_blank" rel="noopener">Open the Revora dashboard</a></section>`;
+  const emptyCard = `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
 
   async function loadBalance(a) {
     if (a.p !== "meta" || st.bal.has(a.id)) return;
@@ -68,7 +68,7 @@
         <div><span class="t"><b>Time zone and currency</b><span>Set by Meta for this account: ${esc(a0.curName)} (${esc(a0.cur.trim())}).</span></span></div></div></section>` : "";
     const billing = a0 ? (a0.p === "snap" ? `<section class="card"><header><h2>Billing</h2></header><div class="pad list">${hi.length ? hi.map((i) => `<div><span class="chk warn">${ic("warn")}</span><span class="t"><b>${esc(i.text)}</b></span></div>`).join("") : `<div><span class="chk ok">${ic("check")}</span><span class="t"><b>Billing looks ready</b><span>Charged by Snapchat in ${esc(a0.curName)}.</span></span></div>`}</div></section>`
       : (() => { const b = st.bal.get(a0.id); return `<section class="card"><header><h2>Billing</h2></header><div class="pad list"><div><span class="chk ${b && b.error ? "warn" : "ok"}">${ic(b && b.error ? "warn" : "check")}</span><span class="t"><b>${b && b.available != null ? "Prepaid balance " + AM.money(b.available, a0) : b && b.error ? "Balance not available" : b && b.loading ? "Checking balance…" : "Billed to a card"}</b><span>${b && b.error ? esc(b.error) : "Read live from Meta."}</span></span></div></div></section>`; })()) : "";
-    return `<div class="bar"><span class="sp"></span><a class="btn pri" href="${AM.DASH}" target="_blank" rel="noopener">${ic("plus")}Link an ad account</a></div>
+    return `<div class="bar"><span class="sp"></span><a class="btn pri" href="${AM.DASH}" data-dash="1">${ic("plus")}Link an ad account</a></div>
     <div class="tw"><table class="ev" style="min-width:820px"><thead><tr><th>Ad account</th><th>Platform</th><th>Currency</th><th>Status</th><th>Billing</th><th>Page or profile</th><th>Pixel or dataset</th><th></th></tr></thead><tbody>
     ${AM.accounts.map(row).join("")}
     <tr><td class="l"><span class="pd tt" style="display:inline-grid;vertical-align:middle;margin-right:8px">T</span><b>TikTok</b></td><td class="l">TikTok</td><td class="l">—</td><td class="l">${pill("mut", "Not connected")}</td><td class="l">—</td><td class="l">—</td><td class="l">—</td><td></td></tr></tbody></table></div>
@@ -103,7 +103,7 @@
     AM.accounts.filter((a) => a.p === "meta" && a.raw.fb_page_name).forEach((a) => rows.push(`<tr><td>${pd(a)}<b>${esc(a.raw.fb_page_name)}</b></td><td>Facebook Page</td><td>${a.raw.ig_username ? "@" + esc(a.raw.ig_username) : "—"}</td><td>${esc(a.name)}</td><td>${pill("ok", "Ready")}</td></tr>`));
     const seen = new Set();
     AM.accounts.filter((a) => a.p === "snap").forEach((a) => (a.connection.profiles || []).forEach((p) => { const k = a.id + p.id; if (seen.has(k)) return; seen.add(k); rows.push(`<tr><td>${pd(a)}<b>${esc(p.name)}</b></td><td>Snapchat Public Profile</td><td>—</td><td>${esc(a.name)}</td><td>${pill("ok", "Ready")}</td></tr>`); }));
-    return `<div class="bar"><span class="sp"></span><a class="btn pri" href="${AM.DASH}" target="_blank" rel="noopener">${ic("plus")}Link a Page</a></div>
+    return `<div class="bar"><span class="sp"></span><a class="btn pri" href="${AM.DASH}" data-dash="1">${ic("plus")}Link a Page</a></div>
     <div class="tw"><table class="ev" style="min-width:640px"><thead><tr><th>Name</th><th>Type</th><th>Instagram</th><th>Used by</th><th>Status</th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="5">No Page or profile found yet.</td></tr>`}</tbody></table></div>`;
   };
 
@@ -111,7 +111,7 @@
   AM.pages.integrations = function () {
     const c = (AM.connections && AM.connections.snap || [])[0];
     const card = (t, s, p) => `<section class="card"><div class="pad"><div class="list"><div><span class="t"><b>${t}</b><span>${s}</span></span>${p}</div></div></div></section>`;
-    const open = (label) => `<a class="btn sm" href="${AM.DASH}" target="_blank" rel="noopener">${label}</a>`;
+    const open = (label) => `<a class="btn sm" href="${AM.DASH}" data-dash="1">${label}</a>`;
     const snapCapi = !c ? pill("mut", "Connect Snapchat") : (c.capi_mode || "attributed") === "off" ? pill("mut", "Off") : pill("ok", "On");
     return `<div class="two">
      ${card("Webhooks", "Send new orders and leads to your own tools.", open("Open"))}

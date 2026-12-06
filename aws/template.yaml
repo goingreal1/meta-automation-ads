@@ -37,6 +37,19 @@ Parameters:
     Type: String
     Default: https://dash.revoracrm.app/oauth/snap
     Description: The redirect address registered on the Snapchat app. Must match it exactly.
+  TiktokAppId:
+    Type: String
+    Default: ""
+    Description: TikTok for Business app ID (the TikTok connect stays switched off until both TikTok values are set).
+  TiktokAppSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: TikTok for Business app secret.
+  TiktokRedirectUri:
+    Type: String
+    Default: https://revoracrm.app/v1/tiktok-oauth-callback
+    Description: The redirect address registered on the TikTok app. Must match it exactly.
   SupabaseServiceRoleKey:
     Type: String
     NoEcho: true
@@ -330,6 +343,9 @@ Resources:
           SNAPCHAT_CLIENT_ID: !Ref SnapchatClientId
           SNAPCHAT_CLIENT_SECRET: !Ref SnapchatClientSecret
           SNAP_REDIRECT_URI: !Ref SnapRedirectUri
+          TIKTOK_APP_ID: !Ref TiktokAppId
+          TIKTOK_APP_SECRET: !Ref TiktokAppSecret
+          TIKTOK_REDIRECT_URI: !Ref TiktokRedirectUri
 
   AdsUrl:
     Type: AWS::Lambda::Url

@@ -147,6 +147,7 @@
     root.innerHTML = `
       <div id="sxConn"><div class="sx-conn"><span class="sx-conn-ic">${svg("fb")}</span><div class="sx-conn-tx"><b>Checking your Facebook connection…</b></div></div></div>
       <div id="sxSnap" style="margin-top:14px"></div>
+      <div id="sxTikTok" style="margin-top:14px"></div>
       ${keep.length ? '<div class="sx-more"><div class="sx-more-body"></div></div>' : ""}
       ${list.length ? `<div class="sx-stats">${stat("grid", "", "Ad accounts", list.length)}${stat("check", "ok", "Ready for ads", nReady)}${stat("alert", list.length - nReady ? "todo" : "", "Need setup", list.length - nReady)}${stat("wallet", "", "Total balance", fN(total))}</div>` : ""}
       <div class="sx-card">
@@ -169,6 +170,7 @@
     root.querySelector('[data-sx="refresh"]').addEventListener("click", () => window.refreshBalances && window.refreshBalances());
     loadConnection();
     window.bvSnapPaint && window.bvSnapPaint(root.querySelector("#sxSnap"));
+    window.bvTikTokPaint && window.bvTikTokPaint(root.querySelector("#sxTikTok"));
   }
 
   // ── Side panel: choose the Page and dataset ───────────────────────────────

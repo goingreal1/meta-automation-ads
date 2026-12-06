@@ -1,4 +1,4 @@
-// revora-ads: one Lambda for every ad platform beyond Meta. Snapchat now; TikTok gets its own /tiktok/* routes when approved.
+// revora-ads: one Lambda for every ad platform beyond Meta. Snapchat now; TikTok has its own /tiktok/* routes (connect, refresh, disconnect now; launch and results after TikTok approves the app).
 // Called by the dashboard with the logged-in person's Supabase token (Authorization header). Supabase only stores tables here.
 // CORS is answered by the Lambda Function URL itself (see ../template.yaml), so this code adds no CORS headers.
 //
@@ -16,6 +16,7 @@
 //   /auth/handoff     {}                           -> { token_hash }   one-time sign-in code so Ads Manager (ads-manager.revoracrm.app) opens already signed in
 //   /snap/manager     { connection_id, ad_account_id, range } -> { campaigns, adsets, ads, daily }   every campaign, ad squad and ad in the ad account, Meta-shaped numbers (Ads Manager)
 //   /snap/status      { connection_id, ad_account_id, level, object_id, status } -> { ok }   switch a campaign, ad squad (ad set) or ad on or off
+//   /tiktok/start | /tiktok/callback { auth_code, state } | /tiktok/refresh | /tiktok/disconnect   same shape as the Snapchat connect routes
 //   /snap/stats       { range, campaign_id? }      -> { campaigns: [...], totals }   spend, reach and results from Snapchat, per campaign made in Revora
 //
 // Secrets (Lambda environment, set by CloudFormation from GitHub secrets): SNAPCHAT_CLIENT_ID, SNAPCHAT_CLIENT_SECRET, SUPABASE_SERVICE_ROLE_KEY.
@@ -37,6 +38,73 @@ const SNAP_AUTH = "https://accounts.snapchat.com/login/oauth2";
 const ADS_API = "https://adsapi.snapchat.com/v1";
 const BIZ_API = "https://businessapi.snapchat.com/v1";
 const ALLOWED_ROLES = ["owner", "admin", "buyer"];
+
+// ---- TikTok (Business API v1.3) ----
+// The same pattern as Snapchat: /tiktok/start sends the person to TikTok, TikTok returns them to the registered address
+// (revoracrm.app/v1/tiktok-oauth-callback, a small page that posts the code here), /tiktok/callback saves the login.
+// TikTok access tokens do not expire and have no refresh token (they stop working only if the advertiser revokes Revora).
+// Secrets: TIKTOK_APP_ID, TIKTOK_APP_SECRET (Lambda environment, from GitHub secrets). Switched off until both are set.
+const TT_ID = process.env.TIKTOK_APP_ID || "";
+const TT_SECRET = process.env.TIKTOK_APP_SECRET || "";
+// The one address registered on the TikTok app. It must match exactly.
+const TT_REDIRECT = process.env.TIKTOK_REDIRECT_URI || "https://revoracrm.app/v1/tiktok-oauth-callback";
+const TT_AUTH = "https://business-api.tiktok.com/portal/auth";
+const TT_API = "https://business-api.tiktok.com/open_api/v1.3";
+
+// One call to TikTok. TikTok answers HTTP 200 with { code, message, data }; code 0 means success.
+async function ttCall(method, path, token, { query, body } = {}) {
+  const url = new URL(TT_API + path);
+  for (const [k, v] of Object.entries(query || {})) url.searchParams.set(k, typeof v === "string" ? v : JSON.stringify(v));
+  const r = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json", ...(token ? { "Access-Token": token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.code !== 0) throw new Error(`TikTok ${j.code ?? r.status}: ${j.message || "request failed"}`.slice(0, 250));
+  return j.data || {};
+}
+
+// The saved login for a TikTok connection. There is nothing to refresh.
+async function ttTokenFor(connectionId) {
+  const t = (await rest(`platform_tokens?connection_id=eq.${connectionId}&select=access_token&limit=1`))[0];
+  if (!t?.access_token) throw new Error("This TikTok connection has no saved login. Connect again.");
+  return t.access_token;
+}
+
+// The ad accounts (advertisers) the person approved for Revora, with currency and time zone.
+async function ttReadAccounts(token) {
+  const list = (await ttCall("GET", "/oauth2/advertiser/get/", null, { query: { app_id: TT_ID, secret: TT_SECRET, access_token: token } })).list || [];
+  const ids = list.map((x) => String(x.advertiser_id)).filter(Boolean);
+  if (!ids.length) return [];
+  const info = (await ttCall("GET", "/advertiser/info/", token, { query: { advertiser_ids: ids.slice(0, 100), fields: ["name", "currency", "timezone", "status", "company", "balance"] } })).list || [];
+  const byId = new Map(info.map((a) => [String(a.advertiser_id), a]));
+  return ids.map((id) => {
+    const a = byId.get(id) || {}, named = list.find((x) => String(x.advertiser_id) === id) || {};
+    const st = String(a.status || "");
+    return { id, name: a.name || named.advertiser_name || id, currency: a.currency || null, timezone: a.timezone || null, status: st === "STATUS_ENABLE" ? "ACTIVE" : st.replace(/^STATUS_/, "") || null, org_name: a.company || null };
+  });
+}
+
+async function ttSaveConnection(who, tokenJson) {
+  const token = tokenJson.access_token;
+  let me = {}; try { me = await ttCall("GET", "/user/info/", token); } catch (_) { /* scope not granted: fall back to the first ad account below */ }
+  const adAccounts = await ttReadAccounts(token);
+  const row = {
+    company_id: who.companyId, platform: "tiktok", external_user_id: String(me.core_user_id || me.email || (adAccounts[0] && "adv-" + adAccounts[0].id) || "unknown"),
+    external_user_name: me.display_name || me.email || (adAccounts[0] && adAccounts[0].name) || null, status: "active",
+    scopes: Array.isArray(tokenJson.scope) ? tokenJson.scope.join(",") : String(tokenJson.scope || ""), ad_accounts: adAccounts, profiles: [], connected_by: who.userId,
+    last_synced_at: new Date().toISOString(), last_error: null,
+  };
+  let saved = (await rest("platform_connections?on_conflict=company_id,platform,external_user_id", { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=representation" }))[0];
+  const first = adAccounts.find((a) => a.id === saved.default_ad_account_id) || adAccounts.find((a) => a.status === "ACTIVE") || adAccounts[0] || null;
+  saved = (await rest(`platform_connections?id=eq.${saved.id}`, { method: "PATCH", prefer: "return=representation", body: { default_ad_account_id: first ? first.id : null } }))[0] || saved;
+  await rest("platform_tokens?on_conflict=connection_id", {
+    method: "POST", prefer: "resolution=merge-duplicates",
+    body: { connection_id: saved.id, access_token: token, refresh_token: "", expires_at: null, updated_at: new Date().toISOString() },
+  });
+  return saved;
+}
 
 // Server-to-server calls (the order functions) prove themselves with the platform's own shared secret, kept in app_secrets (same one the cron jobs use).
 let serverKey = { v: "", at: 0 };
@@ -316,9 +384,9 @@ async function saveConnection(who, token, tokenJson) {
   return saved;
 }
 
-async function ownConnection(who, id) {
+async function ownConnection(who, id, platform = "snapchat") {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
-  return (await rest(`platform_connections?id=eq.${id}&company_id=eq.${who.companyId}&platform=eq.snapchat&select=*&limit=1`))[0] || null;
+  return (await rest(`platform_connections?id=eq.${id}&company_id=eq.${who.companyId}&platform=eq.${platform}&select=*&limit=1`))[0] || null;
 }
 
 // ---- Results helpers ----
@@ -875,6 +943,56 @@ const routes = {
     return reply(200, { ok: true, status });
   },
 
+  // ---- TikTok ----
+  async "/tiktok/start"(who) {
+    if (!TT_ID || !TT_SECRET) return reply(500, { error: "TikTok is not switched on yet." });
+    const state = crypto.randomBytes(24).toString("hex");
+    await rest("platform_oauth_states", { method: "POST", body: { state, company_id: who.companyId, user_id: who.userId, platform: "tiktok", redirect_uri: TT_REDIRECT } });
+    const q = new URLSearchParams({ app_id: TT_ID, redirect_uri: TT_REDIRECT, state });
+    return reply(200, { url: `${TT_AUTH}?${q}` });
+  },
+
+  // Like /snap/callback: no Revora login here, because the person may come back in a different browser. The one-time state saved in
+  // /tiktok/start is the proof (unguessable, single use, 15 minutes, tied to the person). TikTok sends the code as auth_code.
+  async "/tiktok/callback"(_none, b) {
+    const code = String(b.auth_code || b.code || ""), state = String(b.state || "");
+    if (!code || !/^[0-9a-f]{48}$/.test(state)) return reply(400, { error: "That TikTok login link is not valid. Start again." });
+    const s = (await rest(`platform_oauth_states?state=eq.${state}&platform=eq.tiktok&select=*&limit=1`))[0];
+    if (s) await rest(`platform_oauth_states?state=eq.${state}`, { method: "DELETE" }); // single use
+    if (!s || Date.now() - new Date(s.created_at).getTime() > 15 * 60000) return reply(400, { error: "That TikTok login expired. Start again." });
+    const p = (await rest(`profiles?id=eq.${s.user_id}&select=company_id,role&limit=1`))[0];
+    if (!p || p.company_id !== s.company_id || !ALLOWED_ROLES.includes(p.role)) return reply(403, { error: "This login is not allowed to connect ad platforms." });
+    const who = { userId: s.user_id, companyId: s.company_id, role: p.role };
+    const tj = await ttCall("POST", "/oauth2/access_token/", null, { body: { app_id: TT_ID, secret: TT_SECRET, auth_code: code } });
+    if (!tj.access_token) return reply(502, { error: "TikTok did not give a login. Start again." });
+    const conn = await ttSaveConnection(who, tj);
+    // Only counts go back: this route has no Revora login, so it never returns account details.
+    return reply(200, { ok: true, accounts: (conn.ad_accounts || []).length });
+  },
+
+  async "/tiktok/refresh"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    try {
+      const adAccounts = await ttReadAccounts(await ttTokenFor(c.id));
+      const keep = adAccounts.find((a) => a.id === c.default_ad_account_id) || adAccounts.find((a) => a.status === "ACTIVE") || adAccounts[0] || null;
+      const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ad_accounts: adAccounts, default_ad_account_id: keep ? keep.id : null, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
+      return reply(200, { connection: upd });
+    } catch (e) {
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { status: "error", last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
+      return reply(502, { error: String(e.message || e) });
+    }
+  },
+
+  async "/tiktok/disconnect"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    // Tell TikTok too, so Revora's access is really removed (best effort: the local row goes either way).
+    try { await ttCall("POST", "/oauth2/revoke_token/", null, { body: { app_id: TT_ID, secret: TT_SECRET, access_token: await ttTokenFor(c.id) } }); } catch (_) { /* already revoked or not reachable */ }
+    await rest(`platform_connections?id=eq.${c.id}`, { method: "DELETE" }); // tokens go with it
+    return reply(200, { ok: true });
+  },
+
   async "/snap/disconnect"(who, b) {
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
@@ -900,8 +1018,8 @@ exports.handler = async (event) => {
     let sbody = {}; if (isServer) { try { sbody = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body || "{}"); } catch (_) { /* handled below */ } }
     const isId = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
     const serverWho = isServer && isId(sbody.company_id) ? { server: true, companyId: sbody.company_id, userId: isId(sbody.user_id) ? sbody.user_id : null } : null;
-    const who = path === "/snap/callback" ? null : path === "/auth/handoff" ? await signedInUser(event) : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
-    if (!who && path !== "/snap/callback") return reply(401, { error: "Sign in first." });
+    const who = (path === "/snap/callback" || path === "/tiktok/callback") ? null : path === "/auth/handoff" ? await signedInUser(event) : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
+    if (!who && path !== "/snap/callback" && path !== "/tiktok/callback") return reply(401, { error: "Sign in first." });
     let body = {};
     try { body = event.body ? JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : {}; } catch (_) { return reply(400, { error: "Bad request." }); }
     return await fn(who, body);

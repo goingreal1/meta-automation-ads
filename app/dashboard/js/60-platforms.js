@@ -20,18 +20,13 @@
   }
   window.bvPlatformCall = call; // the campaign builder uses the same helper later
 
-  // Opens Ads Manager (its own web address) in a new tab, already signed in. The tab is opened first (a tap is needed to be allowed to open it),
-  // then pointed at Ads Manager with a one-time code that it swaps for its own session. If anything fails, the tab still opens and shows the log in page.
+  // Opens Ads Manager (its own web address) in THIS tab, already signed in: a one-time code is swapped there for its own session. If the code cannot be
+  // made, Ads Manager still loads and shows its log in page.
   window.bvOpenAdsManager = async function () {
-    const AM_URL = location.origin + "/ads-manager"; // same address as the dashboard, so it always loads (ads-manager.revoracrm.app also works)
-    const w = window.open("about:blank", "_blank");
-    try {
-      const j = await call("auth/handoff", {});
-      const url = AM_URL + "#h=" + encodeURIComponent(j.token_hash);
-      if (w) { w.opener = null; w.location.href = url; } else window.open(url, "_blank", "noopener");
-    } catch (err) {
-      if (w) { w.opener = null; w.location.href = AM_URL; } else window.open(AM_URL, "_blank", "noopener");
-    }
+    const AM_URL = location.origin + "/ads-manager"; // same address as the dashboard, so it always loads and shares the sign-in
+    let url = AM_URL;
+    try { const j = await call("auth/handoff", {}); url = AM_URL + "#h=" + encodeURIComponent(j.token_hash); } catch (err) { /* Ads Manager shows its log in page */ }
+    location.href = url;
   };
 
   async function load() {
@@ -124,6 +119,90 @@
       b.disabled = true;
       try { await call("snap/disconnect", { connection_id: b.dataset.id }); toast("Snapchat disconnected."); } catch (err) { toast(err.message, "err"); }
       window.adxSnap(root);
+    }));
+  };
+
+  // ---- TikTok: same flow as Snapchat (log in with TikTok, pick up the ad accounts). Launch and results come after TikTok approves the app. ----
+  async function loadTT() {
+    return (await sbQuery("platform_connections", "select=id,platform,external_user_name,status,ad_accounts,last_synced_at,last_error&platform=eq.tiktok&order=connected_at.desc").catch(() => [])) || [];
+  }
+  function ttCard(conns) {
+    const on = conns.length > 0;
+    const rows = conns.map((c) => {
+      const accts = c.ad_accounts || [];
+      return `<div class="sx-found-row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div style="min-width:220px;flex:1">
+          <b>${esc(c.external_user_name || "TikTok user")}</b>
+          <small>${c.status === "active" ? "Connected" : "Needs attention: " + esc(c.last_error || "reconnect")}</small>
+          ${accts.length ? accts.map((a) => `<small>${esc(a.name)} · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>`).join("")
+            : "<small>No ad accounts found on this TikTok login. Create one in TikTok Ads Manager, then press Refresh.</small>"}
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="sx-btn" data-tt="refresh" data-id="${esc(c.id)}">Refresh</button>
+          <button type="button" class="sx-btn danger" data-tt="disconnect" data-id="${esc(c.id)}">Disconnect</button>
+        </div></div>`;
+    }).join("");
+    return `<div class="sx-card" id="sxTikTokCard">
+      <div class="sx-card-h"><b>TikTok Ads</b><span>${on ? "Your TikTok ad accounts are connected to Revora." : "Log in with TikTok to connect your ad accounts."}</span></div>
+      ${rows}
+      <div style="padding:12px 16px"><button type="button" class="sx-btn primary" data-tt="connect">${on ? "Connect another TikTok login" : "Connect TikTok"}</button></div>
+    </div>`;
+  }
+  async function paintTT(host) {
+    host.innerHTML = ttCard(await loadTT());
+    host.querySelector('[data-tt="connect"]')?.addEventListener("click", async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = "Opening TikTok…";
+      try { const { url } = await call("tiktok/start"); location.href = url; }
+      catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect TikTok"; }
+    });
+    host.querySelectorAll('[data-tt="refresh"]').forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true; b.textContent = "Refreshing…";
+      try { await call("tiktok/refresh", { connection_id: b.dataset.id }); toast("TikTok ad accounts updated."); } catch (err) { toast(err.message, "err"); }
+      paintTT(host);
+    }));
+    host.querySelectorAll('[data-tt="disconnect"]').forEach((b) => b.addEventListener("click", async () => {
+      if (!confirm("Disconnect this TikTok login from Revora? Ads already running on TikTok keep running.")) return;
+      b.disabled = true;
+      try { await call("tiktok/disconnect", { connection_id: b.dataset.id }); toast("TikTok disconnected."); } catch (err) { toast(err.message, "err"); }
+      paintTT(host);
+    }));
+  }
+  // Called by the Settings > Ad accounts screen (49-settings-redesign.js) once its host element exists.
+  window.bvTikTokPaint = function (host) { if (host) paintTT(host).catch((e) => console.warn("tiktok card:", e)); };
+
+  // Phone screen (Settings > Ads setup > TikTok): same card as the laptop Settings, using the phone's own look.
+  window.adxTikTok = async function (root) {
+    root.innerHTML = '<div class="empty"><div class="spin" style="width:18px;height:18px;border-width:2px;"></div></div>';
+    const conns = await loadTT();
+    const ready = !!window.REVORA_ADS_URL;
+    const one = (c) => {
+      const accts = c.ad_accounts || [];
+      return `<div class="adx-opt"><h3>${esc(c.external_user_name || "TikTok user")}</h3>
+        <p class="adx-help">${c.status === "active" ? "Connected." : "Needs attention: " + esc(c.last_error || "reconnect")}</p>
+        ${accts.length ? accts.map((a) => `<div class="adx-found"><div><b>${esc(a.name)}</b><small>${esc(a.currency || "")} · ${esc(a.status || "")}</small></div></div>`).join("")
+          : '<p class="adx-help">No ad accounts found on this TikTok login. Create one in TikTok Ads Manager, then tap Refresh.</p>'}
+        <button type="button" class="adx-btn" data-tt="refresh" data-id="${esc(c.id)}">Refresh</button>
+        <button type="button" class="adx-btn ghost" data-tt="disconnect" data-id="${esc(c.id)}">Disconnect</button></div>`;
+    };
+    root.innerHTML = `<div class="adx-intro"><b>Run ads on TikTok</b><p>Log in with TikTok once. You pay TikTok the way you already set up there, and Revora launches the ads.</p></div>
+      ${conns.map(one).join("")}
+      <div class="adx-opt"><button type="button" class="adx-btn ghost" onclick="bvOpenAdsManager()">Open Ads Manager</button> <button type="button" class="adx-btn" data-tt="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another TikTok login" : "Connect TikTok"}</button>
+        ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
+    root.querySelector('[data-tt="connect"]')?.addEventListener("click", async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = "Opening TikTok…";
+      try { const { url } = await call("tiktok/start"); location.href = url; }
+      catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect TikTok"; }
+    });
+    root.querySelectorAll('[data-tt="refresh"]').forEach((b) => b.addEventListener("click", async () => {
+      b.disabled = true; b.textContent = "Refreshing…";
+      try { await call("tiktok/refresh", { connection_id: b.dataset.id }); toast("TikTok ad accounts updated."); } catch (err) { toast(err.message, "err"); }
+      window.adxTikTok(root);
+    }));
+    root.querySelectorAll('[data-tt="disconnect"]').forEach((b) => b.addEventListener("click", async () => {
+      if (!confirm("Disconnect this TikTok login from Revora? Ads already running on TikTok keep running.")) return;
+      b.disabled = true;
+      try { await call("tiktok/disconnect", { connection_id: b.dataset.id }); toast("TikTok disconnected."); } catch (err) { toast(err.message, "err"); }
+      window.adxTikTok(root);
     }));
   };
 })();

@@ -134,7 +134,7 @@
 
   // ---------- states ----------
   function emptyState() {
-    return `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here. Your ad accounts show up on their own.</p><a class="btn pri" href="${AM.DASH}" target="_blank" rel="noopener">Open the Revora dashboard</a></section>`;
+    return `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here. Your ad accounts show up on their own.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
   }
   function loadingState() { return `<div class="card pad"><div class="skel" style="width:40%;margin-bottom:12px"></div><div class="skel" style="width:70%;margin-bottom:12px"></div><div class="skel" style="width:55%"></div></div>`; }
   function errorState(c) { return `<div class="err">${esc(c.err)} <button class="btn sm" data-retry style="margin-left:8px">Try again</button></div>`; }
@@ -203,7 +203,7 @@
     return `<div class="ov4" data-dclose></div><aside class="drawer" role="dialog" aria-label="${esc(r.n)}"><div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><h2>${esc(r.n)}</h2><div class="hint" style="margin-top:4px"><span class="stt ${st[1]}">${st[0]}</span> · ${esc(st[2])}</div></div><button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch on or off" style="margin-top:6px"></button><button class="xbtn" data-dclose aria-label="Close">×</button></div>
     <div class="dgrid"><div><small>Spent</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(r.rl || "Results")}</small><b>${mval("res", r, a)}</b></div><div><small>Cost per result</small><b>${mval("cpr", r, a)}</b></div></div>
     ${g("People", ["reach", "imp", "freq"])}${g("Clicks", ["clk", "ctr", "cpm"])}${g("On your website", ["pv", "cpv", "vc", "atc", "co"])}${g("Sales", ["pur", "cpp", "val", "roas"])}
-    <div style="display:flex;gap:8px;margin-top:22px"><a class="btn" style="flex:1;justify-content:center" href="${AM.DASH}" target="_blank" rel="noopener">Edit in Revora</a></div></aside>`;
+    <div style="display:flex;gap:8px;margin-top:22px"><a class="btn" style="flex:1;justify-content:center" href="${AM.DASH}" data-dash="1">Edit in Revora</a></div></aside>`;
   }
 
   // ---------- on / off switch ----------

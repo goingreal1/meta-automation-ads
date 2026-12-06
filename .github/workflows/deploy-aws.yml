@@ -48,6 +48,8 @@ jobs:
           SHOT_SECRET: ${{ secrets.SHOT_SECRET }}
           SNAPCHAT_CLIENT_ID: ${{ secrets.SNAPCHAT_CLIENT_ID }}
           SNAPCHAT_CLIENT_SECRET: ${{ secrets.SNAPCHAT_CLIENT_SECRET }}
+          TIKTOK_APP_ID: ${{ secrets.TIKTOK_APP_ID }}
+          TIKTOK_APP_SECRET: ${{ secrets.TIKTOK_APP_SECRET }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           MCP_R2_ACCESS_KEY_ID: ${{ secrets.MCP_R2_ACCESS_KEY_ID }}
           MCP_R2_SECRET_ACCESS_KEY: ${{ secrets.MCP_R2_SECRET_ACCESS_KEY }}
@@ -66,6 +68,8 @@ jobs:
               "ShotSecret=$SHOT_SECRET" \
               "SnapchatClientId=$SNAPCHAT_CLIENT_ID" \
               "SnapchatClientSecret=$SNAPCHAT_CLIENT_SECRET" \
+              "TiktokAppId=$TIKTOK_APP_ID" \
+              "TiktokAppSecret=$TIKTOK_APP_SECRET" \
               "SupabaseServiceRoleKey=$SUPABASE_SERVICE_ROLE_KEY" \
               "McpR2AccessKeyId=$MCP_R2_ACCESS_KEY_ID" \
               "McpR2SecretAccessKey=$MCP_R2_SECRET_ACCESS_KEY" \
