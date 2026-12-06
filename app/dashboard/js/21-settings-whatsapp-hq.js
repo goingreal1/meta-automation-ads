@@ -48,7 +48,7 @@ function bvLinkPage(accountId) {
         document.getElementById("lpForce").onclick = async (e) => {
           const fb = e.currentTarget; fb.disabled = true; fb.textContent = "Linking…";
           const r2 = await sbFn("link-page", { ad_account_id: accountId, page_id: document.getElementById("lpId").value, force: true }).catch(err => ({ error: err.message }));
-          if (r2.status === "linked") { bvCloseModal(); bvToast(`Linked ${r2.page_name || "Page"}`); await loadAccounts(); if (activeTab === "settings") render(); return; }
+          if (r2.status === "linked") { bvCloseModal(); bvToast(r2.warning || `Linked ${r2.page_name || "Page"}`); await loadAccounts(); if (activeTab === "settings") render(); return; }
           fb.disabled = false; fb.textContent = "Link anyway"; m.textContent = r2.error || "Could not link that Page."; m.style.display = "block";
         };
       }

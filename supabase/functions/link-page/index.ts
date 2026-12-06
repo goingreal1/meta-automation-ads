@@ -88,7 +88,11 @@ Deno.serve(async (req)=>{
       for (const t of ftoks) { fp = await get(`${pageId}?fields=name,whatsapp_number`, t); if (fp?.name) break; }
       const { error: fe } = await db.from("ad_accounts").update({ fb_page_id: pageId, fb_page_name: fp?.name ?? (String(body.page_name ?? "").slice(0, 120) || null), whatsapp_number: fp?.whatsapp_number ?? null, connection_verified_at: new Date().toISOString() }).eq("id", acc.id);
       if (fe) return json({ error: fe.message }, 500);
-      return json({ status: "linked", page_id: pageId, page_name: fp?.name ?? null, forced: true });
+      // Saved without Meta's check, so tell the person plainly if Revora still cannot advertise as this Page (launches would fail on it).
+      let canAdvertise = false;
+      for (const t of ftoks) { if ((await allIds(`act_${act}/promote_pages`, t)).has(pageId)) { canAdvertise = true; break; } }
+      const warning = canAdvertise ? null : `Saved, but Meta does not yet let this ad account advertise as that Page, so launches will fail until you give Revora access: Business Settings \u2192 Pages \u2192 Add partner${BM ? ", Business ID " + BM : ""}, with Advertiser (Create ads) access.`;
+      return json({ status: "linked", page_id: pageId, page_name: fp?.name ?? null, forced: true, warning });
     }
     // The person's own Meta login (the one their ad accounts and Pages live under) sees what Revora's shared access may not.
     const { data: conAccts } = await db.from("ad_accounts").select("meta_connection_id").eq("company_id", me.company_id).not("meta_connection_id", "is", null);

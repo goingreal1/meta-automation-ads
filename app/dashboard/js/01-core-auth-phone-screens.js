@@ -700,7 +700,7 @@ function adxPgLink(root) {
       m.querySelectorAll(".forceLink").forEach(fb => fb.addEventListener("click", async () => {
         fb.disabled = true; fb.textContent = "Linking…";
         const r2 = await sbFn("link-page", { ad_account_id: fb.dataset.id, page_id: pg.id, page_name: pg.name === pg.id ? "" : pg.name, force: true }).catch(err => ({ error: err.message }));
-        if (r2.status === "linked") { fb.closest(".adx-note").remove(); bvToast("Linked."); try { await loadAccounts(); } catch {} if (!m.querySelector(".forceLink")) adxBackTo("pages"); }
+        if (r2.status === "linked") { fb.closest(".adx-note").remove(); bvToast(r2.warning || "Linked."); try { await loadAccounts(); } catch {} if (!m.querySelector(".forceLink")) adxBackTo("pages"); }
         else { fb.disabled = false; fb.textContent = "Link anyway"; bvToast(r2.error || "Could not link it.", "err"); }
       }));
       go.disabled = false; paint(); return;

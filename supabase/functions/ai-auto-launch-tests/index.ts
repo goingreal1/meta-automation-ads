@@ -551,6 +551,12 @@ async function createAdCreative(accountId, pageId, igUserId, creative, media, de
     const data = await res.json();
     if (!data.id) {
       console.error("Ad creative creation failed:", data);
+      // Meta code 10 / subcode 3858749: Revora has no Ads role on the Page. Say what to do instead of Meta's generic text.
+      if (data.error?.error_subcode === 3858749 || data.error?.error_user_title === "Missing Page permission") {
+        return {
+          error: `Revora does not have permission to run ads as your Facebook Page (${pageId}). Share the Page with Revora first: Meta Business Settings \u2192 Pages \u2192 Add partner, Revora's Business ID, Advertiser (Create ads) access. Then launch again.`
+        };
+      }
       return {
         error: JSON.stringify(data.error || data)
       };
