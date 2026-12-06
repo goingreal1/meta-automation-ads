@@ -13,7 +13,7 @@
   const ttPixel = (a) => { const px = a.raw.pixels || []; return px.find((x) => x.id === (a.connection && a.connection.default_pixel_id)) || px[0] || null; };
   const ttProfile = (a) => { const ps = ((a.connection && a.connection.profiles) || []).filter((p) => p.org_id === a.id); return ps.find((p) => p.id === (a.connection && a.connection.default_profile_id)) || ps[0] || null; };
   const ttFunds = (a) => { const b = a.raw.balance; return b ? Number(b.available) || 0 : null; };
-  const ttReady = (a) => !!(ttPixel(a) && ttProfile(a)) && ttFunds(a) !== 0;
+  const ttReady = (a) => !!(ttPixel(a) && ttProfile(a)); // billing never blocks ads
   const emptyCard = `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
 
   async function loadBalance(a) {
@@ -61,8 +61,9 @@
         pix = a.raw.meta_pixel_id ? "Dataset " + esc(a.raw.meta_pixel_id) : "Not linked";
       } else if (a.p === "tt") {
         const f = ttFunds(a), pr = ttProfile(a), px = ttPixel(a);
-        status = !pr || !px ? pill("warn", "Finish setup") : f === 0 ? pill("warn", "Add funds") : pill("ok", "Ready");
-        bill = f == null ? "Could not read" : f > 0 ? "Balance " + AM.money(f, a) : "No funds yet";
+        const tb = AM.ttBilling(a.raw);
+        status = !pr || !px ? pill("warn", "Finish setup") : pill("ok", "Ready");
+        bill = tb.mode === "card" ? "Card billing" : tb.mode === "prepaid" ? (tb.empty ? "Prepaid · balance empty" : "Prepaid · " + AM.money(tb.balance, a)) : f == null ? "Could not read" : "Not reported · balance " + AM.money(f, a);
         page = pr ? esc(pr.name) + " (profile)" : "Not found"; pix = px ? esc(px.name) : "None yet";
       } else {
         const hi = hardIssues(a);
@@ -94,9 +95,11 @@
         <div><span class="t"><b>Time zone and currency</b><span>Set by Meta for this account: ${esc(a0.curName)} (${esc(a0.cur.trim())}).</span></span></div></div></section>` : "";
     const billing = a0 ? (a0.p === "tt" ? (() => {
         const b = a0.raw.balance, f = ttFunds(a0);
+        const tb = AM.ttBilling(a0.raw);
         const line = f == null ? [false, "Balance not available", "TikTok did not return the balance. Open Accounts again in a moment."]
-          : f > 0 ? [true, "Balance " + AM.money(f, a0), "Charged by TikTok in " + a0.curName + (b.latest_recharge_time ? ". Last top-up " + b.latest_recharge_time + "." : ".")]
-          : [false, "No funds on this account", "TikTok shows nothing until money is added. Add funds in TikTok Ads Manager under Billing."];
+          : tb.mode === "card" ? [true, "Card billing", "TikTok charges your card as ads run, so the balance can show " + AM.money(f, a0) + ". Current balance " + AM.money(f, a0) + "."]
+          : tb.mode === "prepaid" ? (tb.empty ? [false, "Prepaid balance is empty", "Current balance " + AM.money(f, a0) + ". Top up in TikTok Ads Manager under Billing so ads keep showing."] : [true, "Prepaid balance " + AM.money(f, a0), "Charged by TikTok in " + a0.curName + (b.latest_recharge_time ? ". Last top-up " + b.latest_recharge_time + "." : ".")])
+          : [true, "Payment method not shown by TikTok", "Current balance " + AM.money(f, a0) + ". Check how this account pays in TikTok Ads Manager under Billing. Ads are not blocked either way."];
         return `<section class="card"><header><h2>Billing</h2></header><div class="pad list"><div><span class="chk ${line[0] ? "ok" : "warn"}">${ic(line[0] ? "check" : "warn")}</span><span class="t"><b>${esc(line[1])}</b><span>${esc(line[2])}</span></span></div></div></section>`;
       })() : a0.p === "snap" ? `<section class="card"><header><h2>Billing</h2></header><div class="pad list">${hi.length ? hi.map((i) => `<div><span class="chk warn">${ic("warn")}</span><span class="t"><b>${esc(i.text)}</b></span></div>`).join("") : `<div><span class="chk ok">${ic("check")}</span><span class="t"><b>Billing looks ready</b><span>Charged by Snapchat in ${esc(a0.curName)}.</span></span></div>`}</div></section>`
       : (() => { const b = st.bal.get(a0.id); return `<section class="card"><header><h2>Billing</h2></header><div class="pad list"><div><span class="chk ${b && b.error ? "warn" : "ok"}">${ic(b && b.error ? "warn" : "check")}</span><span class="t"><b>${b && b.available != null ? "Prepaid balance " + AM.money(b.available, a0) : b && b.error ? "Balance not available" : b && b.loading ? "Checking balance…" : "Billed to a card"}</b><span>${b && b.error ? esc(b.error) : "Read live from Meta."}</span></span></div></div></section>`; })()) : "";

@@ -1,6 +1,11 @@
 /* Revora Ads Manager pages. Overview and Campaigns (Meta + Snapchat, with on/off switches) live here.
    Numbers are always shown in the money of the ad account they belong to (naira for Meta here, dollars for a USD Snapchat account). Never mixed. */
 (function () {
+  // How a TikTok ad account pays, from what TikTok reports: prepaid if it ever held a balance, card if it has spent without one. Never blocks ads.
+  const ttBilling = (raw) => { const b = (raw && raw.balance) || {}, avail = b.available != null ? Number(b.available) : null;
+    const prepaid = Number(b.cash) > 0 || Number(b.grant) > 0 || !!b.first_recharge_time || !!b.latest_recharge_time || avail > 0;
+    return prepaid ? { mode: "prepaid", balance: avail, empty: avail === 0 } : Number(raw && raw.spent_lifetime) > 0 ? { mode: "card", balance: avail, empty: false } : { mode: "unknown", balance: avail, empty: false }; };
+  if (window.AM) window.AM.ttBilling = ttBilling;
   const AM = window.AM, S = AM.S, esc = AM.esc, ic = AM.ic;
   const store = new Map(); // "accountKey|range" -> { d, at, loading, err }
   const money = (v, a, dec) => AM.money(v, a, dec), num = AM.num;
@@ -163,13 +168,13 @@
     for (const r of rows.filter((x) => x.on && /DISAPPROVED|WITH_ISSUES|REJECT/.test(x.eff))) todo.push([r.n + " needs attention", a.plat + " did not approve something in it.", "Open", "campaigns"]);
     for (const r of rows.filter((x) => !x.on && x.pur > 0)) todo.push([r.n + " is switched off", `It got ${r.pur} purchase${r.pur === 1 ? "" : "s"} for ${money(r.spend, a)}. Turn it on to keep going.`, "Open", "campaigns"]);
     for (const r of rows.filter((x) => x.eff === "SCHEDULED" || (x.on && x.start && Date.parse(x.start) > Date.now()))) todo.push([r.n + " is scheduled", "It goes live " + new Date(r.start).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + ". You can still change it."]);
-    if (a.p === "tt" && a.raw.balance && Number(a.raw.balance.available) === 0) todo.unshift(["Add money to TikTok", "TikTok will not show ads until this account has funds. Add them in TikTok Ads Manager, Billing."]);
+    { const tb = a.p === "tt" ? ttBilling(a.raw) : null; if (tb && tb.mode === "prepaid" && tb.empty) todo.unshift(["Top up your TikTok balance", "This is a prepaid account with no balance left, so TikTok will not show ads. Top up in TikTok Ads Manager, Billing."]); }
     if (a.p === "tt" && !(a.raw.pixels || []).length) todo.unshift(["Add a TikTok pixel", "Without it TikTok cannot count purchases from your website.", "Open", "pixels"]);
     if (a.p === "snap" && !(a.raw.pixels || []).length) todo.unshift(["Add a Snap pixel", "Without it Snapchat cannot count purchases from your website.", "Open", "pixels"]);
     if (!todo.length) todo.push(["Nothing needs you right now", "Your campaigns are running. Check back later."]);
     const ttPr = a.p === "tt" ? ((a.connection.profiles || []).filter((x) => x.org_id === a.id)).length : 0;
     const setup = a.p === "tt"
-      ? [[ttPr, "TikTok profile"], [(a.raw.pixels || []).length, "TikTok pixel"], [!!(a.raw.balance && Number(a.raw.balance.available) > 0), "Funds"]]
+      ? [[ttPr, "TikTok profile"], [(a.raw.pixels || []).length, "TikTok pixel"], [!(ttBilling(a.raw).mode === "prepaid" && ttBilling(a.raw).empty), "Billing"]]
       : a.p === "snap"
       ? [[(a.connection.profiles || []).length, "Public Profile"], [(a.raw.pixels || []).length, "Snap Pixel"], [!(a.raw.billing && (a.raw.billing.issues || []).length), "Billing"]]
       : [[true, "Billing"], [!!a.raw.fb_page_name, "Facebook Page"], [!!a.raw.ig_username, "Instagram"]];

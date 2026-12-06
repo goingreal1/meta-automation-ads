@@ -159,16 +159,16 @@
         const issues = [], tt = r.plat === "tt", cur = r.a.currency || "";
         if (r.c.status !== "active") issues.push("Disconnected");
         if (!r.profile || !r.pixel) issues.push("Needs setup");
-        if ((tt && r.funds === 0) || (!tt && r.note)) issues.push("Billing issue");
+        if (!tt && r.note) issues.push("Billing issue");
         if (tt && r.pixel && r.events === false) issues.push("No events");
         out.push({ plat: r.plat, name: r.a.name || PLAT[r.plat] + " ad account", sub: cur, issues,
           cells: [r.profile ? dot("ok", r.profile.name || r.profile.id) : dot("todo", "Not chosen"), r.pixel ? dot("ok", r.pixel.name || r.pixel.id) : dot("todo", "Not chosen"),
-            tt ? (r.funds == null ? '<span class="ac-plain">Not reported</span>' : `<span class="ac-plain">${escH(money(r.funds, cur))}</span>`) : (r.note ? dot("todo", "Attention") : dot("ok", "OK"))],
-          money: tt && r.funds != null ? { [cur || "?"]: r.funds } : null, manage: () => openPlatDrawer(r, reloadPlat) });
+            tt ? dot(ttBillOf(r).tone, ttBillOf(r).text) : (r.note ? dot("todo", "Attention") : dot("ok", "OK"))],
+          money: tt && r.funds != null && r.funds > 0 ? { [cur || "?"]: r.funds } : null, manage: () => openPlatDrawer(r, reloadPlat) });
       });
       return out;
     };
-    const COLS = { meta: ["Page", "Dataset", "Balance"], snap: ["Public profile", "Pixel", "Billing"], tt: ["Identity", "Pixel", "Balance"] };
+    const COLS = { meta: ["Page", "Dataset", "Balance"], snap: ["Public profile", "Pixel", "Billing"], tt: ["Identity", "Pixel", "Billing"] };
 
     const drawCards = () => {
       const conn = fb.conns.find((c) => c.media_buyer_id === fb.buyer);
@@ -431,6 +431,14 @@
   const PLAT = { meta: "Meta", tt: "TikTok", snap: "Snapchat" };
   const CUR = { NGN: "₦", USD: "$", GBP: "£", EUR: "€", GHS: "GH₵", KES: "KSh" };
   const money = (n, cur) => (CUR[cur] || (cur ? cur + " " : "")) + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  // What to say about how a TikTok ad account pays. Billing is information only: it never marks an account as not ready.
+  const ttBillOf = (r) => {
+    const b = r.bill || (window.bvTtBilling ? window.bvTtBilling(r.a) : { mode: "unknown", balance: r.funds }), cur = r.a.currency || "";
+    const bal = b.balance == null ? "" : money(b.balance, cur);
+    if (b.mode === "card") return { tone: "ok", text: "Card billing", title: "Card billing", sub: "TikTok charges your card as ads run, so the balance can show " + (bal || "zero") + "." };
+    if (b.mode === "prepaid") return b.empty ? { tone: "todo", text: "Balance empty", title: "Prepaid balance", sub: "Current balance " + bal + ". Top up in TikTok so ads keep showing." } : { tone: "ok", text: bal + " available", title: "Prepaid balance", sub: "Current balance " + bal + "." };
+    return { tone: "none", text: "Not reported", title: "Payment method", sub: "TikTok does not show how this account pays." + (bal ? " Current balance " + bal + "." : "") + " Check it in TikTok billing. Ads are not blocked either way." };
+  };
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.500 7.500"/></svg>';
   const plural = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
   const dot = (tone, text) => `<span class="pd-cell ${tone}"><i></i><span>${escH(text)}</span></span>`;
@@ -461,14 +469,14 @@
         return {
           a: r.a, name: r.a.name || PLAT[k] + " ad account", sub: r.a.currency || "", ready: r.configured,
           cells: [r.profile ? dot("ok", r.profile.name || r.profile.id) : dot("todo", "Not chosen"), r.pixel ? dot("ok", r.pixel.name || r.pixel.id) : dot("todo", "Not chosen"),
-            tt ? (r.funds > 0 ? dot("ok", money(r.funds, r.a.currency)) : dot("todo", "No funds yet")) : (r.note ? dot("todo", "Needs attention") : dot("ok", "OK"))],
-          flags: [!r.profile, !r.pixel, tt ? !(r.funds > 0) : !!r.note],
+            tt ? dot(ttBillOf(r).tone, ttBillOf(r).text) : (r.note ? dot("todo", "Needs attention") : dot("ok", "OK"))],
+          flags: [!r.profile, !r.pixel, tt ? !!(r.bill && r.bill.empty) : !!r.note],
           open: () => openPlatDrawer(r, reload),
         };
       });
       return {
         meta: { cols: ["Facebook Page", "Dataset", "WhatsApp"], rows: metaRows, count: [["need a Page", "needs a Page"], ["need a dataset", "needs a dataset"], null], third: true },
-        tt: { cols: ["Identity", "Pixel", "Balance"], rows: platRows("tt"), count: [["need an identity", "needs an identity"], ["need a pixel", "needs a pixel"], ["need funds", "needs funds"]] },
+        tt: { cols: ["Identity", "Pixel", "Billing"], rows: platRows("tt"), count: [["need an identity", "needs an identity"], ["need a pixel", "needs a pixel"], ["have an empty balance", "has an empty balance"]] },
         snap: { cols: ["Public profile", "Pixel", "Billing"], rows: platRows("snap"), count: [["need a profile", "needs a profile"], ["need a pixel", "needs a pixel"], ["need billing", "needs billing"]] },
       };
     };
@@ -518,8 +526,9 @@
     const name = PLAT[r.plat], tt = r.plat === "tt", pixels = r.a.pixels || [];
     const opts = (items, cur, ph) => `<option value="">${ph}</option>` + items.map((p) => `<option value="${escH(p.id)}" ${p.id === cur ? "selected" : ""}>${escH(p.name || p.id)}${p.active === false ? " (no events yet)" : ""}</option>`).join("");
     const sel = (key, items, cur, ph, label) => `<select class="pd-sel" data-sx="${key}" aria-label="${label}">${opts(items, cur && cur.id, items.length ? ph : "None found: press Refresh")}</select>`;
+    const tb = tt ? ttBillOf(r) : null;
     const billing = tt
-      ? stepHtml(3, r.funds > 0, "Balance", r.funds > 0 ? escH(money(r.funds, r.a.currency)) + " available" : "Add money in TikTok to run ads", r.funds > 0 ? "" : `<a class="sx-btn primary pd-link" href="${BILLING_URL.tt}" target="_blank" rel="noopener">Open TikTok billing</a>`)
+      ? stepHtml(3, tb.tone === "ok", tb.title, escH(tb.sub), tb.tone === "ok" ? "" : `<a class="sx-btn primary pd-link" href="${BILLING_URL.tt}" target="_blank" rel="noopener">Open TikTok billing</a>`)
       : stepHtml(3, !r.note, "Billing", r.note ? "Add a payment method in Snapchat" : "Payment method on file", r.note ? `<a class="sx-btn primary pd-link" href="${BILLING_URL.snap}" target="_blank" rel="noopener">Open Snapchat billing</a>` : "");
     wrap.innerHTML = `<aside class="sx-drawer" role="dialog" aria-modal="true" aria-labelledby="sxDrawerTitle">
       <div class="sx-drawer-h"><div><h2 id="sxDrawerTitle">${escH(r.a.name || name + " ad account")}</h2><small>${name} · ${escH(r.a.currency || "")}</small></div>
