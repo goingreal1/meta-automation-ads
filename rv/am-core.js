@@ -35,7 +35,7 @@
   };
   const ic = (k, c = "") => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
 
-  const S = { page: "overview", acct: null, range: "last7", level: "Campaigns", preset: "Performance", metric: "spend", menu: false, userMenu: false, detail: null, sel: new Set() };
+  const S = { page: "overview", acct: null, range: "last7", level: "Campaigns", preset: "All metrics", metric: "spend", menu: false, userMenu: false, detail: null, sel: new Set() };
   try { const p = localStorage.getItem("am_page"); if (p && TITLES[p]) S.page = p; const r = localStorage.getItem("am_range"); if (r && RANGES.some((x) => x[0] === r)) S.range = r; } catch (_) { /* private mode */ }
 
   const AM = { sb, SUPA_URL, ANON, DASH, S, RANGES, ic, esc, $, pages: {}, accounts: [], user: null, clickHandlers: [], changeHandlers: [] };

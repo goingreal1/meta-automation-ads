@@ -485,6 +485,8 @@ function summarize(j, days, tz) {
 
 // ---- Ads Manager (all campaigns, ad squads and ads of one Snapchat ad account, shaped like the Meta rows) ----
 const MGR_FIELD_TIERS = [
+  // checkout, video watching, shares and saves too; if Snapchat does not accept one of these names the call falls back to the set below
+  "impressions,swipes,spend,uniques,conversion_purchases,conversion_purchases_value,conversion_add_cart,conversion_page_views,conversion_view_content,conversion_sign_ups,conversion_start_checkout,video_views,view_completion,quartile_1,quartile_2,quartile_3,shares,saves",
   "impressions,swipes,spend,uniques,conversion_purchases,conversion_purchases_value,conversion_add_cart,conversion_page_views,conversion_view_content,conversion_sign_ups",
   "impressions,swipes,spend,uniques,conversion_purchases,conversion_purchases_value,conversion_add_cart",
   "impressions,swipes,spend",
@@ -512,6 +514,8 @@ function addStats(into, id, st) {
   m.spend += (st.spend || 0) / 1e6; m.impressions += st.impressions || 0; m.clicks += st.swipes || 0; m.reach = Math.max(m.reach, st.uniques || 0);
   m.purchases += st.conversion_purchases || 0; m.purchase_value += (st.conversion_purchases_value || 0) / 1e6; m.add_to_cart += st.conversion_add_cart || 0;
   m.page_views += st.conversion_page_views || 0; m.view_content += st.conversion_view_content || 0; m.sign_ups += st.conversion_sign_ups || 0;
+  m.initiate_checkout = (m.initiate_checkout || 0) + (st.conversion_start_checkout || 0); m.video_plays = (m.video_plays || 0) + (st.video_views || 0); m.video_thruplays = (m.video_thruplays || 0) + (st.view_completion || 0);
+  m.video_p25 = (m.video_p25 || 0) + (st.quartile_1 || 0); m.video_p50 = (m.video_p50 || 0) + (st.quartile_2 || 0); m.video_p75 = (m.video_p75 || 0) + (st.quartile_3 || 0); m.shares = (m.shares || 0) + (st.shares || 0); m.saves = (m.saves || 0) + (st.saves || 0);
   into.set(id, m);
 }
 function parseStats(j, fallbackId) {
@@ -546,6 +550,8 @@ function mgrRow(base, m, goal) {
   return { ...base, spend, impressions: m.impressions, reach: m.reach, clicks: m.clicks, ctr: m.impressions ? r2(m.clicks / m.impressions * 100) : 0, cpm: m.impressions ? r2(spend / m.impressions * 1000) : 0,
     frequency: m.reach ? r2(m.impressions / m.reach) : 0, purchases: m.purchases, cost_per_purchase: m.purchases ? r2(spend / m.purchases) : null, purchase_value: r2(m.purchase_value),
     landing_page_views: m.page_views, cost_per_landing_page_view: m.page_views ? r2(spend / m.page_views) : null, add_to_cart: m.add_to_cart, view_content: m.view_content, sign_ups: m.sign_ups,
+    initiate_checkout: m.initiate_checkout || 0, video_plays: m.video_plays || 0, video_thruplays: m.video_thruplays || 0, video_p25: m.video_p25 || 0, video_p50: m.video_p50 || 0, video_p75: m.video_p75 || 0, video_p100: m.video_p100 || 0,
+    reactions: m.reactions || 0, comments: m.comments || 0, shares: m.shares || 0, saves: m.saves || 0,
     results: r.results, result_label: r.label, cost_per_result: r.results ? r2(spend / r.results) : null };
 }
 
@@ -1136,6 +1142,8 @@ const routes = {
       list("/ad/get/", ["ad_id", "ad_name", "adgroup_id", "campaign_id", "operation_status", "secondary_status"]),
     ]);
     const TIERS = [
+      // plus video watching, likes, comments and shares; if TikTok does not accept one of these names the call falls back to the set below
+      ["spend", "impressions", "clicks", "reach", "complete_payment", "total_landing_page_view", "complete_payment_roas", "total_add_to_cart", "video_play_actions", "video_watched_6s", "video_views_p25", "video_views_p50", "video_views_p75", "video_views_p100", "likes", "comments", "shares"],
       ["spend", "impressions", "clicks", "reach", "complete_payment", "total_landing_page_view", "complete_payment_roas", "total_add_to_cart"],
       ["spend", "impressions", "clicks", "reach", "complete_payment", "total_landing_page_view"],
       ["spend", "impressions", "clicks", "reach"],
@@ -1149,7 +1157,8 @@ const routes = {
           const mp = new Map();
           for (const r of d.list || []) {
             const m = r.metrics || {}, n = (k) => Number(m[k]) || 0, spend = n("spend");
-            mp.set(String((r.dimensions || {})[dim]), { spend, impressions: n("impressions"), reach: n("reach"), clicks: n("clicks"), purchases: n("complete_payment"), purchase_value: n("complete_payment_roas") * spend, add_to_cart: n("total_add_to_cart"), page_views: n("total_landing_page_view"), view_content: 0, sign_ups: 0 });
+            mp.set(String((r.dimensions || {})[dim]), { spend, impressions: n("impressions"), reach: n("reach"), clicks: n("clicks"), purchases: n("complete_payment"), purchase_value: n("complete_payment_roas") * spend, add_to_cart: n("total_add_to_cart"), page_views: n("total_landing_page_view"), view_content: 0, sign_ups: 0,
+              video_plays: n("video_play_actions"), video_thruplays: n("video_watched_6s"), video_p25: n("video_views_p25"), video_p50: n("video_views_p50"), video_p75: n("video_views_p75"), video_p100: n("video_views_p100"), reactions: n("likes"), comments: n("comments"), shares: n("shares") });
           }
           return mp;
         } catch (e) { lastErr = e; }
