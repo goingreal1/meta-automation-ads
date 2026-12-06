@@ -6,21 +6,34 @@
   const money = (v, a, dec) => AM.money(v, a, dec), num = AM.num;
   const sum = (arr) => arr.reduce((x, y) => x + y, 0);
 
+  // Which numbers each view shows. "st" is the status pill. The first view lists the columns for each platform in that platform's own words.
   const PRESETS = {
-    Simple: ["spend", "res", "cpr", "pv", "roas"],
-    Performance: ["res", "cpr", "spend", "reach", "imp", "freq", "clk", "ctr", "pv", "cpv", "roas"],
-    "Website funnel": ["spend", "pv", "cpv", "vc", "atc", "cpa", "co", "pur", "cpp", "val", "roas"],
-    Delivery: ["bud", "spend", "reach", "imp", "freq", "cpm", "clk", "ctr"],
+    Performance: {
+      meta: ["st", "bud", "spend", "res", "cpr", "reach", "imp", "freq", "clk", "ctr", "cpm", "roas"],
+      snap: ["st", "bud", "spend", "imp", "clk", "ctr", "cpm", "reach", "freq", "pur", "cpp", "roas"],
+      tt: ["st", "bud", "spend", "imp", "clk", "ctr", "cpc", "cpm", "res", "cpr", "cvr", "roas"],
+    },
+    Sales: ["st", "spend", "pur", "cpp", "val", "roas"],
+    "Website funnel": ["st", "spend", "pv", "cpv", "vc", "atc", "cpa", "co", "pur", "cpp", "val", "roas"],
+    Delivery: ["st", "bud", "spend", "reach", "imp", "freq", "cpm", "clk", "ctr", "cpc"],
   };
-  const PRESET_NAMES = [["Simple", "Simple view"], ["Performance", "All performance"], ["Website funnel", "Website funnel"], ["Delivery", "Delivery"]];
-  const COL = { res: "Results", cpr: "Cost per result", spend: "Amount spent", reach: "Reach", imp: "Impressions", freq: "Frequency", pv: "Page views", cpv: "Cost per page view", roas: "ROAS", vc: "View content", atc: "Add to cart", cpa: "Cost per add to cart", co: "Checkout", pur: "Purchases", cpp: "Cost per purchase", val: "Purchase value", bud: "Budget", cpm: "CPM" };
-  const label = (k, a) => k === "clk" ? (a.p === "snap" ? "Swipes" : a.p === "tt" ? "Clicks" : "Link clicks") : k === "ctr" ? (a.p === "snap" ? "Swipe-up rate" : "CTR (link)") : COL[k];
+  const PRESET_NAMES = [["Performance", "Performance"], ["Sales", "Sales"], ["Website funnel", "Website funnel"], ["Delivery", "Delivery"]];
+  const colsFor = (a) => { const p = PRESETS[S.preset] || PRESETS.Performance; return Array.isArray(p) ? p : p[a.p] || p.meta; };
+  const COL = { st: "Status", res: "Results", cpr: "Cost per result", spend: "Amount spent", reach: "Reach", imp: "Impressions", freq: "Frequency", clk: "Clicks", ctr: "CTR", cpc: "CPC", cvr: "Conversion rate", pv: "Page views", cpv: "Cost per page view", roas: "ROAS", vc: "View content", atc: "Add to cart", cpa: "Cost per add to cart", co: "Checkout", pur: "Purchases", cpp: "Cost per purchase", val: "Purchase value", bud: "Budget", cpm: "CPM" };
+  // Each platform has its own words for the same number.
+  const SHAPE = {
+    meta: { st: "Delivery", clk: "Link clicks", ctr: "CTR (link)" },
+    snap: { spend: "Spend", clk: "Swipes", ctr: "Swipe-up rate", cpm: "eCPM", res: "Purchases", cpr: "Cost per purchase" },
+    tt: { spend: "Cost", res: "Conversions", cpr: "Cost per conversion" },
+  };
+  const label = (k, a) => (SHAPE[a.p] && SHAPE[a.p][k]) || COL[k];
 
   // ---------- turn a Meta or Snapchat row into one shape ----------
   function norm(r, kind, byId) {
     const eff = String(r.effective_status || r.status || "").toUpperCase();
     const parent = kind === "adset" ? byId.camp.get(r.campaign_id) : kind === "ad" ? (byId.set.get(r.adset_id) || byId.camp.get(r.campaign_id)) : null;
     return { id: r.id, kind, n: r.name || "(no name)", on: String(r.status || "").toUpperCase() === "ACTIVE", eff, parent: parent || "", rl: r.result_label || "",
+      cid: String(kind === "campaign" ? r.id : r.campaign_id || (kind === "ad" ? byId.setCamp.get(r.adset_id) : "") || ""), sid: String(kind === "adset" ? r.id : kind === "ad" ? r.adset_id || "" : ""),
       spend: +r.spend || 0, res: +r.results || 0, reach: +r.reach || 0, imp: +r.impressions || 0, clk: +r.clicks || 0, pv: +r.landing_page_views || 0, atc: +r.add_to_cart || 0, vc: +r.view_content || 0,
       co: +r.initiate_checkout || 0, pur: +r.purchases || 0, val: +r.purchase_value || 0, bud: r.daily_budget || 0, start: r.start_time || null, raw: r };
   }
@@ -55,7 +68,9 @@
       case "pur": return r.pur ? num(r.pur) : dash;
       case "cpp": return r.pur ? money(r.spend / r.pur, a, dd) : dash;
       case "val": return r.val ? money(r.val, a) : dash;
-      case "bud": return r.bud ? money(r.bud, a) : dash;
+      case "bud": return r.bud ? money(r.bud, a) + "<small>/day</small>" : dash;
+      case "cpc": return r.clk ? money(r.spend / r.clk, a, dd) : dash;
+      case "cvr": return r.clk && r.res ? (r.res / r.clk * 100).toFixed(2) + "%" : dash;
       case "cpm": return r.imp ? money(r.spend / r.imp * 1000, a, dd) : dash;
     }
     return dash;
@@ -72,7 +87,7 @@
   }
   function build(list) {
     const camp = new Map((list.campaigns || []).map((c) => [c.id, c.name])), set = new Map((list.adsets || []).map((c) => [c.id, c.name]));
-    const by = { camp, set };
+    const by = { camp, set, setCamp: new Map((list.adsets || []).map((c) => [c.id, c.campaign_id])) };
     return { campaigns: (list.campaigns || []).map((r) => norm(r, "campaign", by)), adsets: (list.adsets || []).map((r) => norm(r, "adset", by)), ads: (list.ads || []).map((r) => norm(r, "ad", by)) };
   }
   async function loadMeta(a) {
@@ -116,7 +131,7 @@
     if (key() === k) AM.draw();
   }
   AM.onPage = () => ensure(false);
-  AM.onAccount = () => ensure(false);
+  AM.onAccount = () => { sx = 0; ensure(false); };
   AM.onRange = () => ensure(false);
   const cur = () => store.get(key()) || {};
 
@@ -188,33 +203,70 @@
   };
 
   // ---------- Campaigns ----------
-  function levelRows(d) { return S.level === "Ad sets" ? d.adsets : S.level === "Ads" ? d.ads : d.campaigns; }
+  // One table per platform in its own words, a Metrics scroll bar for the full set of numbers, and tick boxes: tick campaigns and the Ad sets and Ads
+  // views show only what is inside them (tick ad sets to narrow the ads further).
+  const LEVELS = [["Campaigns", "campaigns", "campaign", "campaigns"], ["Ad sets", "adsets", "ad set", "ad sets"], ["Ads", "ads", "ad", "ads"]];
+  const levelKey = () => (LEVELS.find((l) => l[0] === S.level) || LEVELS[0])[1];
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  // What is inside the ticked rows: ad sets of the ticked campaigns, ads of the ticked ad sets (or, with no ad sets ticked, of the ticked campaigns).
+  function scope(d) {
+    const ticked = (rows) => new Set(rows.filter((r) => S.sel.has(r.id)).map((r) => r.id));
+    const selC = ticked(d.campaigns);
+    const adsets = selC.size ? d.adsets.filter((r) => selC.has(r.cid)) : d.adsets;
+    const selS = ticked(adsets);
+    const ads = selS.size ? d.ads.filter((r) => selS.has(r.sid)) : selC.size ? d.ads.filter((r) => selC.has(r.cid)) : d.ads;
+    return { campaigns: d.campaigns, adsets, ads, selC, selS, selA: ticked(ads) };
+  }
+  function prune(d) { const sc = scope(d); S.sel = new Set([...sc.selC, ...sc.selS, ...sc.selA]); }
+  const subOf = (r, a) => { const st = stText(r, a); return r.kind !== "campaign" && r.parent ? r.parent : st[0] === "Active" ? "Running" : st[2]; };
+  const ck = (on, attr, part) => `<button type="button" class="ck${on ? " on" : part ? " part" : ""}" ${attr} role="checkbox" aria-checked="${on ? "true" : part ? "mixed" : "false"}"><svg viewBox="0 0 16 16" aria-hidden="true">${part && !on ? '<path d="M4 8h8"/>' : '<path d="M3.5 8.5l3 3 6-7"/>'}</svg></button>`;
+  const pill = (r, a) => { const st = stText(r, a); return `<span class="pl ${st[1]}">${st[0]}</span>`; };
+  const budSum = (rows) => rows.filter((r) => r.on).reduce((x, r) => x + (r.bud || 0), 0);
+
   AM.pages.campaigns = function () {
     const a = AM.acct(); if (!a) return emptyState();
     const c = cur(); if (c.err && !c.d) return errorState(c); if (!c.d) return loadingState();
-    const d = c.d, q = (S.q || "").toLowerCase();
-    const rows = levelRows(d).filter((r) => !q || r.n.toLowerCase().includes(q) || String(r.id).includes(q)), t = totals(rows);
-    const cols = PRESETS[S.preset] || PRESETS.Simple, narrow = window.innerWidth <= 860, one = S.level.replace(/s$/, "");
-    const rowName = (r) => { const st = stText(r, a); return `<div class="nm4"><button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)} ${r.on ? "off" : "on"}"${S.busy && S.busy.has(r.id) ? " disabled" : ""}></button><div><b>${esc(r.n)}</b><span class="s"><span class="stt ${st[1]}">${st[0]}</span> · ${esc(r.parent && S.level !== "Campaigns" ? r.parent : st[2])}</span></div></div>`; };
-    const body = !rows.length ? `<div class="card pad"><p class="hint" style="margin:0">${q ? "Nothing matches that search." : `No ${S.level.toLowerCase()} in this ad account yet.`}</p></div>` : narrow
-      ? `<div class="cards5">${rows.map((r) => { const st = stText(r, a); return `<div class="c5" data-open="${esc(r.id)}"><div class="nm4"><button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)}"></button><div style="flex:1;min-width:0"><b>${esc(r.n)}</b><span class="s"><span class="stt ${st[1]}">${st[0]}</span> · ${esc(st[2])}</span></div></div><div class="mini3"><div><small>Spent</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(r.rl || "Results")}</small><b>${mval("res", r, a)}</b></div><div><small>ROAS</small><b>${mval("roas", r, a)}</b></div></div></div>`; }).join("")}</div>`
-      : `<div class="tw4"><table class="t4"><thead><tr><th class="l n">${one}</th>${cols.map((k) => `<th>${label(k, a)}</th>`).join("")}</tr></thead><tbody>
-        ${rows.map((r) => `<tr class="row" data-open="${esc(r.id)}"><td class="l n">${rowName(r)}</td>${cols.map((k) => `<td>${mval(k, r, a)}</td>`).join("")}</tr>`).join("")}</tbody>
-        <tfoot><tr><td class="l n">Total</td>${cols.map((k) => `<td>${k === "bud" ? "" : mval(k, t, a)}</td>`).join("")}</tr></tfoot></table></div>`;
+    const d = c.d, sc = scope(d), q = (S.q || "").toLowerCase(), lv = levelKey(), L = LEVELS.find((l) => l[1] === lv);
+    const rows = sc[lv].filter((r) => !q || r.n.toLowerCase().includes(q) || String(r.id).includes(q));
+    const here = rows.filter((r) => S.sel.has(r.id)), sumRows = here.length ? here : rows, t = totals(sumRows);
+    const cols = colsFor(a), narrow = window.innerWidth <= 860;
+    const nSel = S.sel.size;
+    // what this view is limited to
+    const lim = lv === "adsets" && sc.selC.size ? "in " + plural(sc.selC.size, "campaign", "campaigns")
+      : lv === "ads" && sc.selS.size ? "in " + plural(sc.selS.size, "ad set", "ad sets") : lv === "ads" && sc.selC.size ? "in " + plural(sc.selC.size, "campaign", "campaigns") : "";
+    const hereN = lv === "campaigns" ? sc.selC.size : lv === "adsets" ? sc.selS.size : sc.selA.size;
+    const picked = [sc.selC.size ? plural(sc.selC.size, "campaign", "campaigns") : "", sc.selS.size ? plural(sc.selS.size, "ad set", "ad sets") : "", sc.selA.size ? plural(sc.selA.size, "ad", "ads") : ""].filter(Boolean).join(" · ");
+    const said = [lim ? `Showing ${L[3]} <b>${lim}</b>` : "", hereN ? `<b>${plural(hereN, L[2], L[3])}</b> ticked` : ""].filter(Boolean);
+    const fbar = nSel || lim ? `<div class="fbar"><span class="fb-t">${said.length ? said.join(" · ") : `<b>${picked}</b> ticked`}</span>
+      ${sc.selC.size && lv !== "adsets" ? `<button type="button" class="btn sm" data-view="adsets">View ad sets</button>` : ""}${(sc.selC.size || sc.selS.size) && lv !== "ads" ? `<button type="button" class="btn sm" data-view="ads">View ads</button>` : ""}${nSel ? `<button type="button" class="btn sm ghost" data-clr>Clear</button>` : ""}</div>` : "";
+    const rowName = (r) => { const st = stText(r, a); return `<div class="nm4">${ck(S.sel.has(r.id), `data-s="${esc(r.id)}" aria-label="Tick ${esc(r.n)}"`)}<button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)} ${r.on ? "off" : "on"}"${S.busy && S.busy.has(r.id) ? " disabled" : ""}></button><div class="nmt"><b title="${esc(r.n)}">${esc(r.n)}</b><span class="s">${esc(subOf(r, a))}</span></div></div>`; };
+    const cell = (k, r) => k === "st" ? `<td class="l">${pill(r, a)}</td>` : `<td>${mval(k, r, a)}</td>`;
+    const empty = `<div class="card pad"><p class="hint" style="margin:0">${q ? "Nothing matches that search." : lim ? `No ${L[3]} ${lim}.` : `No ${L[3]} in this ad account yet.`}</p></div>`;
+    const allOn = rows.length && here.length === rows.length, someOn = here.length && !allOn;
+    const body = !rows.length ? empty : narrow
+      ? `<div class="cards5">${rows.map((r) => { const st = stText(r, a); return `<div class="c5${S.sel.has(r.id) ? " sel" : ""}" data-open="${esc(r.id)}"><div class="nm4">${ck(S.sel.has(r.id), `data-s="${esc(r.id)}" aria-label="Tick ${esc(r.n)}"`)}<button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)}"></button><div style="flex:1;min-width:0"><b>${esc(r.n)}</b><span class="s"><span class="pl ${st[1]}">${st[0]}</span></span></div></div><div class="mini3"><div><small>${esc(label("spend", a))}</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(label("res", a))}</small><b>${mval("res", r, a)}</b></div><div><small>ROAS</small><b>${mval("roas", r, a)}</b></div></div></div>`; }).join("")}</div>`
+      : `<div class="cp-card">
+        <div class="mbar"><button type="button" class="mb-btn" data-sc="-1" aria-label="Scroll the numbers left"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><span class="mb-l">Metrics</span>
+          <div class="mb-track" aria-hidden="true"><div class="mb-thumb"><i></i></div></div><button type="button" class="mb-btn" data-sc="1" aria-label="Scroll the numbers right"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
+        <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh">${ck(allOn, "data-sall", someOn)}<span>${L[2][0].toUpperCase() + L[2].slice(1)}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : ""}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>
+        ${rows.map((r) => `<tr class="row${S.sel.has(r.id) ? " sel" : ""}" data-open="${esc(r.id)}"><td class="n">${rowName(r)}</td>${cols.map((k) => cell(k, r)).join("")}</tr>`).join("")}<tr class="fill"><td colspan="${cols.length + 1}"></td></tr></tbody>
+        <tfoot><tr><td class="n">Total · ${here.length ? plural(here.length, "selected", "selected") : plural(rows.length, L[2], L[3])}</td>${cols.map((k) => k === "st" ? "<td></td>" : k === "bud" ? `<td>${budSum(sumRows) ? money(budSum(sumRows), a) + "<small>/day</small>" : "—"}</td>` : `<td>${mval(k, t, a)}</td>`).join("")}</tr></tfoot></table></div>
+        <div class="cp-foot"><span>${esc(a.plat)} metrics · ${cols.length} columns</span><span>Money in the account's own currency (${esc(a.cur.trim())})</span></div></div>`;
     const open = S.detail ? [...d.campaigns, ...d.adsets, ...d.ads].find((r) => r.id === S.detail) : null;
+    const tab = (l) => { const n = sc[l[1]].length, k = l[1] === "campaigns" ? sc.selC.size : l[1] === "adsets" ? sc.selS.size : sc.selA.size; return `<button class="${S.level === l[0] ? "on" : ""}" data-l="${l[0]}">${l[0]}<i>${n}</i>${k ? `<em>${k}</em>` : ""}</button>`; };
     return `${d.stale ? `<div class="note">Showing saved numbers. Meta did not answer just now. ${esc(d.staleWhy)}</div>` : ""}${d.statsError ? `<div class="note">${esc(a.plat)} would not give the numbers just now (${esc(d.statsError)}). Names and on/off status are still live.</div>` : ""}
-    <div class="bar4"><div class="seg5">${["Campaigns", "Ad sets", "Ads"].map((l) => `<button class="${S.level === l ? "on" : ""}" data-l="${l}">${l}</button>`).join("")}</div><span class="sp"></span>
-     <input class="search" id="amq" placeholder="Search" aria-label="Search" value="${esc(S.q || "")}" style="min-width:160px">
-     <select class="sel-s" id="pre" aria-label="Numbers to show">${PRESET_NAMES.map((p) => `<option value="${p[0]}"${p[0] === S.preset ? " selected" : ""}>${p[1]}</option>`).join("")}</select></div>
-    ${body}
-    <div class="hint">Tap a row for every number. Money is in this account's own currency (${esc(a.curName)}, ${esc(a.cur.trim())}).${c.loading ? " Refreshing…" : ""}${d.note ? " " + esc(d.note) : ""}</div>
+    <div class="bar4"><div class="seg5">${LEVELS.map(tab).join("")}</div><span class="sp"></span>
+     <label class="srch"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg><input id="amq" placeholder="Search" aria-label="Search" value="${esc(S.q || "")}" autocomplete="off"></label>
+     <label class="pre"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><select id="pre" aria-label="Numbers to show">${PRESET_NAMES.map((p) => `<option value="${p[0]}"${p[0] === S.preset ? " selected" : ""}>${p[1]}</option>`).join("")}</select><svg class="chv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label></div>
+    ${fbar}${body}
+    <div class="hint">Tap a row for every number. Tick rows to see only what is inside them.${c.loading ? " Refreshing…" : ""}${d.note ? " " + esc(d.note) : ""}</div>
     ${open ? drawer(open, a) : ""}`;
   };
   function drawer(r, a) {
     const st = stText(r, a), g = (title, ks) => `<div class="dg"><h4>${title}</h4>${ks.map((k) => `<div class="r"><span>${label(k, a)}</span><b>${mval(k, r, a)}</b></div>`).join("")}</div>`;
     return `<div class="ov4" data-dclose></div><aside class="drawer" role="dialog" aria-label="${esc(r.n)}"><div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><h2>${esc(r.n)}</h2><div class="hint" style="margin-top:4px"><span class="stt ${st[1]}">${st[0]}</span> · ${esc(st[2])}</div></div><button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch on or off" style="margin-top:6px"></button><button class="xbtn" data-dclose aria-label="Close">×</button></div>
     <div class="dgrid"><div><small>Spent</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(r.rl || "Results")}</small><b>${mval("res", r, a)}</b></div><div><small>Cost per result</small><b>${mval("cpr", r, a)}</b></div></div>
-    ${g("People", ["reach", "imp", "freq"])}${g("Clicks", ["clk", "ctr", "cpm"])}${g("On your website", ["pv", "cpv", "vc", "atc", "co"])}${g("Sales", ["pur", "cpp", "val", "roas"])}
+    ${g("People", ["reach", "imp", "freq"])}${g("Clicks", ["clk", "ctr", "cpc", "cpm"])}${g("On your website", ["pv", "cpv", "vc", "atc", "co"])}${g("Sales", ["pur", "cpp", "val", "roas"])}
     <div style="display:flex;gap:8px;margin-top:22px"><a class="btn" style="flex:1;justify-content:center" href="${AM.DASH}" data-dash="1">Edit in Revora</a></div></aside>`;
   }
 
@@ -239,6 +291,15 @@
     const t = e.target;
     if (t.closest("[data-dclose]")) { S.detail = null; AM.draw(); return true; }
     const sw = t.closest("[data-t]"); if (sw) { e.stopPropagation(); toggle(sw.dataset.t); return true; }
+    const sk = t.closest("[data-s]"); if (sk) { e.stopPropagation(); S.sel.has(sk.dataset.s) ? S.sel.delete(sk.dataset.s) : S.sel.add(sk.dataset.s); const c = cur(); if (c.d) prune(c.d); AM.draw(); return true; }
+    if (t.closest("[data-sall]")) {
+      const c = cur(); if (!c.d) return true; const sc = scope(c.d), q = (S.q || "").toLowerCase();
+      const rows = sc[levelKey()].filter((r) => !q || r.n.toLowerCase().includes(q) || String(r.id).includes(q)), all = rows.length && rows.every((r) => S.sel.has(r.id));
+      rows.forEach((r) => (all ? S.sel.delete(r.id) : S.sel.add(r.id))); prune(c.d); AM.draw(); return true;
+    }
+    const vw = t.closest("[data-view]"); if (vw) { S.level = vw.dataset.view === "ads" ? "Ads" : "Ad sets"; S.detail = null; AM.draw(); return true; }
+    if (t.closest("[data-clr]")) { S.sel.clear(); AM.draw(); return true; }
+    const sg = t.closest("[data-sc]"); if (sg) { const tw = document.querySelector(".tw5"); if (tw) tw.scrollBy({ left: +sg.dataset.sc * Math.max(240, (tw.clientWidth - 340) * 0.8), behavior: "smooth" }); return true; }
     const o = t.closest("[data-open]"); if (o) { S.detail = o.dataset.open; AM.draw(); return true; }
     const m = t.closest("[data-m]"); if (m) { S.metric = m.dataset.m; AM.draw(); return true; }
     const l = t.closest("[data-l]"); if (l) { S.level = l.dataset.l; S.detail = null; AM.draw(); return true; }
@@ -246,7 +307,7 @@
     return false;
   });
   AM.onChange((e) => {
-    if (e.target.id === "pre") { S.preset = e.target.value; AM.draw(); return true; }
+    if (e.target.id === "pre") { S.preset = e.target.value; sx = 0; AM.draw(); return true; }
     return false;
   });
   document.addEventListener("input", (e) => {
@@ -254,5 +315,28 @@
     S.q = e.target.value; const pos = e.target.selectionStart; AM.draw();
     const el = document.getElementById("amq"); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { /* ignore */ } }
   });
+  // ---------- the Metrics scroll bar (a thumb that follows the table sideways; drag it, tap the arrows, or tap the track) ----------
+  let sx = 0;
+  function mountScroll() {
+    const tw = document.querySelector(".tw5"), bar = document.querySelector(".mbar"); if (!tw || !bar) return;
+    const track = bar.querySelector(".mb-track"), thumb = bar.querySelector(".mb-thumb");
+    const upd = () => {
+      const sw = tw.scrollWidth, cw = tw.clientWidth, over = sw > cw + 1; bar.classList.toggle("nov", !over);
+      const tr = track.clientWidth, w = over ? Math.max(56, tr * cw / sw) : tr, max = tr - w;
+      thumb.style.width = w + "px"; thumb.style.transform = "translateX(" + (over ? tw.scrollLeft / (sw - cw) * max : 0) + "px)";
+      tw.classList.toggle("sx", tw.scrollLeft > 2); sx = tw.scrollLeft;
+      const b = bar.querySelectorAll(".mb-btn"); b[0].disabled = tw.scrollLeft <= 2; b[1].disabled = tw.scrollLeft >= sw - cw - 2;
+    };
+    tw.scrollLeft = sx; tw.addEventListener("scroll", upd, { passive: true }); upd();
+    let drag = null;
+    thumb.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, l: tw.scrollLeft }; thumb.setPointerCapture(e.pointerId); thumb.classList.add("on"); e.preventDefault(); });
+    thumb.addEventListener("pointermove", (e) => { if (!drag) return; const sw = tw.scrollWidth, cw = tw.clientWidth, max = track.clientWidth - thumb.offsetWidth; if (max > 0) tw.scrollLeft = drag.l + (e.clientX - drag.x) * (sw - cw) / max; });
+    const end = () => { drag = null; thumb.classList.remove("on"); };
+    thumb.addEventListener("pointerup", end); thumb.addEventListener("pointercancel", end);
+    track.addEventListener("click", (e) => { if (e.target !== track) return; const r = track.getBoundingClientRect(), max = track.clientWidth - thumb.offsetWidth; if (max > 0) tw.scrollTo({ left: (e.clientX - r.left - thumb.offsetWidth / 2) / max * (tw.scrollWidth - tw.clientWidth), behavior: "smooth" }); });
+  }
+  const prevAfter = AM.afterDraw;
+  AM.afterDraw = () => { if (prevAfter) prevAfter(); mountScroll(); };
+  window.addEventListener("resize", () => { const t = document.querySelector(".tw5"); if (t) t.dispatchEvent(new Event("scroll")); });
   window.AMPages = { mval, stText, totals, label, store, ensure };
 })();
