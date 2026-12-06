@@ -89,7 +89,7 @@
       ]
     },
     {
-      "source": "/rv/(am[a-z0-9-]*[.](js|css))",
+      "source": "/rv/am(.*)",
       "headers": [
         {
           "key": "Cache-Control",
