@@ -65,7 +65,7 @@
   // ---------- accounts (Meta from ad_accounts, Snapchat from platform_connections) ----------
   async function loadAccounts() {
     const [m, sn] = await Promise.all([
-      sb.from("ad_accounts").select("id,nickname,status,meta_ad_account_id,fb_page_name,ig_username,billing_mode").eq("status", "active").order("nickname"),
+      sb.from("ad_accounts").select("id,nickname,status,meta_ad_account_id,fb_page_name,fb_page_id,ig_username,billing_mode,meta_pixel_id").eq("status", "active").order("nickname"),
       sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,capi_mode,capi_last_event_at,capi_sent_count").eq("platform", "snapchat").eq("status", "active"),
     ]);
     const out = [];
