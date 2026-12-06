@@ -1023,6 +1023,46 @@ const routes = {
     }
   },
 
+  // Build-machine only. Proves Revora can build on TikTok without spending: makes ONE campaign that is switched off (TikTok never delivers a switched-off
+  // campaign) or, with action "delete", removes the campaign it made. Stage "adgroup" also tries a switched-off ad group under it, to learn what TikTok
+  // wants. Nothing here can run an ad or use money. The campaign name always starts with "Revora test".
+  async "/tiktok/test_campaign"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const token = await ttTokenFor(c.id);
+    const acct = (c.ad_accounts || []).find((a) => a.id === String(b.advertiser_id || c.default_ad_account_id));
+    if (!acct) return reply(404, { error: "That ad account is not on this connection." });
+    const advertiser_id = acct.id;
+    const step = async (label, fn) => { try { return { step: label, ok: true, data: await fn() }; } catch (e) { return { step: label, ok: false, error: String(e.message || e).slice(0, 300) }; } };
+    if (b.action === "delete") {
+      const ids = (Array.isArray(b.campaign_ids) ? b.campaign_ids : [b.campaign_id]).map(String).filter(Boolean);
+      const mine = (await ttCall("GET", "/campaign/get/", token, { query: { advertiser_id, filtering: { campaign_ids: ids }, fields: ["campaign_id", "campaign_name"] } })).list || [];
+      const ok = mine.filter((x) => /^Revora test/.test(x.campaign_name || "")).map((x) => String(x.campaign_id));
+      if (!ok.length) return reply(200, { ok: true, deleted: [], note: "Nothing named Revora test was found for those ids." });
+      return reply(200, await step("delete", () => ttCall("POST", "/campaign/status/update/", token, { body: { advertiser_id, campaign_ids: ok, operation_status: "DELETE" } })));
+    }
+    const out = [];
+    const camp = await step("campaign", async () => {
+      const r = await ttCall("POST", "/campaign/create/", token, { body: { advertiser_id, campaign_name: "Revora test (switched off)", objective_type: "WEB_CONVERSIONS", budget_mode: "BUDGET_MODE_INFINITE", operation_status: "DISABLE" } });
+      return { campaign_id: String(r.campaign_id || ""), ...r };
+    });
+    out.push(camp);
+    if (camp.ok && b.stage === "adgroup") {
+      const pixel = (acct.pixels || []).find((x) => x.id === c.default_pixel_id) || (acct.pixels || [])[0];
+      const regions = await step("regions", async () => (await ttCall("GET", "/tool/region/", token, { query: { advertiser_id, placements: ["PLACEMENT_TIKTOK"], objective_type: "WEB_CONVERSIONS" } })).region_info || []);
+      out.push({ step: "regions", ok: regions.ok, nigeria: regions.ok ? (regions.data || []).filter((r) => /nigeria/i.test(r.name || "")).slice(0, 3) : undefined, error: regions.error });
+      const ng = regions.ok ? (regions.data || []).find((r) => /^nigeria$/i.test(r.name || "") || r.location_id === "2328926") : null;
+      const start = new Date(Date.now() + 86400000).toISOString().replace("T", " ").slice(0, 19);
+      out.push(await step("adgroup", () => ttCall("POST", "/adgroup/create/", token, { body: {
+        advertiser_id, campaign_id: camp.data.campaign_id, adgroup_name: "Revora test ad group (switched off)", promotion_type: "WEBSITE", placement_type: "PLACEMENT_TYPE_NORMAL",
+        placements: ["PLACEMENT_TIKTOK"], location_ids: [ng ? ng.location_id : "2328926"], budget_mode: "BUDGET_MODE_DAY", budget: Number(b.budget) || 5000,
+        schedule_type: "SCHEDULE_FROM_NOW", schedule_start_time: start, optimization_goal: "CONVERT", pixel_id: pixel ? pixel.id : undefined, optimization_event: "SHOPPING",
+        billing_event: "OCPM", bid_type: "BID_TYPE_NO_BID", pacing: "PACING_MODE_SMOOTH", operation_status: "DISABLE",
+      } })));
+    }
+    return reply(200, { ok: out.every((x) => x.ok !== false), advertiser: { id: advertiser_id, name: acct.name }, results: out });
+  },
+
   // Read-only check of what the saved TikTok login can reach, per ad account: details and balance, pixels, identities (the page a TikTok ad runs as),
   // campaigns, last 7 days of results, media library, audiences and the Business Center assets. Nothing is created or changed.
   // Each lookup reports its own answer from TikTok, so one missing permission shows up clearly. Never returns tokens.
@@ -1083,7 +1123,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/tiktok/test_campaign")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
