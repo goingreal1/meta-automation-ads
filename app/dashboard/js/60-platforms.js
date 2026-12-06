@@ -23,7 +23,7 @@
   // Opens Ads Manager (its own web address) in a new tab, already signed in. The tab is opened first (a tap is needed to be allowed to open it),
   // then pointed at Ads Manager with a one-time code that it swaps for its own session. If anything fails, the tab still opens and shows the log in page.
   window.bvOpenAdsManager = async function () {
-    const AM_URL = "https://ads-manager.revoracrm.app/";
+    const AM_URL = location.origin + "/ads-manager"; // same address as the dashboard, so it always loads (ads-manager.revoracrm.app also works)
     const w = window.open("about:blank", "_blank");
     try {
       const j = await call("auth/handoff", {});
