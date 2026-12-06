@@ -35,11 +35,20 @@
   };
   const ic = (k, c = "") => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
 
-  const S = { page: "overview", acct: null, range: "last7", level: "Campaigns", preset: "Simple", metric: "spend", menu: false, userMenu: false, detail: null, sel: new Set() };
+  const S = { page: "overview", acct: null, range: "last7", level: "Campaigns", preset: "Performance", metric: "spend", menu: false, userMenu: false, detail: null, sel: new Set() };
   try { const p = localStorage.getItem("am_page"); if (p && TITLES[p]) S.page = p; const r = localStorage.getItem("am_range"); if (r && RANGES.some((x) => x[0] === r)) S.range = r; } catch (_) { /* private mode */ }
 
   const AM = { sb, SUPA_URL, ANON, DASH, S, RANGES, ic, esc, $, pages: {}, accounts: [], user: null, clickHandlers: [], changeHandlers: [] };
   window.AM = AM;
+
+
+  // Platform logos (marks on their brand colours), used in the account picker.
+  const LOGO = {
+    meta: ["#1877f2", '<path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 12c1.5-2.3 2.9-4 4.7-4 2 0 3.3 1.8 3.3 4s-1.3 4-3.3 4c-1.8 0-3.2-1.7-4.7-4zm0 0c-1.5-2.3-2.9-4-4.7-4C5.3 8 4 9.8 4 12s1.3 4 3.3 4c1.8 0 3.2-1.7 4.7-4z"/>'],
+    tt: ["#000", '<path fill="#25f4ee" d="M16.1 3.4h-2.8v12.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .5 0 .8.1V10a5.3 5.3 0 1 0 4.5 5.3V9a6.6 6.6 0 0 0 3.8 1.2V7.4a3.9 3.9 0 0 1-3.8-4z" transform="translate(-.7 .6)"/><path fill="#fe2c55" d="M16.1 3.4h-2.8v12.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .5 0 .8.1V10a5.3 5.3 0 1 0 4.5 5.3V9a6.6 6.6 0 0 0 3.8 1.2V7.4a3.9 3.9 0 0 1-3.8-4z" transform="translate(.7 -.6)"/><path fill="#fff" d="M16.1 3.4h-2.8v12.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .5 0 .8.1V10a5.3 5.3 0 1 0 4.5 5.3V9a6.6 6.6 0 0 0 3.8 1.2V7.4a3.9 3.9 0 0 1-3.8-4z"/>'],
+    snap: ["#fffc00", '<path fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round" d="M12 3.6c-2.5 0-4.2 1.9-4.2 4.4v2c-.6.3-1.3.4-1.9.4.4.9 1.3 1.3 2.1 1.5-.5 1.5-1.5 2.3-2.9 2.6.8.5 1.8.5 2.6.7.3.5.6 1.1 1.2 1.1.8 0 1.4-.7 3.1-.7s2.3.7 3.1.7c.6 0 .9-.6 1.2-1.1.8-.2 1.8-.2 2.6-.7-1.4-.3-2.4-1.1-2.9-2.6.8-.2 1.7-.6 2.1-1.5-.6 0-1.3-.1-1.9-.4V8c0-2.5-1.7-4.4-4.2-4.4z"/>'],
+  };
+  AM.logo = (p, px) => { const l = LOGO[p] || LOGO.meta, n = px || 28; return `<span class="lg" style="width:${n}px;height:${n}px;border-radius:${Math.round(n * 0.3)}px;background:${l[0]}" aria-hidden="true"><svg viewBox="0 0 24 24" width="${Math.round(n * 0.74)}" height="${Math.round(n * 0.74)}">${l[1]}</svg></span>`; };
 
   // ---------- money and numbers ----------
   AM.currencyInfo = (code) => { const c = String(code || "NGN").toUpperCase(); return { code: c, cur: SYMBOL[c] || c + " ", curName: CUR_NAME[c] || c, dec: c === "NGN" || c === "KES" ? 0 : 2 }; };
@@ -101,20 +110,26 @@
       NAV.map((n) => `<button class="it${S.page === n[0] ? " on" : ""}" data-p="${n[0]}">${ic(n[1])}<span class="lbl">${wide ? n[2] : n[3]}</span></button>`).join("") +
       `<div class="grow"></div><a class="ext" href="${DASH}" data-dash="1">${ic("set")}Revora dashboard</a>`;
   }
+  // Today / 7 days / 30 days / Lifetime as one switch (Campaigns). An older saved choice (Yesterday, Last 3 days) still shows, as its own active segment.
+  function rangeSeg() {
+    const base = [["today", "Today"], ["last7", "7 days"], ["last30", "30 days"], ["lifetime", "Lifetime"]];
+    if (!base.some((x) => x[0] === S.range)) base.splice(1, 0, [S.range, (RANGES.find((r) => r[0] === S.range) || [0, S.range])[1]]);
+    return `<div class="seg6" role="group" aria-label="Date range">${base.map((r) => `<button type="button" class="${r[0] === S.range ? "on" : ""}" data-rng="${r[0]}" aria-pressed="${r[0] === S.range}">${r[1]}</button>`).join("")}</div>`;
+  }
   function drawTop() {
     const a = AM.acct();
     const metas = AM.accounts.filter((x) => x.p === "meta"), snaps = AM.accounts.filter((x) => x.p === "snap"), tts = AM.accounts.filter((x) => x.p === "tt");
-    const item = (x) => `<button data-a="${esc(x.key)}" class="${x.key === S.acct ? "sel" : ""}"><span class="pd ${x.p}">${x.letter}</span><span class="nm"><b>${esc(x.name)}</b><span>${esc(x.cur.trim())} ${esc(x.curName)}</span></span></button>`;
+    const item = (x) => `<button data-a="${esc(x.key)}" class="${x.key === S.acct ? "sel" : ""}">${AM.logo(x.p, 30)}<span class="nm"><b>${esc(x.name)}</b><span>${esc(x.cur.trim())} ${esc(x.curName)}</span></span></button>`;
     const initial = esc((AM.user?.name || AM.user?.email || "R").trim().charAt(0).toUpperCase());
     $("#top").innerHTML = `<h1>${esc(TITLES[S.page])}</h1>
-    <div class="acct"><button id="acctBtn" aria-haspopup="listbox" aria-expanded="${S.menu}">${a ? `<span class="pd ${a.p}">${a.letter}</span><span class="nm"><b>${esc(a.name)}</b><span>${esc(a.plat)} · ${esc(a.curName)} (${esc(a.cur.trim())})</span></span>` : `<span class="nm"><b>No ad account yet</b><span>Connect one in the Revora dashboard</span></span>`}${ic("chev")}</button>
+    <div class="acct"><button id="acctBtn" aria-haspopup="listbox" aria-expanded="${S.menu}">${a ? `${AM.logo(a.p, 30)}<span class="nm"><b>${esc(a.name)}</b><span>${esc(a.plat)} · ${esc(a.curName)} (${esc(a.cur.trim())})</span></span>` : `<span class="nm"><b>No ad account yet</b><span>Connect one in the Revora dashboard</span></span>`}${ic("chev")}</button>
      ${S.menu ? `<div class="menu" role="listbox">
       ${metas.length ? `<h6>Meta</h6>${metas.map(item).join("")}` : ""}
       ${snaps.length ? `<h6>Snapchat</h6>${snaps.map(item).join("")}` : ""}
-      <h6>TikTok</h6>${tts.length ? tts.map(item).join("") : `<button class="dis" disabled><span class="pd tt">T</span><span class="nm"><b>Not connected</b><span>Connect TikTok in the Revora dashboard</span></span></button>`}
+      <h6>TikTok</h6>${tts.length ? tts.map(item).join("") : `<button class="dis" disabled>${AM.logo("tt", 30)}<span class="nm"><b>Not connected</b><span>Connect TikTok in the Revora dashboard</span></span></button>`}
       <h6>Link another</h6><a class="menu-link" href="${DASH}" data-dash="1">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
     <span class="sp"></span>
-    <select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>
+    ${S.page === "campaigns" ? rangeSeg() : `<select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>`}
     <button type="button" class="btn pri" data-create title="Set up a new campaign">${ic("plus")}<span class="hide-m">Create</span></button>
     <div class="acct" style="position:relative"><button class="avatar" id="userBtn" aria-label="Your account" aria-haspopup="menu" style="border:0">${initial}</button>
      ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" data-dash="1"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;
@@ -123,6 +138,7 @@
     if (AM.view !== "app") return;
     drawNav(); drawTop();
     const fn = AM.pages[S.page];
+    $("#page").dataset.pg = S.page;
     $("#page").innerHTML = fn ? fn() : `<p class="hint">Coming up.</p>`;
     if (AM.afterDraw) AM.afterDraw();
   };
@@ -183,6 +199,7 @@
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("[data-signout]")) { e.preventDefault(); AM.signOut(); return; }
+    const rg = t.closest("[data-rng]"); if (rg) { S.range = rg.dataset.rng; try { localStorage.setItem("am_range", S.range); } catch (_) { /* ignore */ } AM.draw(); if (AM.onRange) AM.onRange(); return; }
     if (t.closest("[data-create]")) { e.preventDefault(); AM.create(); return; }
     if (t.closest("a[data-dash]")) { e.preventDefault(); AM.openDash(); return; }
     if (t.closest("#userBtn")) { S.userMenu = !S.userMenu; S.menu = false; AM.draw(); return; }
