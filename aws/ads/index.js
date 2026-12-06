@@ -78,7 +78,7 @@ async function ttReadAccounts(token) {
   const list = (await ttCall("GET", "/oauth2/advertiser/get/", token, { query: { app_id: TT_ID, secret: TT_SECRET, access_token: token } })).list || [];
   const ids = list.map((x) => String(x.advertiser_id)).filter(Boolean);
   if (!ids.length) return [];
-  const info = (await ttCall("GET", "/advertiser/info/", token, { query: { advertiser_ids: ids.slice(0, 100), fields: ["name", "currency", "timezone", "status", "company", "balance"] } })).list || [];
+  const info = (await ttCall("GET", "/advertiser/info/", token, { query: { advertiser_ids: ids.slice(0, 100), fields: ["advertiser_id", "name", "currency", "timezone", "status", "company"] } })).list || [];
   const byId = new Map(info.map((a) => [String(a.advertiser_id), a]));
   return ids.map((id) => {
     const a = byId.get(id) || {}, named = list.find((x) => String(x.advertiser_id) === id) || {};

@@ -15,13 +15,13 @@
   const tell = (type) => { try { parent.postMessage({ revora: "embed", type }, location.origin); } catch (_) { /* parent is on another site: nothing to tell */ } };
   let seen = false, t = null;
   const check = () => {
-    const open = !!document.querySelector(".bv-overlay");
+    const open = !!document.querySelector(".bv-overlay, #bvBuilderOverlay");
     if (open) { seen = true; return; }
     if (seen) tell("closed");
   };
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 350); }).observe(document.body, { childList: true });
   // The setup is slow to appear on a cold start: Ads Manager keeps its own spinner until told.
-  const wait = setInterval(() => { if (document.querySelector(".bv-overlay")) { clearInterval(wait); tell("ready"); } }, 150);
+  const wait = setInterval(() => { if (document.querySelector(".bv-overlay, #bvBuilderOverlay")) { clearInterval(wait); tell("ready"); } }, 150);
   setTimeout(() => clearInterval(wait), 30000);
   }
   window.bvEmbedStart = start;

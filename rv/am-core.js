@@ -117,7 +117,20 @@
     $("#page").innerHTML = fn ? fn() : `<p class="hint">Coming up.</p>`;
     if (AM.afterDraw) AM.afterDraw();
   };
-  AM.go = (p) => { S.page = p; S.detail = null; S.sel.clear(); try { localStorage.setItem("am_page", p); } catch (_) { /* ignore */ } window.scrollTo(0, 0); AM.draw(); if (AM.onPage) AM.onPage(p); };
+  const setRoute = (path, replace) => { const h = "#/" + path; if (location.hash === h) return; try { history[replace ? "replaceState" : "pushState"](null, "", location.pathname + location.search + h); } catch (_) { location.hash = h; } };
+  AM.go = (p, fromRoute) => { S.page = p; S.detail = null; S.sel.clear(); try { localStorage.setItem("am_page", p); } catch (_) { /* ignore */ } if (!fromRoute) setRoute(p); window.scrollTo(0, 0); AM.draw(); if (AM.onPage) AM.onPage(p); };
+  // Reads the address: which screen, and whether Create is open. Runs at start, on Back/Forward and on a pasted link.
+  AM.route = () => {
+    const parts = location.hash.replace(/^#[/]?/, "").split("/").filter(Boolean);
+    const page = TITLES[parts[0]] ? parts[0] : null;
+    if (page && page !== S.page) AM.go(page, true);
+    else if (page) { /* same screen */ }
+    const frame = document.getElementById("createFrame");
+    if (page && parts[1] === "new") { if (!frame && AM.view === "app") AM.create(true); }
+    else if (frame) frame.remove();
+  };
+  window.addEventListener("popstate", () => { if (AM.view === "app") AM.route(); });
+  window.addEventListener("hashchange", () => { if (AM.view === "app") AM.route(); });
 
   // Open the Revora dashboard in THIS tab, already signed in. On dash.revoracrm.app the login is shared, so nothing is needed; on any other address a
   // one-time code (#h=) is swapped for a session there. If the code cannot be made, the dashboard's own sign-in page still loads (never a blank tab).
@@ -130,13 +143,14 @@
   };
   // Create: shows the campaign setup (the dashboard's own screens) in a window on top of THIS page. It is a same-site frame with the setup opened at
   // once (#go=new&embed=1), so there is no new tab and no dashboard around it. When the setup closes (Cancel, or after launching) the frame goes away.
-  AM.create = async () => {
+  AM.create = async (fromRoute) => {
     if (document.getElementById("createFrame")) return;
+    if (!fromRoute) setRoute(S.page + "/new");
     const box = document.createElement("div");
     box.id = "createFrame"; box.className = "create-frame";
     box.innerHTML = '<div class="create-spin"><div class="skel" style="width:56px;height:56px;border-radius:50%"></div><p>Opening campaign setup…</p></div><button type="button" class="create-x" aria-label="Close">✕</button>';
     document.body.appendChild(box);
-    const close = (refresh) => { window.removeEventListener("message", onMsg); box.remove(); if (refresh) AM.go(S.page); };
+    const close = (refresh) => { window.removeEventListener("message", onMsg); box.remove(); if (location.hash.endsWith("/new")) setRoute(S.page, true); if (refresh) AM.go(S.page, true); };
     box.querySelector(".create-x").addEventListener("click", () => close(false));
     const origin = new URL(DASH).origin;
     const onMsg = (e) => {
