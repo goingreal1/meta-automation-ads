@@ -1,0 +1,49 @@
+// Runs one Supabase edge function (an MCP tool group such as mcp-ads) on AWS Lambda without changing its code.
+// How: the function calls Deno.serve(handler). We catch that handler here, then feed it every Lambda Function URL request
+// through the Lambda runtime API and send the Response back. EdgeRuntime.waitUntil (a Supabase feature) is answered by
+// finishing the extra work before the reply, because Lambda freezes the moment the reply is sent.
+const api = Deno.env.get("AWS_LAMBDA_RUNTIME_API")!;
+const entry = Deno.env.get("MCP_ENTRY") ?? "mcp-ads";
+
+let handler: ((req: Request) => Response | Promise<Response>) | null = null;
+const pending: Promise<unknown>[] = [];
+// deno-lint-ignore no-explicit-any
+(Deno as any).serve = (a: any, b?: any) => { handler = typeof a === "function" ? a : typeof b === "function" ? b : a?.handler; return { finished: new Promise(() => {}), shutdown: async () => {}, ref() {}, unref() {}, addr: { hostname: "lambda", port: 0, transport: "tcp" } }; };
+// deno-lint-ignore no-explicit-any
+(globalThis as any).EdgeRuntime = { waitUntil: (p: Promise<unknown>) => { pending.push(Promise.resolve(p).catch((e) => console.error("waitUntil:", e))); } };
+
+await import(`./app/${entry}/index.ts`);
+if (!handler) throw new Error(`${entry} did not call Deno.serve`);
+
+const bytes = (s: string, b64: boolean) => (b64 ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : new TextEncoder().encode(s));
+async function respond(id: string, res: Response) {
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const headers: Record<string, string> = {};
+  res.headers.forEach((v, k) => { headers[k] = v; });
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  await fetch(`http://${api}/2018-06-01/runtime/invocation/${id}/response`, {
+    method: "POST",
+    body: JSON.stringify({ statusCode: res.status, headers, body: btoa(bin), isBase64Encoded: true }),
+  });
+}
+
+while (true) {
+  const next = await fetch(`http://${api}/2018-06-01/runtime/invocation/next`);
+  const id = next.headers.get("lambda-runtime-aws-request-id")!;
+  try {
+    // deno-lint-ignore no-explicit-any
+    const ev: any = await next.json();
+    const h = ev.headers ?? {};
+    const host = h.host ?? "lambda";
+    const qs = ev.rawQueryString ? `?${ev.rawQueryString}` : "";
+    const method = ev.requestContext?.http?.method ?? "POST";
+    const init: RequestInit = { method, headers: h };
+    if (!["GET", "HEAD"].includes(method) && ev.body) init.body = bytes(ev.body, !!ev.isBase64Encoded);
+    const res = await handler!(new Request(`https://${host}${ev.rawPath ?? "/"}${qs}`, init));
+    await Promise.allSettled(pending.splice(0));
+    await respond(id, res);
+  } catch (e) {
+    console.error("invocation failed:", e);
+    await fetch(`http://${api}/2018-06-01/runtime/invocation/${id}/error`, { method: "POST", body: JSON.stringify({ errorType: "Error", errorMessage: String((e as Error).message ?? e) }) });
+  }
+}

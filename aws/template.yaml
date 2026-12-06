@@ -46,6 +46,80 @@ Parameters:
     Type: Number
     Default: -1
     Description: Max simultaneous calls to revora-ads (cost cap). -1 = no reservation (same rule as the other functions).
+  McpR2AccessKeyId:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "R2 key id, same as the Supabase secret R2_ACCESS_KEY_ID. Only needed once the MCP group is switched on."
+  McpR2SecretAccessKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "R2 secret key, same as the Supabase secret R2_SECRET_ACCESS_KEY."
+  McpR2AccountId:
+    Type: String
+    Default: ""
+  McpR2Bucket:
+    Type: String
+    Default: ""
+  McpR2PublicUrl:
+    Type: String
+    Default: ""
+  McpMetaAccessToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret META_ACCESS_TOKEN."
+  McpMetaBusinessId:
+    Type: String
+    Default: ""
+  McpAnonKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret SUPABASE_ANON_KEY (mcp-social)."
+  McpTranscodeUrl:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret TRANSCODE_URL (mcp-social). Empty = not set."
+  McpOpenAiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret OPENAI_API_KEY (mcp-studio)."
+  McpImageModel:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret IMAGE_MODEL. Empty = the code's own default."
+  McpImageDailyCap:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret IMAGE_DAILY_CAP. Empty = the code's own default (40)."
+  McpPaystackKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret PAYSTACK_SECRET_KEY (mcp-money)."
+  McpTransferMax:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret MCP_TRANSFER_MAX. Empty = the code's own default."
+  McpTransferDayMax:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret MCP_TRANSFER_DAY_MAX. Empty = the code's own default."
+  McpResendKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret RESEND_API_KEY (mcp-housing)."
+  McpResendFrom:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret RESEND_FROM_EMAIL (mcp-housing)."
+  McpReservedConcurrency:
+    Type: Number
+    Default: -1
   DashboardOrigins:
     Type: CommaDelimitedList
     Default: "https://metaautomationads.vercel.app,https://revoracrm.app,https://dash.revoracrm.app,https://revoracrm.online,https://dash.revoracrm.online,https://hq.revoracrm.online"
@@ -55,6 +129,12 @@ Conditions:
   ReserveScreenshot: !Not [!Equals [!Ref ScreenshotReservedConcurrency, -1]]
   ReserveTranscode: !Not [!Equals [!Ref TranscodeReservedConcurrency, -1]]
   ReserveAds: !Not [!Equals [!Ref AdsReservedConcurrency, -1]]
+  ReserveMcp: !Not [!Equals [!Ref McpReservedConcurrency, -1]]
+  HasTranscodeUrl: !Not [!Equals [!Ref McpTranscodeUrl, ""]]
+  HasImageModel: !Not [!Equals [!Ref McpImageModel, ""]]
+  HasImageCap: !Not [!Equals [!Ref McpImageDailyCap, ""]]
+  HasTransferMax: !Not [!Equals [!Ref McpTransferMax, ""]]
+  HasTransferDayMax: !Not [!Equals [!Ref McpTransferDayMax, ""]]
 
 Resources:
   # ---------------------------------------------------------------- screenshot
@@ -278,6 +358,433 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  # ------------------------------------------------------------------ mcp-ads
+  # The same code as the Supabase edge function mcp-ads (run by aws/mcp/runtime.ts). Deployed SWITCHED OFF: the `mcp` router
+  # on Supabase only calls it after MCP_GROUP_URLS names it. Every call must carry x-internal-key = the Supabase service key.
+  McpAdsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-ads
+      RetentionInDays: 14
+
+  McpAdsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "revora-mcp-ads-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${McpAdsLogs.Arn}:*"
+
+  McpAdsFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpAdsLogs
+    Properties:
+      FunctionName: revora-mcp-ads
+      Description: MCP ads tools (same code as the Supabase function mcp-ads). Switched off until the mcp router points at it.
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpAdsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpAdsLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-ads
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+          META_BUSINESS_ID: !Ref McpMetaBusinessId
+
+  McpAdsUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpAdsFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpAdsUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpAdsFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpAdsInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpAdsFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+
+  # ---- The other MCP tool groups. Same program as McpAdsFunction, one Lambda per group (one group = one place to look when something breaks,
+  # and the router keeps loading each group's tool list separately). One shared role: it may only write its own logs.
+  McpGroupsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "revora-mcp-groups-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/revora-mcp-*:*"
+
+  McpPlanLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-plan
+      RetentionInDays: 14
+
+  McpPlanFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpPlanLogs
+    Properties:
+      FunctionName: revora-mcp-plan
+      Description: "MCP campaign plans and launches tools (same code as the Supabase function mcp-plan). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpPlanLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-plan
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+
+  McpPlanUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpPlanFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpPlanUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpPlanFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpPlanInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpPlanFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  McpSocialLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-social
+      RetentionInDays: 14
+
+  McpSocialFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpSocialLogs
+    Properties:
+      FunctionName: revora-mcp-social
+      Description: "MCP Page posts and social media tools (same code as the Supabase function mcp-social). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpSocialLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-social
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+          TRANSCODE_URL: !If [HasTranscodeUrl, !Ref McpTranscodeUrl, !Ref "AWS::NoValue"]
+
+  McpSocialUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpSocialFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpSocialUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpSocialFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpSocialInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpSocialFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  McpStudioLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-studio
+      RetentionInDays: 14
+
+  McpStudioFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpStudioLogs
+    Properties:
+      FunctionName: revora-mcp-studio
+      Description: "MCP image and video studio tools (same code as the Supabase function mcp-studio). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpStudioLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-studio
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+          OPENAI_API_KEY: !Ref McpOpenAiKey
+          IMAGE_MODEL: !If [HasImageModel, !Ref McpImageModel, !Ref "AWS::NoValue"]
+          IMAGE_DAILY_CAP: !If [HasImageCap, !Ref McpImageDailyCap, !Ref "AWS::NoValue"]
+
+  McpStudioUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpStudioFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpStudioUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpStudioFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpStudioInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpStudioFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  McpCodeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-code
+      RetentionInDays: 14
+
+  McpCodeFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpCodeLogs
+    Properties:
+      FunctionName: revora-mcp-code
+      Description: "MCP website builder tools (same code as the Supabase function mcp-code). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpCodeLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-code
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+
+  McpCodeUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpCodeFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpCodeUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpCodeFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpCodeInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpCodeFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  McpMoneyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-money
+      RetentionInDays: 14
+
+  McpMoneyFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpMoneyLogs
+    Properties:
+      FunctionName: revora-mcp-money
+      Description: "MCP wallet and transfers tools (same code as the Supabase function mcp-money). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpMoneyLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-money
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          PAYSTACK_SECRET_KEY: !Ref McpPaystackKey
+          MCP_TRANSFER_MAX: !If [HasTransferMax, !Ref McpTransferMax, !Ref "AWS::NoValue"]
+          MCP_TRANSFER_DAY_MAX: !If [HasTransferDayMax, !Ref McpTransferDayMax, !Ref "AWS::NoValue"]
+
+  McpMoneyUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpMoneyFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpMoneyUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpMoneyFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpMoneyInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpMoneyFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  McpHousingLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-housing
+      RetentionInDays: 14
+
+  McpHousingFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpHousingLogs
+    Properties:
+      FunctionName: revora-mcp-housing
+      Description: "MCP housing (properties, tours, applications) tools (same code as the Supabase function mcp-housing). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpHousingLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-housing
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          RESEND_API_KEY: !Ref McpResendKey
+          RESEND_FROM_EMAIL: !Ref McpResendFrom
+
+  McpHousingUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpHousingFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpHousingUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpHousingFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpHousingInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpHousingFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -288,3 +795,24 @@ Outputs:
   AdsFunctionUrl:
     Value: !GetAtt AdsUrl.FunctionUrl
     Description: Put into ADS_API_URL in app/dashboard/js/60-platforms.js (ends with a slash).
+  McpAdsFunctionUrl:
+    Value: !GetAtt McpAdsUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function, as {"mcp-ads":"<this>"}. Until then nothing calls it.
+  McpPlanFunctionUrl:
+    Value: !GetAtt McpPlanUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-plan". Until then nothing calls it.
+  McpSocialFunctionUrl:
+    Value: !GetAtt McpSocialUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-social". Until then nothing calls it.
+  McpStudioFunctionUrl:
+    Value: !GetAtt McpStudioUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-studio". Until then nothing calls it.
+  McpCodeFunctionUrl:
+    Value: !GetAtt McpCodeUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-code". Until then nothing calls it.
+  McpMoneyFunctionUrl:
+    Value: !GetAtt McpMoneyUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-money". Until then nothing calls it.
+  McpHousingFunctionUrl:
+    Value: !GetAtt McpHousingUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-housing". Until then nothing calls it.

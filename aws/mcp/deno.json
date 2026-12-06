@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "jsr:@supabase/supabase-js@2": "npm:@supabase/supabase-js@2.49.4",
+    "jsr:@supabase/functions-js/edge-runtime.d.ts": "./edge-runtime-stub.ts"
+  }
+}
