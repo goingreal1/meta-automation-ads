@@ -31,7 +31,7 @@
     st.textContent = `html.bv-embed-view,html.bv-embed-view body{background:transparent !important}
     html.bv-embed-view .hdr,html.bv-embed-view .app-banner,html.bv-embed-view .sidebar,html.bv-embed-view .sidebar-backdrop,html.bv-embed-view #bottomNav,
     html.bv-embed-view #chatPanel,html.bv-embed-view #chatToggle,html.bv-embed-view #setNav,html.bv-embed-view #setupCheckSlot,html.bv-embed-view .sx-head,
-    html.bv-embed-view #mainContent>.sh,html.bv-embed-view .rv-nudge{display:none !important}
+    html.bv-embed-view #mainContent>.sh,html.bv-embed-view .rv-nudge,html.bv-embed-view #rvnSheet,html.bv-embed-view #rvnToast{display:none !important}
     html.bv-embed-view .app-shell{min-height:0;display:block}
     html.bv-embed-view .content{max-width:none;margin:0;padding:6px 14px 40px}
     html.bv-embed-view .set-wrap{display:block}
