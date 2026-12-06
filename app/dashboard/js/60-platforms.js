@@ -124,17 +124,27 @@
 
   // ---- TikTok: same flow as Snapchat (log in with TikTok, pick up the ad accounts). Launch and results come after TikTok approves the app. ----
   async function loadTT() {
-    return (await sbQuery("platform_connections", "select=id,platform,external_user_name,status,ad_accounts,last_synced_at,last_error&platform=eq.tiktok&order=connected_at.desc").catch(() => [])) || [];
+    return (await sbQuery("platform_connections", "select=id,platform,external_user_name,status,ad_accounts,profiles,last_synced_at,last_error&platform=eq.tiktok&order=connected_at.desc").catch(() => [])) || [];
   }
   function ttCard(conns) {
     const on = conns.length > 0;
+    const seen = new Set(); // the same ad account can sit on two logins: show it once, under the newest login
     const rows = conns.map((c) => {
-      const accts = c.ad_accounts || [];
+      const all = c.ad_accounts || [];
+      const accts = all.filter((a) => !seen.has(String(a.id)));
+      accts.forEach((a) => seen.add(String(a.id)));
+      const line = (a) => {
+        const px = (a.pixels || []).find((x) => x.active) || (a.pixels || [])[0], pr = (c.profiles || []).find((x) => String(x.org_id) === String(a.id));
+        const bal = a.balance && a.balance.available != null ? Number(a.balance.available).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + esc(a.currency || "") : "";
+        return `<small><b>${esc(a.name)}</b> · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>
+          <small>Profile: ${pr ? esc(pr.name) : "none found"} · Pixel: ${px ? esc(px.name) + (px.active ? "" : " (no events yet)") : "none yet"} · Balance: ${bal || "not available"}</small>`;
+      };
       return `<div class="sx-found-row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div style="min-width:220px;flex:1">
           <b>${esc(c.external_user_name || "TikTok user")}</b>
           <small>${c.status === "active" ? "Connected" : "Needs attention: " + esc(c.last_error || "reconnect")}</small>
-          ${accts.length ? accts.map((a) => `<small>${esc(a.name)} · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>`).join("")
+          ${accts.length ? accts.map(line).join("")
+            : all.length ? "<small>Same ad accounts as the newer login above. You can disconnect this older one.</small>"
             : "<small>No ad accounts found on this TikTok login. Create one in TikTok Ads Manager, then press Refresh.</small>"}
         </div>
         <div style="display:flex;gap:8px">
@@ -167,6 +177,25 @@
       paintTT(host);
     }));
   }
+  // Pages and datasets: the Snapchat and TikTok pixels, next to the Meta datasets (what each ad account counts orders with).
+  window.bvPlatPixPaint = async function (host) {
+    if (!host) return;
+    try {
+      const [snaps, tts] = await Promise.all([load(), loadTT().then(async (r) => (r.length ? r : []))]);
+      const seen = new Set(), rows = [];
+      const add = (plat, c, a, pr) => {
+        if (seen.has(plat + a.id)) return; seen.add(plat + a.id);
+        const pxs = a.pixels || [];
+        rows.push(`<tr><td><b>${esc(a.name)}</b><small style="display:block;color:var(--muted)">${plat}</small></td><td>${pr ? esc(pr.name) : '<span class="sx-none">None found</span>'}</td>
+          <td>${pxs.length ? pxs.map((x) => esc(x.name || x.id) + (x.active === false ? " (no events yet)" : "")).join(", ") : '<span class="sx-none">No pixel yet</span>'}</td></tr>`);
+      };
+      snaps.forEach((c) => (c.ad_accounts || []).forEach((a) => add("Snapchat", c, a, (c.profiles || [])[0])));
+      tts.forEach((c) => (c.ad_accounts || []).forEach((a) => add("TikTok", c, a, (c.profiles || []).find((x) => String(x.org_id) === String(a.id)))));
+      if (!rows.length) { host.innerHTML = ""; return; }
+      host.innerHTML = `<div class="sx-card"><div class="sx-card-h"><b>Snapchat and TikTok</b><span>The profile your ads run as and the pixel that counts orders.</span></div>
+        <div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Profile</th><th>Pixel</th></tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`;
+    } catch (e) { console.warn("platform pixels:", e); }
+  };
   // Called by the Settings > Ad accounts screen (49-settings-redesign.js) once its host element exists.
   window.bvTikTokPaint = function (host) { if (host) paintTT(host).catch((e) => console.warn("tiktok card:", e)); };
 

@@ -163,7 +163,8 @@ document.addEventListener("click", (e) => {
 // header ate the whole screen and still cut off labels) ─────────────────────
 const sidebarEl = document.getElementById("tabsBar");
 const sidebarBackdrop = document.getElementById("sidebarBackdrop");
-const mobileMq = window.matchMedia("(max-width: 760px)");
+// Ads Manager shows Settings screens in a frame ("embed=view"): always the full-size layout there, whatever the frame's width.
+const mobileMq = /embed=view/.test(location.hash) ? { matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : window.matchMedia("(max-width: 760px)");
 let sidebarCollapsed = localStorage.getItem("qh_sidebar_collapsed") === "1";
 function applySidebarState() {
   sidebarEl.classList.toggle("collapsed", sidebarCollapsed);
