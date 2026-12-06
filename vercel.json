@@ -484,7 +484,7 @@
       "has": [
         {
           "type": "host",
-          "value": "revora-sites.vercel.app"
+          "value": "(revora-sites\\.vercel\\.app|sites\\.revoracrm\\.app)"
         }
       ],
       "destination": "https://dash.revoracrm.online/",
@@ -495,7 +495,7 @@
       "has": [
         {
           "type": "host",
-          "value": "revora-sites.vercel.app"
+          "value": "(revora-sites\\.vercel\\.app|sites\\.revoracrm\\.app)"
         }
       ],
       "destination": "https://dash.revoracrm.online/$1.html",
@@ -506,7 +506,7 @@
       "has": [
         {
           "type": "host",
-          "value": "revora-sites.vercel.app"
+          "value": "(revora-sites\\.vercel\\.app|sites\\.revoracrm\\.app)"
         }
       ],
       "destination": "https://dash.revoracrm.online/$1.html",
