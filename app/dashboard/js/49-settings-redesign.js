@@ -112,12 +112,14 @@
     const sub = !fb.buyer ? "Add one under Company and team, then come back here."
       : conn ? "You choose what Revora can access. You can remove access at any time." : "Facebook login is still waiting for Meta's approval, so it may not work for you yet. Use partner sharing below.";
     host.innerHTML = `<div class="sx-conn ${conn ? "on" : ""}"><span class="sx-conn-ic">${svg(conn ? "shield" : "fb")}</span>
-        <div class="sx-conn-tx"><b>${title}</b><span>${sub}</span></div>${pick}</div>
-      ${found.length ? `<div class="sx-card sx-found"><div class="sx-card-h"><b>Ad accounts we found</b><span>Add the ones you want to use.</span></div>
+        <div class="sx-conn-tx"><b>${title}</b><span>${sub}</span></div>${pick}</div>`;
+    // The Facebook ad accounts we found go below ALL the connect cards (Facebook, Snapchat, TikTok), not between them.
+    const fh = document.getElementById("sxFound");
+    if (fh) fh.innerHTML = `${found.length ? `<div class="sx-card sx-found"><div class="sx-card-h"><b>Ad accounts we found</b><span>Add the ones you want to use.</span></div>
         ${found.map((a) => `<div class="sx-found-row"><div><b>${escH(a.name || a.account_id)}</b><small>${escH(a.business_name || "")} act_${escH(a.account_id)}</small></div>
           <button type="button" class="sx-btn primary" data-sx="add" data-id="${escH(String(a.account_id))}">Add</button></div>`).join("")}</div>` : ""}`;
     host.querySelector('[data-sx="buyer"]')?.addEventListener("change", (e) => { fb.buyer = window.bvFbBuyer = e.target.value; paintConnection(host); });
-    host.querySelectorAll('[data-sx="add"]').forEach((btn) => btn.addEventListener("click", async () => {
+    (fh || host).querySelectorAll('[data-sx="add"]').forEach((btn) => btn.addEventListener("click", async () => {
       const a = found.find((x) => String(x.account_id) === btn.dataset.id);
       const buyer = fb.buyer;
       await bvFbAddAccount(btn, conn.id, buyer, String(a.account_id), String(a.name || ""));
@@ -148,6 +150,7 @@
       <div id="sxConn"><div class="sx-conn"><span class="sx-conn-ic">${svg("fb")}</span><div class="sx-conn-tx"><b>Checking your Facebook connection…</b></div></div></div>
       <div id="sxSnap" style="margin-top:14px"></div>
       <div id="sxTikTok" style="margin-top:14px"></div>
+      <div id="sxFound" style="margin-top:14px"></div>
       ${keep.length ? '<div class="sx-more"><div class="sx-more-body"></div></div>' : ""}
       <div class="sx-stats">${stat("grid", "", "Ad accounts", `<span id="sxN">${list.length}</span>`)}${stat("check", "ok", "Ready for ads", `<span id="sxR">${nReady}</span>`)}${stat("alert", list.length - nReady ? "todo" : "", "Need setup", `<span id="sxT">${list.length - nReady}</span>`)}${stat("wallet", "", "Total balance", fN(total))}</div>
       <div class="sx-card">
