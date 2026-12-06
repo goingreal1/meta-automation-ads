@@ -182,6 +182,7 @@
 
   // Snapchat and TikTok ad accounts with what each one uses, for Settings > Ad accounts and > Pages and datasets. An account that sits on two
   // logins is listed once. Each row: { plat, c (connection), a (ad account), profiles, profile, pixel, funds, configured, events, note }.
+  window.bvPlatConns = async () => ({ snap: await load(), tt: await loadTT() });
   window.bvPlatData = async function () {
     const [snaps, tts] = await Promise.all([load(), loadTT()]);
     const seen = new Set(), rows = [];
