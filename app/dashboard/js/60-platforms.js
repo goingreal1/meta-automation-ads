@@ -53,7 +53,7 @@
         </div></div>`;
     }).join("");
     return `<div class="sx-card" id="sxSnapCard">
-      <div class="sx-card-h"><b>Snapchat Ads</b><span>${on ? "Launch from Revora to Snapchat. Pay Snapchat the way you already set up there." : "Log in with Snapchat to launch ads from Revora."}</span></div>
+      <div class="sx-card-h"><b class="sx-bl">${window.bvLogo("snap", 26)}Snapchat Ads</b><span>${on ? "Launch from Revora to Snapchat. Pay Snapchat the way you already set up there." : "Log in with Snapchat to launch ads from Revora."}</span></div>
       ${rows}
       <div style="padding:12px 16px"><button type="button" class="sx-btn primary" data-snap="connect" ${ready ? "" : "disabled title=\"Not switched on yet\""}>${on ? "Connect another Snapchat login" : "Connect Snapchat"}</button></div>
     </div>`;
@@ -145,7 +145,7 @@
         </div></div>`;
     }).join("");
     return `<div class="sx-card" id="sxTikTokCard">
-      <div class="sx-card-h"><b>TikTok Ads</b><span>${on ? "Your TikTok ad accounts are connected to Revora." : "Log in with TikTok to connect your ad accounts."}</span></div>
+      <div class="sx-card-h"><b class="sx-bl">${window.bvLogo("tt", 26)}TikTok Ads</b><span>${on ? "Your TikTok ad accounts are connected to Revora." : "Log in with TikTok to connect your ad accounts."}</span></div>
       ${rows}
       <div style="padding:12px 16px"><button type="button" class="sx-btn primary" data-tt="connect">${on ? "Connect another TikTok login" : "Connect TikTok"}</button></div>
     </div>`;
@@ -169,51 +169,57 @@
       paintTT(host);
     }));
   }
-  // Settings > Ad accounts: the Snapchat and TikTok ad accounts as table rows, under the Meta ones (same columns). An account that sits on two
-  // logins is listed once. Returns { html, count, ready }.
-  window.bvPlatAcctRows = async function () {
-    const [snaps, tts] = await Promise.all([load(), loadTT()]);
-    const seen = new Set(); let html = "", count = 0, ok = 0;
-    const row = (plat, a, name, sub, page, pixel, state, note) => {
-      if (seen.has(plat + a.id)) return; seen.add(plat + a.id); count++; if (state) ok++;
-      html += `<tr data-plat="${plat}"><td><div class="sx-who"><span class="sx-avatar">${esc((a.name || plat).replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 2).toUpperCase() || plat[0])}</span><div><b>${esc(name)}</b><small>${plat} · ${esc(sub)}</small></div></div></td>
-        <td>${page ? `<span class="sx-val">${esc(page)}</span>` : '<span class="sx-todo">No profile found</span>'}</td>
-        <td>${pixel ? `<span class="sx-val">${esc(pixel)}</span>` : '<span class="sx-todo">No pixel yet</span>'}</td>
-        <td class="num">${note ? esc(note) : ""}</td>
-        <td>${state ? '<span class="sx-pill ok">Ready</span>' : '<span class="sx-pill todo">Needs setup</span>'}</td><td class="act"></td></tr>`;
-    };
-    snaps.forEach((c) => (c.ad_accounts || []).forEach((a) => {
-      const pr = (c.profiles || [])[0], px = (a.pixels || [])[0] || ((c.default_pixel_id && (a.pixels || [])) ? null : null);
-      const bad = ((a.billing && a.billing.issues) || []).length;
-      row("Snapchat", a, a.name || "Snapchat ad account", (a.currency || "") + " " + (a.status || ""), pr && pr.name, px && (px.name || px.id), !!pr && !bad && String(a.status || "ACTIVE").toUpperCase() === "ACTIVE", bad ? "Billing needs attention" : "");
-    }));
-    tts.forEach((c) => (c.ad_accounts || []).forEach((a) => {
-      const pr = (c.profiles || []).find((x) => String(x.org_id) === String(a.id)), px = (a.pixels || []).find((x) => x.active) || (a.pixels || [])[0];
-      const bal = a.balance && a.balance.available != null ? Number(a.balance.available).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + (a.currency || "") : "";
-      row("TikTok", a, a.name || "TikTok ad account", (a.currency || "") + " " + (a.status || ""), pr && pr.name, px && px.name, !!pr && !!px && Number(a.balance && a.balance.available) > 0, bal || "No funds yet");
-    }));
-    return { html, count, ready: ok };
+  // Platform logos (small inline marks on their brand colours), used on the Ad accounts and Pages and datasets screens.
+  const LOGO = {
+    meta: ["#1877f2", '<path fill="#fff" d="M13.6 21v-7.2h2.4l.4-2.9h-2.8V9.1c0-.8.2-1.4 1.4-1.4h1.5V5.1c-.3 0-1.1-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.1H8.2v2.9h2.4V21z"/>'],
+    tt: ["#000", '<path fill="#25f4ee" d="M16.1 3.4h-2.8v12.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .5 0 .8.1V10a5.3 5.3 0 1 0 4.5 5.3V9a6.6 6.6 0 0 0 3.8 1.2V7.4a3.9 3.9 0 0 1-3.8-4z" transform="translate(-.7 .6)"/><path fill="#fe2c55" d="M16.1 3.4h-2.8v12.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .5 0 .8.1V10a5.3 5.3 0 1 0 4.5 5.3V9a6.6 6.6 0 0 0 3.8 1.2V7.4a3.9 3.9 0 0 1-3.8-4z" transform="translate(.7 -.6)"/><path fill="#fff" d="M16.1 3.4h-2.8v12.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .5 0 .8.1V10a5.3 5.3 0 1 0 4.5 5.3V9a6.6 6.6 0 0 0 3.8 1.2V7.4a3.9 3.9 0 0 1-3.8-4z"/>'],
+    snap: ["#fffc00", '<path fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round" d="M12 3.6c-2.5 0-4.2 1.9-4.2 4.4v2c-.6.3-1.3.4-1.9.4.4.9 1.3 1.3 2.1 1.5-.5 1.5-1.5 2.3-2.9 2.6.8.5 1.8.5 2.6.7.3.5.6 1.1 1.2 1.1.8 0 1.4-.7 3.1-.7s2.3.7 3.1.7c.6 0 .9-.6 1.2-1.1.8-.2 1.8-.2 2.6-.7-1.4-.3-2.4-1.1-2.9-2.6.8-.2 1.7-.6 2.1-1.5-.6 0-1.3-.1-1.9-.4V8c0-2.5-1.7-4.4-4.2-4.4z"/>'],
+  };
+  window.bvLogo = function (plat, px) {
+    const k = plat === "snapchat" ? "snap" : plat === "tiktok" ? "tt" : plat === "facebook" ? "meta" : plat, l = LOGO[k] || LOGO.meta, n = px || 34;
+    return `<span class="sx-logo" style="width:${n}px;height:${n}px;border-radius:${Math.round(n * 0.3)}px;background:${l[0]}" aria-hidden="true"><svg viewBox="0 0 24 24" width="${Math.round(n * 0.72)}" height="${Math.round(n * 0.72)}">${l[1]}</svg></span>`;
   };
 
-  // Pages and datasets: the Snapchat and TikTok pixels, next to the Meta datasets (what each ad account counts orders with).
-  window.bvPlatPixPaint = async function (host) {
-    if (!host) return;
-    try {
-      const [snaps, tts] = await Promise.all([load(), loadTT().then(async (r) => (r.length ? r : []))]);
-      const seen = new Set(), rows = [];
-      const add = (plat, c, a, pr) => {
-        if (seen.has(plat + a.id)) return; seen.add(plat + a.id);
-        const pxs = a.pixels || [];
-        rows.push(`<tr><td><b>${esc(a.name)}</b><small style="display:block;color:var(--muted)">${plat}</small></td><td>${pr ? esc(pr.name) : '<span class="sx-none">None found</span>'}</td>
-          <td>${pxs.length ? pxs.map((x) => esc(x.name || x.id) + (x.active === false ? " (no events yet)" : "")).join(", ") : '<span class="sx-none">No pixel yet</span>'}</td></tr>`);
-      };
-      snaps.forEach((c) => (c.ad_accounts || []).forEach((a) => add("Snapchat", c, a, (c.profiles || [])[0])));
-      tts.forEach((c) => (c.ad_accounts || []).forEach((a) => add("TikTok", c, a, (c.profiles || []).find((x) => String(x.org_id) === String(a.id)))));
-      if (!rows.length) { host.innerHTML = ""; return; }
-      host.innerHTML = `<div class="sx-card"><div class="sx-card-h"><b>Snapchat and TikTok</b><span>The profile your ads run as and the pixel that counts orders.</span></div>
-        <div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Profile</th><th>Pixel</th></tr></thead><tbody>${rows.join("")}</tbody></table></div></div>`;
-    } catch (e) { console.warn("platform pixels:", e); }
+  // Snapchat and TikTok ad accounts with what each one uses, for Settings > Ad accounts and > Pages and datasets. An account that sits on two
+  // logins is listed once. Each row: { plat, c (connection), a (ad account), profiles, profile, pixel, funds, configured, events, note }.
+  window.bvPlatData = async function () {
+    const [snaps, tts] = await Promise.all([load(), loadTT()]);
+    const seen = new Set(), rows = [];
+    snaps.forEach((c) => (c.ad_accounts || []).forEach((a) => {
+      if (seen.has("snap" + a.id)) return; seen.add("snap" + a.id);
+      const profs = (c.profiles || []).filter((p) => !a.org_id || !p.org_id || p.org_id === a.org_id);
+      const profile = profs.find((p) => p.id === c.default_profile_id) || profs[0] || null;
+      const pixel = (a.pixels || []).find((x) => x.id === c.default_pixel_id) || (a.pixels || [])[0] || null;
+      const bad = ((a.billing && a.billing.issues) || []).length;
+      rows.push({ plat: "snap", c, a, profiles: profs, profile, pixel, configured: !!profile && !!pixel && !bad, events: null, note: bad ? "Billing needs attention" : "" });
+    }));
+    tts.forEach((c) => (c.ad_accounts || []).forEach((a) => {
+      if (seen.has("tt" + a.id)) return; seen.add("tt" + a.id);
+      const profs = (c.profiles || []).filter((p) => String(p.org_id) === String(a.id));
+      const profile = profs.find((p) => p.id === c.default_profile_id) || profs[0] || null;
+      const pixel = (a.pixels || []).find((x) => x.id === c.default_pixel_id) || (a.pixels || []).find((x) => x.active) || (a.pixels || [])[0] || null;
+      const funds = a.balance && a.balance.available != null ? Number(a.balance.available) : null;
+      rows.push({ plat: "tt", c, a, profiles: profs, profile, pixel, funds, configured: !!profile && !!pixel && funds > 0, events: pixel ? !!pixel.active : null, note: funds > 0 ? "" : "No funds yet" });
+    }));
+    return rows;
   };
+
+  // Settings > Ad accounts: the Snapchat and TikTok ad accounts as table rows, under the Meta ones (same columns). Returns { html, count, ready }.
+  window.bvPlatAcctRows = async function () {
+    const rows = await window.bvPlatData();
+    let html = "", ok = 0;
+    rows.forEach((r) => {
+      const name = r.a.name || (r.plat === "tt" ? "TikTok ad account" : "Snapchat ad account");
+      if (r.configured) ok++;
+      html += `<tr data-plat="${r.plat}"><td><div class="sx-who">${window.bvLogo(r.plat, 38)}<div><b>${esc(name)}</b><small>${r.plat === "tt" ? "TikTok" : "Snapchat"} · ${esc(r.a.currency || "")} ${esc(r.a.status || "")}</small></div></div></td>
+        <td>${r.profile ? `<span class="sx-val">${esc(r.profile.name)}</span>` : '<span class="sx-todo">No profile found</span>'}</td>
+        <td>${r.pixel ? `<span class="sx-val">${esc(r.pixel.name || r.pixel.id)}</span>` : '<span class="sx-todo">No pixel yet</span>'}</td>
+        <td class="num">${r.plat === "tt" && r.funds > 0 ? esc(r.funds.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + (r.a.currency || "")) : esc(r.note)}</td>
+        <td>${r.configured ? '<span class="sx-pill ok">Ready</span>' : '<span class="sx-pill todo">Needs setup</span>'}</td><td class="act"></td></tr>`;
+    });
+    return { html, count: rows.length, ready: ok };
+  };
+
   // Called by the Settings > Ad accounts screen (49-settings-redesign.js) once its host element exists.
   window.bvTikTokPaint = function (host) { if (host) paintTT(host).catch((e) => console.warn("tiktok card:", e)); };
 

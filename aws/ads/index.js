@@ -1023,6 +1023,25 @@ const routes = {
     }
   },
 
+  // The person changes which profile and pixel Revora uses for one TikTok ad account (Settings > Pages and datasets).
+  async "/tiktok/defaults"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const a = (c.ad_accounts || []).find((x) => String(x.id) === String(b.ad_account_id));
+    if (!a) return reply(400, { error: "That ad account is not on this TikTok login." });
+    const upd = { default_ad_account_id: a.id };
+    if (b.profile_id !== undefined) {
+      if (b.profile_id && !(c.profiles || []).some((p) => p.id === b.profile_id && String(p.org_id) === String(a.id))) return reply(400, { error: "That profile does not belong to this ad account." });
+      upd.default_profile_id = b.profile_id || null;
+    }
+    if (b.pixel_id !== undefined) {
+      if (b.pixel_id && !(a.pixels || []).some((x) => x.id === b.pixel_id)) return reply(400, { error: "That pixel does not belong to this ad account." });
+      upd.default_pixel_id = b.pixel_id || null;
+    }
+    const saved = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: upd }))[0];
+    return reply(200, { connection: saved });
+  },
+
   // A purchase from the server to TikTok (Events API), so TikTok can count it even when the browser pixel is blocked. Called by the orders trigger in the
   // database (server key) when an order is placed, or delivered for sites set to "paid" tracking. Never blocks an order. Sent once per order.
   async "/tiktok/event"(who, b) {
