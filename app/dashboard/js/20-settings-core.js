@@ -3,7 +3,7 @@
 // ── TAB: SETTINGS ─────────────────────────────────────────────────────────────
 
 // ── SETTINGS: sections + setup checklist ─────────────────────────────────────
-let bvSettingsSec = "accounts";
+let bvSettingsSec = /embed=view/.test(location.hash) ? "accounts" : "domains"; // Ad accounts is in Ads Manager now
 let bvSetOpen = false; // phones: false = the list of sections, true = one section open
 function bvLimitedRole() { const r = window.myProfile?.role; return r === "delivery_agent" || r === "customer_care"; }
 const BV_SHOW_WHATSAPP = false; // switch on once the Revora WhatsApp account is verified
@@ -32,8 +32,9 @@ function bvSettingsSections(isAdmin) {
   const phone = mobileMq.matches; // ad accounts and pages have their own screens on phones
   const pro = ["owner", "admin", "buyer"].includes(r);
   return [
-    ...(phone ? [] : [{ id: "accounts", group: "Connections", label: "Ad accounts" }]),
-    ...(!phone && pro ? [{ id: "pages", group: "Connections", label: "Pages and datasets" }] : []),
+    // Ad accounts and Pages and datasets live in Ads Manager now (it shows these same screens in a frame); they are only listed when shown there.
+    ...(window.bvEmbedView ? [{ id: "accounts", group: "Connections", label: "Ad accounts" }] : []),
+    ...(window.bvEmbedView && pro ? [{ id: "pages", group: "Connections", label: "Pages and datasets" }] : []),
     { id: "domains", group: "Connections", label: "Domains" },
     ...(BV_SHOW_WHATSAPP && pro ? [{ id: "whatsapp", group: "Connections", label: "WhatsApp" }] : []),
     ...(pro ? [{ id: "aiapps", group: "Connections", label: "AI apps" }] : []),
@@ -101,6 +102,7 @@ function bvSetupAll() {
     ${i.done ? "" : `<button type="button" class="btn btn-g" style="padding:4px 12px;font-size:11px;" onclick="bvCloseModal();bvSetupGo('${i.go[0]}','${i.go[1] || ""}')">Do it</button>`}</div>`).join("")}</div>`));
 }
 function bvSetupGo(tab, sec) {
+  if (!mobileMq.matches && tab === "settings" && ["accounts", "pages", "events"].includes(sec)) { location.href = "/ads-manager#/" + (sec === "accounts" ? "accounts" : "pixels"); return; }
   if (mobileMq.matches && tab === "settings" && ["accounts", "pages", "events"].includes(sec)) { bvAdxOpen(sec === "accounts" ? "list" : sec === "pages" ? "pages" : "datasets"); return; }
   if (tab === "__profile") { location.href = "setup-company.html?profile=1"; return; } if (sec) { bvSettingsSec = sec; bvSetOpen = true; } bvGoToTab(tab); }
 async function bvRenderSetupSlot() {

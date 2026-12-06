@@ -27,17 +27,18 @@
   // View mode (#go=settings&sec=accounts&embed=view): Ads Manager shows one Settings section in a frame. Only the section is visible: no header,
   // sidebar, section list, chat button or bottom bar. Opened from Ads Manager's Accounts, Datasets & pixels and Pages screens.
   window.bvEmbedViewStart = function () {
-    const st = document.createElement("style");
+    const st = document.createElement("style"); st.id = "bvEmbedViewCss";
     st.textContent = `html.bv-embed-view,html.bv-embed-view body{background:transparent !important}
     html.bv-embed-view .hdr,html.bv-embed-view .app-banner,html.bv-embed-view .sidebar,html.bv-embed-view .sidebar-backdrop,html.bv-embed-view #bottomNav,
     html.bv-embed-view #chatPanel,html.bv-embed-view #chatToggle,html.bv-embed-view #setNav,html.bv-embed-view #setupCheckSlot,html.bv-embed-view .sx-head,
-    html.bv-embed-view #mainContent>.sh{display:none !important}
+    html.bv-embed-view #mainContent>.sh,html.bv-embed-view .rv-nudge{display:none !important}
     html.bv-embed-view .app-shell{min-height:0;display:block}
-    html.bv-embed-view .content{max-width:none;margin:0;padding:4px 2px 40px}
+    html.bv-embed-view .content{max-width:none;margin:0;padding:6px 14px 40px}
     html.bv-embed-view .set-wrap{display:block}
     html.bv-embed-view .set-body{max-width:none}`;
     document.head.appendChild(st);
   };
+  if (window.bvEmbedView && window.bvEmbedViewStart && !document.getElementById("bvEmbedViewCss")) window.bvEmbedViewStart(); // this file loads after sign-in starts
   window.bvEmbedStart = start;
   if (window.bvEmbed) start();
 })();
