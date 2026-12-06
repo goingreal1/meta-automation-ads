@@ -164,9 +164,10 @@
     const r = await window.bvPlatformCall("snap/launch", {
       connection_id: a.conn.id, ad_account_id: a.id, profile_id: sn.profileId, name: label, url: snapUrl(), ads,
       cta: CB.ads[0]?.cta_type || "SHOP_NOW", daily_budget: Number(String(sn.budget).replace(/,/g, "")), goal: snapGoal(), pixel_id: snapGoal() !== "traffic" ? sn.pixelId : undefined,
-      countries: [sn.country], min_age: Number(sn.ageMin) || 18, max_age: Number(sn.ageMax) || 50, gender: sn.gender || null, paused: CB.paused === true ? true : false,
+      countries: [sn.country], min_age: Number(sn.ageMin) || 18, max_age: Number(sn.ageMax) || 50, gender: sn.gender || null, paused: CB.paused === true && !scheduledIso ? true : false, // choosing a start time means "start then", so it overrides "created paused"
       start_time: scheduledIso || undefined, end_time: CB.endDate ? new Date(CB.endDate).toISOString() : undefined,
     });
+    if (r.status === "scheduled") return "Scheduled on Snapchat. It spends nothing until the start time.";
     return r.status === "active" ? "Launched on Snapchat. Snapchat reviews new ads before they start." : "Created on Snapchat, switched off.";
   };
 })();

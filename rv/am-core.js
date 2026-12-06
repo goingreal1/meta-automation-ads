@@ -1,0 +1,186 @@
+/* Revora Ads Manager (ads-manager.revoracrm.app): sign-in, account list, shell (menu and top bar), small helpers.
+   Pages live in am-pages.js, the home page in am-landing.js.
+   Sign-in: this site has its own web address, so it keeps its own session. Two ways in:
+     1) the normal Revora login page on this same address (/login?next=ads-manager)
+     2) "Ads Manager" inside the Revora dashboard, which hands over a one-time code in the address (#h=...)
+        that is swapped here for this site's OWN session (see /auth/handoff in the revora-ads Lambda). */
+(function () {
+  const SUPA_URL = "https://oicqtpjjwmgsiluvkmpu.supabase.co";
+  const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9pY3F0cGpqd21nc2lsdXZrbXB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDQyOTUsImV4cCI6MjExMDUyMDI5NX0.2Psx3_IHVSTL0wY0G6Y8M7IjNCtQi2RDKM0GG4WtMto";
+  const DASH = "https://dash.revoracrm.app/";
+  const sb = window.supabase.createClient(SUPA_URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const RANGES = [["today", "Today"], ["yesterday", "Yesterday"], ["last3", "Last 3 days"], ["last7", "Last 7 days"], ["last30", "Last 30 days"], ["lifetime", "Lifetime"]];
+  const SYMBOL = { NGN: "₦", USD: "$", EUR: "€", GBP: "£", GHS: "GH₵", KES: "KSh ", ZAR: "R", CAD: "CA$", AUD: "A$" };
+  const CUR_NAME = { NGN: "Naira", USD: "US dollar", EUR: "Euro", GBP: "Pound", GHS: "Cedi", KES: "Shilling", ZAR: "Rand", CAD: "Canadian dollar", AUD: "Australian dollar" };
+
+  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pixels", "pix", "Datasets & pixels", "Pixels"], ["pages", "page", "Pages", "Pages"], ["journeys", "path", "Journeys", "Journeys"], ["insights", "bars", "Page insights", "Insights"], ["rules", "stop", "Auto-pause rules", "Rules"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
+  const TITLES = Object.fromEntries(NAV.map((n) => [n[0], n[2]]));
+  const ICONS = {
+    home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    camp: '<path d="M4 4h16v4H4zM4 12h16v4H4zM4 20h10"/>',
+    acc: '<path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"/>',
+    pix: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+    page: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',
+    plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
+    test: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7.5 15h9"/>',
+    img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
+    path: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a3 3 0 0 1 0 6H10a3 3 0 0 0 0 6h5.5"/>',
+    bars: '<path d="M5 21V10M12 21V4M19 21v-7"/>',
+    stop: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+    set: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    check: '<path d="M5 12l5 5 9-10"/>', warn: '<path d="M12 8v5M12 17h.01"/>', chev: '<path d="M6 9l6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  };
+  const ic = (k, c = "") => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
+
+  const S = { page: "overview", acct: null, range: "last7", level: "Campaigns", preset: "Simple", metric: "spend", menu: false, userMenu: false, detail: null, sel: new Set() };
+  try { const p = localStorage.getItem("am_page"); if (p && TITLES[p]) S.page = p; const r = localStorage.getItem("am_range"); if (r && RANGES.some((x) => x[0] === r)) S.range = r; } catch (_) { /* private mode */ }
+
+  const AM = { sb, SUPA_URL, ANON, DASH, S, RANGES, ic, esc, $, pages: {}, accounts: [], user: null, clickHandlers: [], changeHandlers: [] };
+  window.AM = AM;
+
+  // ---------- money and numbers ----------
+  AM.currencyInfo = (code) => { const c = String(code || "NGN").toUpperCase(); return { code: c, cur: SYMBOL[c] || c + " ", curName: CUR_NAME[c] || c, dec: c === "NGN" || c === "KES" ? 0 : 2 }; };
+  AM.money = (v, a, dec) => { a = a || AM.acct(); const d = dec ?? a.dec; return a.cur + (+v || 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  AM.num = (v) => (+v || 0).toLocaleString("en-US");
+  AM.acct = () => AM.accounts.find((a) => a.key === S.acct) || AM.accounts[0] || null;
+  AM.toast = (m) => { const t = $("#toast"); if (!t) return; t.textContent = m; t.style.display = "block"; clearTimeout(AM._tt); AM._tt = setTimeout(() => { t.style.display = "none"; }, 3800); };
+
+  // ---------- calls ----------
+  AM.token = async () => (await sb.auth.getSession()).data.session?.access_token || "";
+  // Meta data and actions: the same "ads-manager" function the dashboard uses.
+  AM.meta = async (body) => {
+    const r = await fetch(SUPA_URL + "/functions/v1/ads-manager", { method: "POST", headers: { Authorization: "Bearer " + (await AM.token()), apikey: ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.ok === false || j.error) throw new Error(j.error || "Something went wrong (" + r.status + ").");
+    return j;
+  };
+  // Snapchat, TikTok and sign-in hand-over: the revora-ads Lambda (/ads-api/ on this address).
+  AM.ads = async (route, body) => {
+    const base = window.REVORA_ADS_URL || "/ads-api/";
+    const r = await fetch(base + String(route).replace(/^\//, ""), { method: "POST", headers: { Authorization: "Bearer " + (await AM.token()), "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Something went wrong (" + r.status + ").");
+    return j;
+  };
+
+  // ---------- accounts (Meta from ad_accounts, Snapchat from platform_connections) ----------
+  async function loadAccounts() {
+    const [m, sn] = await Promise.all([
+      sb.from("ad_accounts").select("id,nickname,status,meta_ad_account_id,fb_page_name,fb_page_id,ig_username,billing_mode,meta_pixel_id").eq("status", "active").order("nickname"),
+      sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,capi_mode,capi_last_event_at,capi_sent_count").eq("platform", "snapchat").eq("status", "active"),
+    ]);
+    const out = [];
+    for (const x of m.data || []) out.push({ key: "m:" + x.id, p: "meta", letter: "f", plat: "Meta", id: x.id, name: x.nickname || x.meta_ad_account_id || "Meta ad account", ...AM.currencyInfo("NGN"), raw: x });
+    for (const c of sn.data || []) for (const a of c.ad_accounts || []) {
+      if (a.status && String(a.status).toUpperCase() !== "ACTIVE") continue;
+      out.push({ key: "s:" + a.id, p: "snap", letter: "S", plat: "Snapchat", id: a.id, conn: c.id, name: a.name || "Snapchat ad account", ...AM.currencyInfo(a.currency || "USD"), raw: a, connection: c });
+    }
+    AM.accounts = out;
+    AM.connections = { snap: sn.data || [] };
+    try { const k = localStorage.getItem("am_acct"); if (k && out.some((a) => a.key === k)) S.acct = k; } catch (_) { /* ignore */ }
+    if (!out.some((a) => a.key === S.acct)) S.acct = out[0]?.key || null;
+  }
+  AM.loadAccounts = loadAccounts;
+
+  // ---------- shell ----------
+  function drawNav() {
+    const wide = window.innerWidth > 860;
+    $("#nav").innerHTML = `<div class="brand"><i>R</i>Ads Manager</div><small>Manage</small>` +
+      NAV.map((n) => `<button class="it${S.page === n[0] ? " on" : ""}" data-p="${n[0]}">${ic(n[1])}<span class="lbl">${wide ? n[2] : n[3]}</span></button>`).join("") +
+      `<div class="grow"></div><a class="ext" href="${DASH}" target="_blank" rel="noopener">${ic("set")}Revora dashboard</a>`;
+  }
+  function drawTop() {
+    const a = AM.acct();
+    const metas = AM.accounts.filter((x) => x.p === "meta"), snaps = AM.accounts.filter((x) => x.p === "snap");
+    const item = (x) => `<button data-a="${esc(x.key)}" class="${x.key === S.acct ? "sel" : ""}"><span class="pd ${x.p}">${x.letter}</span><span class="nm"><b>${esc(x.name)}</b><span>${esc(x.cur.trim())} ${esc(x.curName)}</span></span></button>`;
+    const initial = esc((AM.user?.name || AM.user?.email || "R").trim().charAt(0).toUpperCase());
+    $("#top").innerHTML = `<h1>${esc(TITLES[S.page])}</h1>
+    <div class="acct"><button id="acctBtn" aria-haspopup="listbox" aria-expanded="${S.menu}">${a ? `<span class="pd ${a.p}">${a.letter}</span><span class="nm"><b>${esc(a.name)}</b><span>${esc(a.plat)} · ${esc(a.curName)} (${esc(a.cur.trim())})</span></span>` : `<span class="nm"><b>No ad account yet</b><span>Connect one in the Revora dashboard</span></span>`}${ic("chev")}</button>
+     ${S.menu ? `<div class="menu" role="listbox">
+      ${metas.length ? `<h6>Meta</h6>${metas.map(item).join("")}` : ""}
+      ${snaps.length ? `<h6>Snapchat</h6>${snaps.map(item).join("")}` : ""}
+      <h6>TikTok</h6><button class="dis" disabled><span class="pd tt">T</span><span class="nm"><b>Not connected</b><span>Opens when TikTok approves Revora</span></span></button>
+      <h6>Link another</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
+    <span class="sp"></span>
+    <select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>
+    <button type="button" class="btn pri" data-create title="Set up a new campaign">${ic("plus")}<span class="hide-m">Create</span></button>
+    <div class="acct" style="position:relative"><button class="avatar" id="userBtn" aria-label="Your account" aria-haspopup="menu" style="border:0">${initial}</button>
+     ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;
+  }
+  AM.draw = function draw() {
+    if (AM.view !== "app") return;
+    drawNav(); drawTop();
+    const fn = AM.pages[S.page];
+    $("#page").innerHTML = fn ? fn() : `<p class="hint">Coming up.</p>`;
+    if (AM.afterDraw) AM.afterDraw();
+  };
+  AM.go = (p) => { S.page = p; S.detail = null; S.sel.clear(); try { localStorage.setItem("am_page", p); } catch (_) { /* ignore */ } window.scrollTo(0, 0); AM.draw(); if (AM.onPage) AM.onPage(p); };
+
+  // Create: the campaign setup screen is the dashboard's. Open it in a new tab already signed in (one-time code), landing on "Where do you want to launch?".
+  AM.create = async () => {
+    const w = window.open("about:blank", "_blank");
+    let url = DASH + "#go=new";
+    try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) url = DASH + "#h=" + encodeURIComponent(j.token_hash) + "&go=new"; } catch (_) { /* opens the dashboard anyway */ }
+    if (w) { w.opener = null; w.location.href = url; } else window.open(url, "_blank", "noopener");
+  };
+  AM.onClick = (fn) => AM.clickHandlers.push(fn);
+  AM.onChange = (fn) => AM.changeHandlers.push(fn);
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.closest("[data-signout]")) { e.preventDefault(); AM.signOut(); return; }
+    if (t.closest("[data-create]")) { e.preventDefault(); AM.create(); return; }
+    if (t.closest("#userBtn")) { S.userMenu = !S.userMenu; S.menu = false; AM.draw(); return; }
+    if (t.closest("#acctBtn")) { S.menu = !S.menu; S.userMenu = false; AM.draw(); return; }
+    const a = t.closest("[data-a]");
+    if (a && !a.disabled) { S.acct = a.dataset.a; S.menu = false; S.sel.clear(); S.detail = null; try { localStorage.setItem("am_acct", S.acct); } catch (_) { /* ignore */ } if (a.dataset.p) { AM.go(a.dataset.p); } else { AM.draw(); if (AM.onAccount) AM.onAccount(); } return; }
+    const p = t.closest("[data-p]");
+    if (p) { S.menu = false; S.userMenu = false; AM.go(p.dataset.p); return; }
+    for (const h of AM.clickHandlers) if (h(e) === true) return;
+    if ((S.menu || S.userMenu) && !t.closest(".menu")) { S.menu = false; S.userMenu = false; AM.draw(); }
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target.id === "rng") { S.range = e.target.value; try { localStorage.setItem("am_range", S.range); } catch (_) { /* ignore */ } AM.draw(); if (AM.onRange) AM.onRange(); return; }
+    for (const h of AM.changeHandlers) if (h(e) === true) return;
+  });
+  let wasNarrow = window.innerWidth <= 860;
+  window.addEventListener("resize", () => { const n = window.innerWidth <= 860; if (n !== wasNarrow) { wasNarrow = n; AM.draw(); } });
+
+  // ---------- sign-in ----------
+  AM.signOut = async () => { try { await sb.auth.signOut(); } catch (_) { /* ignore */ } S.menu = S.userMenu = false; AM.showLanding(); };
+  AM.loginUrl = (signup) => "/login?" + (signup ? "mode=signup&" : "") + "next=ads-manager";
+
+  AM.showLanding = (note) => {
+    AM.view = "landing";
+    $("#boot").style.display = "none"; $("#appRoot").style.display = "none";
+    const L = $("#landing"); L.hidden = false; L.innerHTML = AM.landingHtml ? AM.landingHtml() : "";
+    if (note) AM.toast(note);
+    window.scrollTo(0, 0);
+  };
+  async function enterApp(session) {
+    AM.view = "app";
+    const u = session.user;
+    AM.user = { id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || "" };
+    $("#boot").style.display = "none"; $("#landing").hidden = true; $("#appRoot").style.display = "";
+    $("#page").innerHTML = `<p class="hint">Loading your ad accounts…</p>`;
+    drawNav(); drawTop();
+    try { await loadAccounts(); } catch (e) { AM.toast("Could not load your ad accounts. " + (e.message || "")); }
+    AM.draw();
+    if (AM.onPage) AM.onPage(S.page);
+  }
+  AM.boot = async function boot() {
+    let note = "";
+    const h = new URLSearchParams(location.hash.replace(/^#/, "")).get("h");
+    if (h) {
+      history.replaceState(null, "", location.pathname + location.search); // the one-time code never stays in the address bar
+      let r = await sb.auth.verifyOtp({ token_hash: h, type: "magiclink" });
+      if (r.error) r = await sb.auth.verifyOtp({ token_hash: h, type: "email" });
+      if (r.error) note = "That link has expired. Log in to continue.";
+    }
+    const { data } = await sb.auth.getSession();
+    if (data.session) enterApp(data.session); else AM.showLanding(note);
+    sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" && AM.view === "app") AM.showLanding(); });
+  };
+})();

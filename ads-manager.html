@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revora Ads Manager</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="One Ads Manager for Meta, Snapchat and TikTok. Launch, pause and track every ad where you can see what actually sells.">
+<meta name="theme-color" content="#1877f2">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/rv/am.css">
+</head>
+<body>
+<div id="boot" style="display:grid;place-items:center;min-height:100vh;color:var(--muted)">Opening Ads Manager…</div>
+<div id="landing" class="lp" hidden></div>
+<div class="app" id="appRoot" style="display:none">
+  <nav class="nav" id="nav" aria-label="Ads Manager"></nav>
+  <div class="main">
+    <div class="top" id="top"></div>
+    <div class="page" id="page"></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0b1630;color:#fff;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;display:none;z-index:80;max-width:90vw"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/rv/ads-url.js"></script>
+<script src="/rv/am-core.js"></script>
+<script src="/rv/am-landing.js"></script>
+<script src="/rv/am-pages.js"></script>
+<script src="/rv/am-pages2.js"></script>
+<script src="/rv/am-pages3.js"></script>
+<script src="/rv/am-dash.js"></script>
+<script>AM.boot();</script>
+</body>
+</html>

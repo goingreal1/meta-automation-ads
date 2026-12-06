@@ -60,6 +60,10 @@ function render(d, query, preview) {
   const pixel = d.pixel_id && !hasFbq
     ? "<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" + esc(d.pixel_id).replace(/'/g, "") + "');fbq('track','PageView');</script>"
     : "";
+  const hasSnap = snippets.some((x) => /snaptr\(/.test(x.code || "")) || /snaptr\(/.test(seo.head_html || "");
+  const snapPx = d.snap_pixel_id && !hasSnap && /^[0-9a-f-]{8,64}$/i.test(String(d.snap_pixel_id))
+    ? "<script>(function(e,t,n){if(e.snaptr)return;var a=e.snaptr=function(){a.handleRequest?a.handleRequest.apply(a,arguments):a.queue.push(arguments)};a.queue=[];var s='script';var r=t.createElement(s);r.async=!0;r.src=n;var u=t.getElementsByTagName(s)[0];u.parentNode.insertBefore(r,u)})(window,document,'https://sc-static.net/scevent.min.js');snaptr('init','" + d.snap_pixel_id + "',{});snaptr('track','PAGE_VIEW');</script>"
+    : "";
   const at = (loc) => snippets.filter((s) => s.location === loc).map((s) => s.code || "").join("\n");
   const data = { site: d.site, page: { id: page.id, slug: page.slug, kind: page.kind }, product: d.product, pixel_id: d.pixel_id };
   const bodyAttrs = (seo.body_class ? ' class="' + esc(seo.body_class) + '"' : "") + (seo.body_style ? ' style="' + esc(seo.body_style) + '"' : "");
@@ -70,7 +74,7 @@ function render(d, query, preview) {
     (seo.noindex || preview ? '<meta name="robots" content="noindex">' : "") + (seo.favicon ? '<link rel="icon" href="' + esc(seo.favicon) + '">' : "") +
     (fonts ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="' + esc(fonts) + '">' : "") +
     "<style>" + baseCss + "</style><style>" + formCss + "</style><style>[data-rv-form]:empty{min-height:420px}</style><style>" + (page.css || "").replace(/<\/style/gi, "<\\/style") + "</style>" +
-    (seo.head_html || "") + "\n" + at("head") + pixel + "</head><body" + bodyAttrs + ">" + at("body_start") +
+    (seo.head_html || "") + "\n" + at("head") + pixel + snapPx + "</head><body" + bodyAttrs + ">" + at("body_start") +
     '<div id="rv-root">' + (page.html || "") + "</div>" + at("footer") +
     "<script>window.__RV=" + jsonForScript(data) + ";</script>" +
     '<script src="/rv/form.js" defer></script>' +
