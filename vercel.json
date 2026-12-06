@@ -381,6 +381,44 @@
     }
   },
   "redirects": [
+    {
+      "source": "/v1/tiktok-oauth-callback",
+      "destination": "/oauth/tiktok",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "ads-manager.revoracrm.app"
+        }
+      ],
+      "destination": "/ads-manager",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "dash.revoracrm.app"
+        }
+      ],
+      "destination": "/dashboard_new",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "hq.revoracrm.app"
+        }
+      ],
+      "destination": "/dashboard_new",
+      "permanent": false
+    },
     { "source": "/", "has": [{ "type": "host", "value": "sales.revoracrm.app" }], "destination": "https://sales.revoracrm.app/grow", "permanent": false },
     { "source": "/", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://api.revoracrm.app/v1", "permanent": false },
     { "source": "/:path((?!v1(?:/|$)|api/v1(?:/|$)).+)", "has": [{ "type": "host", "value": "api.revoracrm.app" }], "destination": "https://api.revoracrm.app/v1", "permanent": false },
