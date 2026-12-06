@@ -647,12 +647,13 @@ const TOOLS = [
             default_ad_account_id: x.default_ad_account_id,
             default_profile_id: x.default_profile_id,
             default_pixel_id: x.default_pixel_id,
-            ad_accounts: (x.ad_accounts ?? []).map((ac)=>({ id: ac.id, name: ac.name, currency: ac.currency, status: ac.status, pixels: ac.pixels ?? [], profile_ids: (x.profiles ?? []).filter((pr)=>pr.org_id === ac.org_id).map((pr)=>pr.id) })),
+            ad_accounts: (x.ad_accounts ?? []).map((ac)=>({ id: ac.id, name: ac.name, currency: ac.currency, status: ac.status, pixels: ac.pixels ?? [], billing: ac.billing ? { ready: ac.billing.ok, problems: (ac.billing.issues ?? []).map((i)=>i.text) } : undefined, profile_ids: (x.profiles ?? []).filter((pr)=>pr.org_id === ac.org_id).map((pr)=>pr.id) })),
             profiles: (x.profiles ?? []).map((pr)=>({ id: pr.id, name: pr.name })),
             purchases_to_snapchat: { mode: x.capi_mode, last_sent: x.capi_last_event_at, total_sent: x.capi_sent_count, last_problem: x.capi_last_status === "error" ? x.capi_last_error : null }
           })),
         notes: [
           "Snapchat needs a Public Profile on every ad. Sales and Leads goals need a Snap Pixel; a new pixel must record real events before Snapchat allows optimising for them.",
+          "If an ad account has billing problems, tell the person plainly what is missing and where to fix it before they plan a campaign.",
           "An ad account of type app install (for example named iOS In-App) cannot run website ads."
         ]
       };

@@ -97,15 +97,36 @@ async function snapGet(url, token) {
 }
 
 // Ad accounts (with currency, which Snap fixes per account) and Public Profiles (every Snap ad needs one).
+// What is missing before this ad account can run ads, in words the seller can act on. Never blocks anything: the dashboard and AI apps just tell the person.
+function billingCheck(a, funding, orgAddressMissing, pixels) {
+  const issues = [];
+  const own = Array.isArray(a.funding_source_ids) ? a.funding_source_ids : [];
+  const activeOrg = (funding || []).filter((f) => String(f.status || "").toUpperCase() === "ACTIVE");
+  if (funding !== null) {
+    if (!own.length && !activeOrg.length) issues.push({ code: "no_payment", text: "No payment method yet. In Snap Ads Manager open Billing and add a card or a prepaid balance." });
+    else if (!own.length) issues.push({ code: "payment_not_attached", text: "Your organization has a payment method, but it is not attached to this ad account. In Snap Ads Manager, Billing, choose it for this ad account." });
+    else if (funding.length && !funding.some((f) => own.includes(f.id) && String(f.status || "").toUpperCase() === "ACTIVE")) issues.push({ code: "payment_inactive", text: "The payment method on this ad account is not active. Check Billing in Snap Ads Manager." });
+  }
+  if (orgAddressMissing === true) issues.push({ code: "no_address", text: "Snapchat needs your business address. In Snap Ads Manager open Business Details and fill in the address and postal code." });
+  if (a.status && String(a.status).toUpperCase() !== "ACTIVE") issues.push({ code: "account_" + String(a.status).toLowerCase(), text: `This ad account shows as ${String(a.status).toUpperCase()} on Snapchat. Finish its setup in Snap Ads Manager (billing details and business address are the usual reasons).` });
+  if (!(pixels || []).length) issues.push({ code: "no_pixel", text: "No Snap Pixel yet. Create one in Snap Ads Manager (needed for Sales and Leads goals and to track website orders)." });
+  return { ok: !issues.some((i) => i.code !== "no_pixel"), billing_type: a.billing_type || null, payment_methods: funding === null ? null : funding.filter((f) => own.includes(f.id) || !own.length).map((f) => ({ type: f.type, status: f.status })), checked_at: new Date().toISOString(), issues };
+}
+
 async function readAccounts(token) {
   const o = await snapGet(`${ADS_API}/me/organizations?with_ad_accounts=true`, token);
   const adAccounts = [], profiles = [];
   for (const item of o.organizations || []) {
     const org = item.organization || {};
+    // Billing: the organization's funding sources (payment methods / prepaid balances) and whether its business details are filled in.
+    let funding = null;
+    try { funding = ((await snapGet(`${ADS_API}/organizations/${org.id}/fundingsources`, token)).fundingsources || []).map((x) => x.fundingsource || x).filter((x) => x.id).map((x) => ({ id: x.id, type: x.type || null, status: x.status || null, currency: x.currency || null })); } catch (_) { /* scope or role does not allow reading funding: left unknown */ }
+    const orgAddressMissing = org.address_line_1 !== undefined || org.postal_code !== undefined ? !(org.address_line_1 && org.postal_code) : null;
     for (const a of org.ad_accounts || []) {
       let pixels = [];
       try { pixels = ((await snapGet(`${ADS_API}/adaccounts/${a.id}/pixels`, token)).pixels || []).map((x) => ({ id: x.pixel?.id, name: x.pixel?.name })).filter((x) => x.id); } catch (_) { /* no pixel scope or none created */ }
-      adAccounts.push({ id: a.id, name: a.name, currency: a.currency, timezone: a.timezone, status: a.status, type: a.type, org_id: org.id, org_name: org.name, roles: a.roles || [], pixels });
+      const billing = billingCheck(a, funding, orgAddressMissing, pixels);
+      adAccounts.push({ id: a.id, name: a.name, currency: a.currency, timezone: a.timezone, status: a.status, type: a.type, org_id: org.id, org_name: org.name, roles: a.roles || [], pixels, billing });
     }
     try {
       let url = `${BIZ_API}/organizations/${org.id}/public_profiles?limit=50`;
@@ -493,7 +514,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
