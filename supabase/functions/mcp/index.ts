@@ -706,20 +706,40 @@ const GROUPS = [
   "mcp-code",
   "mcp-housing"
 ];
+// Deliberately NOT listed: PAYSTACK_SECRET_KEY, RESEND_API_KEY, RESEND_FROM_EMAIL (they can move money or send email as Revora). Those are set on the AWS side by hand (GitHub secrets).
+const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL"];
 const known = new Map();
-// A group can run on AWS instead of Supabase. Set the secret MCP_GROUP_URLS to JSON like {"mcp-ads":"https://....lambda-url.af-south-1.on.aws/"}.
-// A group that is not listed (or the secret not set at all) keeps running here on Supabase, so this is off until the address is added.
+// A group can run on AWS instead of Supabase. The addresses are JSON like {"mcp-housing":"https://....lambda-url.af-south-1.on.aws/"},
+// read from the app_secrets row "mcp_group_urls" (changeable with one SQL statement, no redeploy; remembered for 20 seconds) or, if the row
+// is missing, from the secret MCP_GROUP_URLS. A group that is not listed keeps running here on Supabase, so removing it is an instant rollback.
 let awsUrls = {};
+let awsUrlsAt = 0;
 try { awsUrls = JSON.parse(Deno.env.get("MCP_GROUP_URLS") || "{}"); } catch  { awsUrls = {}; }
+async function groupUrls() {
+  if (Date.now() - awsUrlsAt < 20_000) return awsUrls;
+  awsUrlsAt = Date.now();
+  try {
+    const { data } = await admin.from("app_secrets").select("value").eq("key", "mcp_group_urls").maybeSingle();
+    if (data?.value) awsUrls = JSON.parse(data.value);
+  } catch  { /* keep what we had */ }
+  return awsUrls;
+}
 async function groupCall(group, payload) {
-  const r = await fetch(awsUrls[group] || `${SUPABASE_URL}/functions/v1/${group}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-internal-key": SERVICE_KEY
-    },
-    body: JSON.stringify(payload)
-  });
+  const post = (url)=>fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-internal-key": SERVICE_KEY
+      },
+      body: JSON.stringify(payload)
+    });
+  const aws = (await groupUrls())[group];
+  let r;
+  if (aws) {
+    // If AWS cannot be reached or refuses the key (nothing ran), or this is only the tool list, fall back to the Supabase copy of the group.
+    try { r = await post(aws); } catch (e) { console.error("mcp aws unreachable", group, e.message); r = null; }
+    if (!r || r.status === 403 || (payload?.action === "list" && !r.ok)) { console.error("mcp aws fallback", group, r?.status ?? "no answer"); r = await post(`${SUPABASE_URL}/functions/v1/${group}`); }
+  } else r = await post(`${SUPABASE_URL}/functions/v1/${group}`);
   const t = await r.text();
   try {
     return JSON.parse(t);
@@ -1314,6 +1334,16 @@ Deno.serve(async (req)=>{
     status: 204,
     headers: CORS
   });
+  // The AWS copies of the tool groups ask for their settings here when they start, so nobody has to copy secrets by hand.
+  // Only a caller that holds the service key gets an answer, and only the names listed below are ever returned.
+  if (req.method === "POST" && req.headers.get("x-internal-key") && new URL(req.url).pathname.endsWith("/_env")) {
+    const a = new TextEncoder().encode(req.headers.get("x-internal-key") ?? ""), b = new TextEncoder().encode(SERVICE_KEY);
+    let diff = a.length ^ b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a[i] ^ b[i];
+    if (!SERVICE_KEY || diff !== 0) return jres({ error: "forbidden" }, 403);
+    const out = {};
+    for (const k of MCP_ENV_NAMES) { const v = Deno.env.get(k); if (v) out[k] = v; }
+    return jres({ env: out });
+  }
   const url = new URL(req.url);
   let path = url.pathname.replace(/^.*?\/mcp(?=\/|$)/, "") || "/";
   // The Vercel rewrite adds /_site, which tells us the person came in through Revora's own address.
