@@ -79,7 +79,7 @@ async function ttReadAccounts(token) {
   const list = (await ttCall("GET", "/oauth2/advertiser/get/", token, { query: { app_id: TT_ID, secret: TT_SECRET, access_token: token } })).list || [];
   const ids = list.map((x) => String(x.advertiser_id)).filter(Boolean);
   if (!ids.length) return [];
-  const info = (await ttCall("GET", "/advertiser/info/", token, { query: { advertiser_ids: ids.slice(0, 100), fields: ["advertiser_id", "name", "currency", "timezone", "status", "company"] } })).list || [];
+  const info = (await ttCall("GET", "/advertiser/info/", token, { query: { advertiser_ids: ids.slice(0, 100), fields: ["advertiser_id", "name", "currency", "timezone", "status", "company", "owner_bc_id"] } })).list || [];
   const byId = new Map(info.map((a) => [String(a.advertiser_id), a]));
   return ids.map((id) => {
     const a = byId.get(id) || {}, named = list.find((x) => String(x.advertiser_id) === id) || {};
@@ -94,11 +94,11 @@ async function ttEnrich(token, accounts) {
   const profiles = [], seen = new Set();
   for (const a of accounts) {
     try {
-      const px = (await ttCall("GET", "/pixel/list/", token, { query: { advertiser_id: a.id, page_size: 50 } })).pixels || [];
+      const px = (await ttCall("GET", "/pixel/list/", token, { query: { advertiser_id: a.id, page_size: 20 } })).pixels || [];
       a.pixels = px.map((x) => ({ id: String(x.pixel_id), name: x.pixel_name || String(x.pixel_id), code: x.pixel_code || null, active: x.activity_status !== "NO_RECENT_ACTIVITY", owned: !!(x.asset_ownership && x.asset_ownership.ownership_status) }));
-    } catch (_) { a.pixels = a.pixels || []; }
+    } catch (e) { a.pixels = a.pixels || []; (a.read_errors = a.read_errors || {}).pixels = String(e.message || e).slice(0, 160); }
     try {
-      const ids = (await ttCall("GET", "/identity/get/", token, { query: { advertiser_id: a.id, page_size: 50 } })).identity_list || [];
+      const ids = (await ttCall("GET", "/identity/get/", token, { query: { advertiser_id: a.id, page_size: 20 } })).identity_list || [];
       for (const x of ids) {
         if (x.available_status && x.available_status !== "AVAILABLE") continue;
         const key = a.id + ":" + x.identity_id; if (seen.has(key)) continue; seen.add(key);
@@ -109,7 +109,7 @@ async function ttEnrich(token, accounts) {
       const q = a.org_id ? { bc_id: a.org_id, advertiser_ids: [a.id] } : { advertiser_ids: [a.id] };
       const row = ((await ttCall("GET", "/advertiser/balance/get/", token, { query: q })).advertiser_account_list || []).find((r) => String(r.advertiser_id) === a.id);
       if (row) a.balance = { available: Number(row.account_balance ?? 0), cash: Number(row.cash_balance ?? 0), frozen: Number(row.frozen_balance ?? 0), grant: Number(row.grant_balance ?? 0), first_recharge_time: row.first_recharge_time || null, latest_recharge_time: row.latest_recharge_time || null, approval: row.advertiser_status || null, read_at: new Date().toISOString() };
-    } catch (_) { /* balance not readable: shown as unknown */ }
+    } catch (e) { (a.read_errors = a.read_errors || {}).balance = String(e.message || e).slice(0, 160); }
   }
   return profiles;
 }
@@ -1063,6 +1063,30 @@ const routes = {
     return reply(200, { ok: out.every((x) => x.ok !== false), advertiser: { id: advertiser_id, name: acct.name }, results: out });
   },
 
+  // Build-machine only, read-only. Pulls the campaigns, ad groups, ads and a daily campaign report (last 90 days) from each ad account, so we can see
+  // exactly what TikTok gives for ads that already ran and design the results table from real rows. Nothing is changed.
+  async "/tiktok/sample"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const token = await ttTokenFor(c.id);
+    const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const get = async (path, query) => { try { return { ok: true, data: await ttCall("GET", path, token, { query }) }; } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 250) }; } };
+    const out = [];
+    for (const a of c.ad_accounts || []) {
+      const advertiser_id = a.id;
+      const rep = (level, dims, extra = {}) => get("/report/integrated/get/", { advertiser_id, report_type: "BASIC", data_level: level, dimensions: dims, start_date: day(90), end_date: day(0), page_size: 20, metrics: ["spend", "impressions", "clicks", "ctr", "cpc", "cpm", "reach", "frequency", "conversion", "cost_per_conversion", "result", "cost_per_result", "total_purchase", "total_landing_page_view", "video_play_actions", "video_views_p25", "video_views_p100", "complete_payment", "cost_per_complete_payment", "total_complete_payment_rate"], ...extra });
+      out.push({
+        id: advertiser_id, name: a.name,
+        campaigns: await get("/campaign/get/", { advertiser_id, page_size: 20, fields: ["campaign_id", "campaign_name", "objective_type", "operation_status", "secondary_status", "budget_mode", "budget", "create_time"] }),
+        adgroups: await get("/adgroup/get/", { advertiser_id, page_size: 20, fields: ["adgroup_id", "adgroup_name", "campaign_id", "operation_status", "secondary_status", "budget_mode", "budget", "optimization_goal", "pixel_id", "schedule_start_time", "location_ids"] }),
+        ads: await get("/ad/get/", { advertiser_id, page_size: 20, fields: ["ad_id", "ad_name", "adgroup_id", "campaign_id", "operation_status", "secondary_status", "identity_id", "landing_page_url", "call_to_action", "video_id", "image_ids"] }),
+        daily_by_campaign: await rep("AUCTION_CAMPAIGN", ["campaign_id", "stat_time_day"]),
+        total_by_campaign: await rep("AUCTION_CAMPAIGN", ["campaign_id"], { start_date: day(365) }),
+      });
+    }
+    return reply(200, { ok: true, accounts: out });
+  },
+
   // Read-only check of what the saved TikTok login can reach, per ad account: details and balance, pixels, identities (the page a TikTok ad runs as),
   // campaigns, last 7 days of results, media library, audiences and the Business Center assets. Nothing is created or changed.
   // Each lookup reports its own answer from TikTok, so one missing permission shows up clearly. Never returns tokens.
@@ -1123,7 +1147,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/tiktok/test_campaign")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
