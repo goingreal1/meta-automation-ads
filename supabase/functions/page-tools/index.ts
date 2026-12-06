@@ -108,9 +108,15 @@ async function syncIgComments(companyId: string, pageId: string, ig: { id: strin
 async function syncIgMessages(companyId: string, pageId: string, ig: { id: string; username: string }, pt: string) {
   const rep = { threads: 0, new_inbound: 0 };
   const r = await g(`/${pageId}/conversations?platform=instagram&limit=25&fields=id,updated_time,participants,messages.limit(25){id,message,created_time,from,attachments{id,mime_type,name,size,image_data,video_data,file_url}}`, pt);
+  // Read what is saved once; a conversation with nothing newer than we hold is skipped (no writes). Before, all 25 were rewritten every 2 minutes.
+  const known = new Map<string, any>();
+  const { data: have0 } = await db.from("channel_threads").select("ext_id, last_message_at").eq("page_id", pageId).eq("channel", "instagram").limit(2000);
+  for (const t of have0 ?? []) known.set(String(t.ext_id), t);
   for (const conv of r?.data ?? []) {
     const cust = (conv.participants?.data ?? []).find((p: any)=>String(p.id) !== ig.id);
     if (!cust?.id) continue;
+    const have = known.get(String(cust.id));
+    if (have?.last_message_at && conv.updated_time && Date.parse(conv.updated_time) <= Date.parse(have.last_message_at) + 60000) continue;
     const { data: th } = await db.from("channel_threads").upsert({ company_id: companyId, channel: "instagram", page_id: pageId, ext_id: String(cust.id), name: cust.username ?? cust.name ?? null, fb_thread_id: conv.id }, { onConflict: "page_id,ext_id,channel" }).select("id, unread_count").single();
     if (!th) continue;
     const msgs = (conv.messages?.data ?? []).map((m: any)=>({ thread_id: th.id, company_id: companyId, direction: String(m.from?.id ?? "") === ig.id ? "outbound" : "inbound", content: String(m.message ?? "").slice(0, 4000) || ((m.attachments?.data ?? []).length ? "Sent an attachment" : ""), ext_message_id: String(m.id), created_at: m.created_time, attachments: (m.attachments?.data ?? []).length ? m.attachments.data : null }));
