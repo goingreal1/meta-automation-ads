@@ -59,9 +59,10 @@ async function caller(event) {
   if (!/^Bearer\s+\S+/i.test(auth)) return null;
   const u = await fetch(`${SUPA}/auth/v1/user`, { headers: { apikey: ANON || SERVICE, Authorization: auth } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!u?.id) return null;
-  const p = (await rest(`profiles?id=eq.${u.id}&select=company_id,role&limit=1`))[0];
+  const p = (await rest(`profiles?id=eq.${u.id}&select=company_id,role,media_buyer_id&limit=1`))[0];
   if (!p?.company_id || !ALLOWED_ROLES.includes(p.role)) return null;
-  return { userId: u.id, companyId: p.company_id, role: p.role };
+  if (p.role === "buyer" && !p.media_buyer_id) return null;
+  return { userId: u.id, companyId: p.company_id, role: p.role, mediaBuyerId: p.media_buyer_id || null };
 }
 
 // ---- Snapchat ----
@@ -241,11 +242,16 @@ function pickDefaults(conn, adAccounts, profiles) {
 async function saveConnection(who, token, tokenJson) {
   const me = (await snapGet(`${ADS_API}/me`, token)).me || {};
   const { adAccounts, profiles } = await readAccounts(token);
+  const extId = String(me.id || "unknown");
+  const existing = (await rest(`platform_connections?company_id=eq.${who.companyId}&platform=eq.snapchat&external_user_id=eq.${encodeURIComponent(extId)}&select=id,media_buyer_id&limit=1`))[0];
+  // Same rule as Meta ad accounts: a media buyer's login belongs to that buyer. Nobody else in the company can take it over.
+  if (existing && who.role === "buyer" && existing.media_buyer_id !== who.mediaBuyerId) throw new Error("This Snapchat login is already connected by someone else in your company.");
   const row = {
-    company_id: who.companyId, platform: "snapchat", external_user_id: String(me.id || "unknown"),
+    company_id: who.companyId, platform: "snapchat", external_user_id: extId,
     external_user_name: me.display_name || me.snapchat_username || me.email || null, status: "active",
     scopes: tokenJson.scope || SNAP_SCOPES, ad_accounts: adAccounts, profiles, connected_by: who.userId,
     last_synced_at: new Date().toISOString(), last_error: null,
+    ...(existing ? {} : { media_buyer_id: who.role === "buyer" ? who.mediaBuyerId : null }),
   };
   let saved = (await rest("platform_connections?on_conflict=company_id,platform,external_user_id", { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=representation" }))[0];
   saved = (await rest(`platform_connections?id=eq.${saved.id}`, { method: "PATCH", prefer: "return=representation", body: pickDefaults(saved, adAccounts, profiles) }))[0] || saved;
@@ -258,7 +264,8 @@ async function saveConnection(who, token, tokenJson) {
 
 async function ownConnection(who, id) {
   if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
-  return (await rest(`platform_connections?id=eq.${id}&company_id=eq.${who.companyId}&platform=eq.snapchat&select=*&limit=1`))[0] || null;
+  const mine = who.role === "buyer" ? `&media_buyer_id=eq.${who.mediaBuyerId || "00000000-0000-0000-0000-000000000000"}` : "";
+  return (await rest(`platform_connections?id=eq.${id}&company_id=eq.${who.companyId}&platform=eq.snapchat${mine}&select=*&limit=1`))[0] || null;
 }
 
 const routes = {
@@ -278,9 +285,9 @@ const routes = {
     const s = (await rest(`platform_oauth_states?state=eq.${state}&select=*&limit=1`))[0];
     if (s) await rest(`platform_oauth_states?state=eq.${state}`, { method: "DELETE" }); // single use
     if (!s || Date.now() - new Date(s.created_at).getTime() > 15 * 60000) return reply(400, { error: "That Snapchat login expired. Start again." });
-    const p = (await rest(`profiles?id=eq.${s.user_id}&select=company_id,role&limit=1`))[0];
+    const p = (await rest(`profiles?id=eq.${s.user_id}&select=company_id,role,media_buyer_id&limit=1`))[0];
     if (!p || p.company_id !== s.company_id || !ALLOWED_ROLES.includes(p.role)) return reply(403, { error: "This login is not allowed to connect ad platforms." });
-    const who = { userId: s.user_id, companyId: s.company_id, role: p.role };
+    const who = { userId: s.user_id, companyId: s.company_id, role: p.role, mediaBuyerId: p.role === "buyer" ? p.media_buyer_id || null : null };
     const tj = await snapToken({ grant_type: "authorization_code", code, redirect_uri: s.redirect_uri });
     const conn = await saveConnection(who, tj.access_token, tj);
     // Only counts go back: this route has no Revora login, so it never returns account details.
@@ -324,7 +331,8 @@ const routes = {
   async "/snap/launch"(who, b) {
     // No connection given (the AI apps): use the company's active Snapchat login that holds the chosen (or default) ad account.
     if (!b.connection_id) {
-      const all = await rest(`platform_connections?company_id=eq.${who.companyId}&platform=eq.snapchat&status=eq.active&select=id,ad_accounts,default_ad_account_id&order=connected_at.asc`);
+      const mine = who.role === "buyer" ? `&media_buyer_id=eq.${who.mediaBuyerId || "00000000-0000-0000-0000-000000000000"}` : "";
+      const all = await rest(`platform_connections?company_id=eq.${who.companyId}&platform=eq.snapchat&status=eq.active${mine}&select=id,ad_accounts,default_ad_account_id&order=connected_at.asc`);
       const hit = (b.ad_account_id ? all.find((x) => (x.ad_accounts || []).some((a) => a.id === b.ad_account_id)) : all.find((x) => x.default_ad_account_id) || all[0]);
       if (!hit) return reply(404, { error: "No Snapchat login is connected. Connect Snapchat in Revora under Settings, Ad accounts." });
       b = { ...b, connection_id: hit.id };
@@ -364,7 +372,7 @@ const routes = {
     const cta = ["SHOP_NOW", "ORDER_NOW", "LEARN_MORE", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW";
     const micro = Math.round(budget * 1e6);
 
-    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, status: "created" };
+    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, media_buyer_id: c.media_buyer_id || null, status: "created" };
     const made = { ads: [] };
     let token = null;
     try {
@@ -462,11 +470,12 @@ const routes = {
     if (who.internal !== true && who.server !== true) return reply(403, { error: "Not allowed." });
     const oid = String(b.order_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(oid)) return reply(400, { error: "order_id is required." });
-    const o = (await rest(`orders?id=eq.${oid}&select=id,company_id,event_id,customer_name,customer_phone,customer_email,customer_city,customer_state,customer_country,order_value_naira,currency,product_name,quantity,delivered_at,sc_click_id,sc_cookie,snap_capi_sent_at&limit=1`))[0];
+    const o = (await rest(`orders?id=eq.${oid}&select=id,company_id,event_id,customer_name,customer_phone,customer_email,customer_city,customer_state,customer_country,order_value_naira,currency,product_name,quantity,delivered_at,sc_click_id,sc_cookie,snap_capi_sent_at,media_buyer_id&limit=1`))[0];
     if (!o) return reply(404, { error: "Order not found." });
     if (o.snap_capi_sent_at) return reply(200, { skipped: "already sent" });
-    const conns = await rest(`platform_connections?company_id=eq.${o.company_id}&platform=eq.snapchat&status=eq.active&default_pixel_id=not.is.null&capi_mode=neq.off&select=*&order=connected_at.asc&limit=1`);
-    const c = conns[0];
+    // The order goes to the pixel of the buyer whose ad brought it; with no Snapchat login of their own, to the company's own (owner or admin) login.
+    const conns = await rest(`platform_connections?company_id=eq.${o.company_id}&platform=eq.snapchat&status=eq.active&default_pixel_id=not.is.null&capi_mode=neq.off&select=*&order=connected_at.asc`);
+    const c = conns.find((x) => o.media_buyer_id && x.media_buyer_id === o.media_buyer_id) || conns.find((x) => !x.media_buyer_id);
     if (!c) return reply(200, { skipped: "no Snapchat login with a pixel" });
     if (c.capi_mode === "attributed" && !o.sc_click_id) return reply(200, { skipped: "order has no Snapchat click id" });
     const digits = String(o.customer_phone || "").replace(/\D/g, "");
@@ -527,7 +536,7 @@ exports.handler = async (event) => {
     const isServer = (path === "/snap/event" || path === "/snap/launch") && await serverKeyOk(given);
     let sbody = {}; if (isServer) { try { sbody = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body || "{}"); } catch (_) { /* handled below */ } }
     const isId = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
-    const serverWho = isServer && isId(sbody.company_id) ? { server: true, companyId: sbody.company_id, userId: isId(sbody.user_id) ? sbody.user_id : null } : null;
+    const serverWho = isServer && isId(sbody.company_id) ? { server: true, companyId: sbody.company_id, userId: isId(sbody.user_id) ? sbody.user_id : null, role: sbody.role === "buyer" ? "buyer" : "owner", mediaBuyerId: isId(sbody.media_buyer_id) ? sbody.media_buyer_id : null } : null;
     const who = path === "/snap/callback" ? null : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
     if (!who && path !== "/snap/callback") return reply(401, { error: "Sign in first." });
     let body = {};
