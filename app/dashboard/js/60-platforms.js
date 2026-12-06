@@ -21,7 +21,42 @@
   window.bvPlatformCall = call; // the campaign builder uses the same helper later
 
   async function load() {
-    return (await sbQuery("platform_connections", "select=id,platform,external_user_name,status,ad_accounts,profiles,last_synced_at,last_error&platform=eq.snapchat&order=connected_at.desc").catch(() => [])) || [];
+    return (await sbQuery("platform_connections", "select=id,platform,external_user_name,status,ad_accounts,profiles,last_synced_at,last_error,default_ad_account_id,default_profile_id,default_pixel_id,capi_mode,capi_last_event_at,capi_last_status,capi_last_error,capi_sent_count&platform=eq.snapchat&order=connected_at.desc").catch(() => [])) || [];
+  }
+
+
+  // What Revora uses by default for this Snapchat login (picked automatically on connect) and how purchases are sent back to Snapchat.
+  function defaultsHtml(c) {
+    const accts = c.ad_accounts || [];
+    if (!accts.length) return "";
+    const a = accts.find((x) => x.id === c.default_ad_account_id) || accts[0];
+    const prof = (c.profiles || []).find((p) => p.id === c.default_profile_id);
+    const pix = (a.pixels || []).find((p) => p.id === c.default_pixel_id);
+    const when = c.capi_last_event_at ? new Date(c.capi_last_event_at).toLocaleString() : "";
+    const status = c.capi_last_status === "error" ? `<small style="color:#b91c1c">Last problem: ${esc(c.capi_last_error || "unknown")}</small>`
+      : c.capi_last_event_at ? `<small>Last purchase sent ${esc(when)} · ${Number(c.capi_sent_count || 0)} sent so far</small>` : "<small>No purchase sent to Snapchat yet.</small>";
+    return `<div style="margin-top:8px;display:grid;gap:6px">
+      <small><b>Used by default</b></small>
+      <select class="sx-btn" data-snap="default" data-id="${esc(c.id)}">${accts.map((x) => `<option value="${esc(x.id)}" ${x.id === a.id ? "selected" : ""}>${esc(x.name)} (${esc(x.currency || "")}${x.status ? ", " + esc(x.status) : ""})</option>`).join("")}</select>
+      <small>Profile: ${prof ? esc(prof.name) : "<span style=\"color:#b45309\">none found for this account</span>"} · Pixel: ${pix ? esc(pix.name || pix.id) : "<span style=\"color:#b45309\">none yet. Create one in Snap Ads Manager, then press Refresh</span>"}</small>
+      <small><b>Send purchases to Snapchat</b> (Conversions API, automatic, nothing to set up)</small>
+      <select class="sx-btn" data-snap="capi" data-id="${esc(c.id)}" ${pix ? "" : "disabled"}>
+        <option value="attributed" ${c.capi_mode === "attributed" || !c.capi_mode ? "selected" : ""}>Only orders that came from a Snapchat ad (recommended)</option>
+        <option value="all" ${c.capi_mode === "all" ? "selected" : ""}>Every order</option>
+        <option value="off" ${c.capi_mode === "off" ? "selected" : ""}>Off</option></select>
+      ${status}</div>`;
+  }
+  function bindDefaults(root, repaint) {
+    root.querySelectorAll('[data-snap="default"]').forEach((sel) => sel.addEventListener("change", async () => {
+      sel.disabled = true;
+      try { await call("snap/defaults", { connection_id: sel.dataset.id, ad_account_id: sel.value }); toast("Default Snapchat ad account saved."); } catch (err) { toast(err.message, "err"); }
+      repaint();
+    }));
+    root.querySelectorAll('[data-snap="capi"]').forEach((sel) => sel.addEventListener("change", async () => {
+      sel.disabled = true;
+      try { await call("snap/defaults", { connection_id: sel.dataset.id, capi_mode: sel.value }); toast("Saved."); } catch (err) { toast(err.message, "err"); }
+      repaint();
+    }));
   }
 
   function card(conns) {
@@ -37,6 +72,7 @@
           ${accts.length ? accts.map((a) => `<small>${esc(a.name)} · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>`).join("")
             : "<small>No ad accounts found on this Snapchat login. Create one in Snap Ads Manager, then press Refresh.</small>"}
           ${accts.length && !profiles.length ? "<small style=\"color:#b45309\">No Snapchat Public Profile found. Snapchat needs one on every ad. Create it in Snapchat, then press Refresh.</small>" : ""}
+          ${defaultsHtml(c)}
         </div>
         <div style="display:flex;gap:8px">
           <button type="button" class="sx-btn" data-snap="refresh" data-id="${esc(c.id)}">Refresh</button>
@@ -53,6 +89,7 @@
   async function paint(host) {
     const conns = await load();
     host.innerHTML = card(conns);
+    bindDefaults(host, () => paint(host));
     host.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
       try { const { url } = await call("snap/start"); location.href = url; }
@@ -86,6 +123,7 @@
         ${accts.length ? accts.map((a) => `<div class="adx-found"><div><b>${esc(a.name)}</b><small>${esc(a.currency || "")} · ${esc(a.status || "")}</small></div></div>`).join("")
           : '<p class="adx-help">No ad accounts found on this Snapchat login. Create one in Snap Ads Manager, then tap Refresh.</p>'}
         ${accts.length && !profiles.length ? '<div class="adx-note">No Snapchat Public Profile found. Snapchat needs one on every ad. Create it in Snapchat, then tap Refresh.</div>' : ""}
+        ${defaultsHtml(c)}
         <button type="button" class="adx-btn" data-snap="refresh" data-id="${esc(c.id)}">Refresh</button>
         <button type="button" class="adx-btn ghost" data-snap="disconnect" data-id="${esc(c.id)}">Disconnect</button></div>`;
     };
@@ -93,6 +131,7 @@
       ${conns.map(one).join("")}
       <div class="adx-opt"><button type="button" class="adx-btn" data-snap="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another Snapchat login" : "Connect Snapchat"}</button>
         ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
+    bindDefaults(root, () => window.adxSnap(root));
     root.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
       try { const { url } = await call("snap/start"); location.href = url; }

@@ -41,12 +41,12 @@
   // ── 2. what Snapchat has for this company ──
   window.bvSnapLoad = async function () {
     const mine = CB;
-    const conns = (await sbQuery("platform_connections", "select=id,status,ad_accounts,profiles&platform=eq.snapchat&status=eq.active&order=connected_at.desc").catch(() => [])) || [];
+    const conns = (await sbQuery("platform_connections", "select=id,status,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id&platform=eq.snapchat&status=eq.active&order=connected_at.desc").catch(() => [])) || [];
     if (CB !== mine || !CB) return;
     CB.snapConns = conns;
     const accts = snapAccounts();
     const sn = CB.snap;
-    if (!accts.find((a) => a.id === sn.accountId)) { const a = accts.find((x) => isActive(x) && profilesFor(x).length) || accts.find((x) => profilesFor(x).length) || accts.find(isActive) || accts[0]; sn.accountId = a ? a.id : ""; sn.profileId = ""; sn.pixelId = ""; }
+    if (!accts.find((a) => a.id === sn.accountId)) { const saved = conns.map((c) => c.default_ad_account_id).find((id) => accts.some((x) => x.id === id)); const a = accts.find((x) => x.id === saved) || accts.find((x) => isActive(x) && profilesFor(x).length) || accts.find((x) => profilesFor(x).length) || accts.find(isActive) || accts[0]; sn.accountId = a ? a.id : ""; sn.profileId = ""; sn.pixelId = ""; }
     fillDefaults();
     bcRender();
   };
@@ -55,8 +55,9 @@
   const profilesFor = (a) => (a ? (a.conn.profiles || []).filter((p) => p.org_id === a.org_id) : []);
   function fillDefaults() {
     const a = curAccount(), sn = CB.snap; if (!a) return;
-    if (!profilesFor(a).find((p) => p.id === sn.profileId)) sn.profileId = profilesFor(a)[0]?.id || "";
-    if (!(a.pixels || []).find((p) => p.id === sn.pixelId)) sn.pixelId = (a.pixels || [])[0]?.id || "";
+    const dc = a.conn || {}; // what Settings saved for this login: used first
+    if (!profilesFor(a).find((p) => p.id === sn.profileId)) sn.profileId = profilesFor(a).find((p) => p.id === dc.default_profile_id)?.id || profilesFor(a)[0]?.id || "";
+    if (!(a.pixels || []).find((p) => p.id === sn.pixelId)) sn.pixelId = (a.pixels || []).find((p) => p.id === dc.default_pixel_id)?.id || (a.pixels || [])[0]?.id || "";
   }
   const snapGoal = () => GOAL_WORD[CB.objective] || "traffic";
   // Snapchat sends people to a website: the campaign's link, or its own link when Meta goes to WhatsApp or a form

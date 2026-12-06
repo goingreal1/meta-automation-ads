@@ -88,6 +88,16 @@ function response(data, status = 200) {
 // Paid-order Purchase: called by the orders trigger (x-cron-secret) when an order becomes delivered.
 // Only fires when the order's site is set to "paid" purchase tracking, so a seller never double counts
 // (at submit AND at payment). Pixel and token resolve per ad account, exactly like receive-order.
+// Snapchat Conversions API for the same moment: the AWS ads service decides if this order goes to Snapchat. Never blocks or fails the Meta send.
+async function pingSnap(orderId, origin) {
+  try {
+    const { data: sec } = await db.from("app_secrets").select("value").eq("key", "ads_cron_secret").maybeSingle();
+    if (!sec?.value) return;
+    await fetch(`${Deno.env.get("ADS_LAMBDA_URL") ?? "https://4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws"}/snap/event`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-internal-key": sec.value }, body: JSON.stringify({ order_id: orderId, event_source_url: origin || undefined })
+    });
+  } catch (err) { console.error("snap event failed:", err); }
+}
 async function sendPaidPurchase(orderId, req) {
   const { data: o } = await db.from("orders").select("id, company_id, site_id, event_id, order_value_naira, currency, customer_name, customer_phone, customer_email, customer_city, customer_state, fbclid, ad_account_id, order_status, capi_paid_sent_at, delivered_at, product_name, quantity").eq("id", orderId).maybeSingle();
   if (!o) return {
@@ -106,6 +116,7 @@ async function sendPaidPurchase(orderId, req) {
   if (site?.purchase_event !== "paid") return {
     skipped: "site is not set to count purchases when paid"
   };
+  await pingSnap(o.id, null);
   let pixel = null, token = null;
   const acctId = o.ad_account_id ?? site?.ad_account_id ?? null;
   if (acctId) {
