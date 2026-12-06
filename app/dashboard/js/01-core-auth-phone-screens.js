@@ -44,6 +44,20 @@ const MIN_HRS    = 10;
 
 // ── AUTH & INITIALIZATION ─────────────────────────────────────────────────────
 async function init() {
+  // Opened from Ads Manager ("Create"): the address carries a one-time sign-in code (#h=) and what to open (go=new). Swap the code for this site's
+  // own session, scrub the address, and remember where to go. A bad or used code is harmless: the normal sign-in check below still runs.
+  try {
+    const hp = new URLSearchParams(location.hash.replace(/^#/, ""));
+    if (hp.get("h") || hp.get("go")) {
+      window.bvAmGo = hp.get("go") || "";
+      const code = hp.get("h");
+      history.replaceState(null, "", location.pathname + location.search);
+      if (code) {
+        const r = await supabaseClient.auth.verifyOtp({ token_hash: code, type: "magiclink" });
+        if (r.error) await supabaseClient.auth.verifyOtp({ token_hash: code, type: "email" });
+      }
+    }
+  } catch (_) { /* fall through to the normal sign-in check */ }
   const { data: { session }, error } = await supabaseClient.auth.getSession();
   if (error || !session) {
     window.location.href = "login.html"; // Not logged in

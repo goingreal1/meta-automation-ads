@@ -102,7 +102,7 @@
       <h6>Link another</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
     <span class="sp"></span>
     <select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>
-    <a class="btn pri" href="${DASH}" target="_blank" rel="noopener" title="Create a campaign in Revora">${ic("plus")}<span class="hide-m">Create</span></a>
+    <button type="button" class="btn pri" data-create title="Set up a new campaign">${ic("plus")}<span class="hide-m">Create</span></button>
     <div class="acct" style="position:relative"><button class="avatar" id="userBtn" aria-label="Your account" aria-haspopup="menu" style="border:0">${initial}</button>
      ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" target="_blank" rel="noopener"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;
   }
@@ -115,11 +115,19 @@
   };
   AM.go = (p) => { S.page = p; S.detail = null; S.sel.clear(); try { localStorage.setItem("am_page", p); } catch (_) { /* ignore */ } window.scrollTo(0, 0); AM.draw(); if (AM.onPage) AM.onPage(p); };
 
+  // Create: the campaign setup screen is the dashboard's. Open it in a new tab already signed in (one-time code), landing on "Where do you want to launch?".
+  AM.create = async () => {
+    const w = window.open("about:blank", "_blank");
+    let url = DASH + "#go=new";
+    try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) url = DASH + "#h=" + encodeURIComponent(j.token_hash) + "&go=new"; } catch (_) { /* opens the dashboard anyway */ }
+    if (w) { w.opener = null; w.location.href = url; } else window.open(url, "_blank", "noopener");
+  };
   AM.onClick = (fn) => AM.clickHandlers.push(fn);
   AM.onChange = (fn) => AM.changeHandlers.push(fn);
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("[data-signout]")) { e.preventDefault(); AM.signOut(); return; }
+    if (t.closest("[data-create]")) { e.preventDefault(); AM.create(); return; }
     if (t.closest("#userBtn")) { S.userMenu = !S.userMenu; S.menu = false; AM.draw(); return; }
     if (t.closest("#acctBtn")) { S.menu = !S.menu; S.userMenu = false; AM.draw(); return; }
     const a = t.closest("[data-a]");
