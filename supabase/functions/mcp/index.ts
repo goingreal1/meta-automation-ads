@@ -707,8 +707,12 @@ const GROUPS = [
   "mcp-housing"
 ];
 const known = new Map();
+// A group can run on AWS instead of Supabase. Set the secret MCP_GROUP_URLS to JSON like {"mcp-ads":"https://....lambda-url.af-south-1.on.aws/"}.
+// A group that is not listed (or the secret not set at all) keeps running here on Supabase, so this is off until the address is added.
+let awsUrls = {};
+try { awsUrls = JSON.parse(Deno.env.get("MCP_GROUP_URLS") || "{}"); } catch  { awsUrls = {}; }
 async function groupCall(group, payload) {
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/${group}`, {
+  const r = await fetch(awsUrls[group] || `${SUPABASE_URL}/functions/v1/${group}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

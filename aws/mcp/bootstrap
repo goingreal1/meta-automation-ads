@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lambda custom-runtime entry point: runs the Supabase edge function code, unchanged, with Deno.
+set -e
+# Deno writes small cache files, and /var/task is read-only: work from a copy in /tmp.
+if [ ! -d /tmp/deno-dir ]; then cp -r "$LAMBDA_TASK_ROOT/deno-dir" /tmp/deno-dir; fi
+export DENO_DIR=/tmp/deno-dir
+export NO_COLOR=1
+exec "$LAMBDA_TASK_ROOT/deno" run --allow-all --cached-only --no-lock --config "$LAMBDA_TASK_ROOT/app/deno.json" "$LAMBDA_TASK_ROOT/runtime.ts"

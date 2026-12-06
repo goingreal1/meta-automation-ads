@@ -11,3 +11,24 @@ for fn in screenshot transcode ads; do
   (cd "$fn-build" && if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi)
   du -sh "$fn-build"
 done
+
+# ---- mcp (MCP tool groups on AWS): the Supabase edge function code, unchanged, plus the Deno program that runs it.
+# Which groups ship is the GROUPS list below. Adding one here only uploads its code; nothing sends it traffic until the
+# `mcp` router is given its address (MCP_GROUP_URLS), so a group can be built and deployed while it stays switched off.
+DENO_VERSION=2.1.4   # the version Supabase's edge runtime reports, so behaviour matches
+GROUPS_TO_SHIP="mcp-ads"
+rm -rf mcp-build; mkdir -p mcp-build/app
+cp mcp/bootstrap mcp/runtime.ts mcp-build/
+cp mcp/deno.json mcp/edge-runtime-stub.ts mcp-build/app/
+if [ ! -x ".deno-cache/deno" ]; then
+  mkdir -p .deno-cache
+  curl -fsSL "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip" -o .deno-cache/deno.zip
+  (cd .deno-cache && unzip -oq deno.zip && rm deno.zip)
+fi
+cp .deno-cache/deno mcp-build/deno
+cp -r ../supabase/functions/_shared mcp-build/app/_shared
+for g in $GROUPS_TO_SHIP; do cp -r "../supabase/functions/$g" "mcp-build/app/$g"; done
+# download every import once now, so the Lambda never needs the internet to start
+for g in $GROUPS_TO_SHIP; do DENO_DIR="$PWD/mcp-build/deno-dir" .deno-cache/deno cache --no-lock --config mcp-build/app/deno.json "mcp-build/app/$g/index.ts"; done
+chmod +x mcp-build/deno mcp-build/bootstrap
+du -sh mcp-build

@@ -1,10 +1,10 @@
-name: Deploy AWS Lambdas (screenshot + transcode + ads)
+name: Deploy AWS Lambdas (screenshot + transcode + ads + mcp)
 
 # Deploys aws/ whenever it changes on main. No AWS keys are stored: GitHub proves who it is to AWS (OIDC) and assumes the role in AWS_ROLE_ARN.
 on:
   push:
     branches: [main]
-    paths: ["aws/**", ".github/workflows/deploy-aws.yml"]
+    paths: ["aws/**", "supabase/functions/mcp-ads/**", "supabase/functions/_shared/**", ".github/workflows/deploy-aws.yml"]
   workflow_dispatch:
 
 permissions:
@@ -49,6 +49,9 @@ jobs:
           SNAPCHAT_CLIENT_ID: ${{ secrets.SNAPCHAT_CLIENT_ID }}
           SNAPCHAT_CLIENT_SECRET: ${{ secrets.SNAPCHAT_CLIENT_SECRET }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MCP_R2_ACCESS_KEY_ID: ${{ secrets.MCP_R2_ACCESS_KEY_ID }}
+          MCP_R2_SECRET_ACCESS_KEY: ${{ secrets.MCP_R2_SECRET_ACCESS_KEY }}
+          MCP_META_ACCESS_TOKEN: ${{ secrets.MCP_META_ACCESS_TOKEN }}
         run: |
           aws cloudformation deploy \
             --template-file packaged.yaml \
@@ -60,6 +63,14 @@ jobs:
               "SnapchatClientId=$SNAPCHAT_CLIENT_ID" \
               "SnapchatClientSecret=$SNAPCHAT_CLIENT_SECRET" \
               "SupabaseServiceRoleKey=$SUPABASE_SERVICE_ROLE_KEY" \
+              "McpR2AccessKeyId=$MCP_R2_ACCESS_KEY_ID" \
+              "McpR2SecretAccessKey=$MCP_R2_SECRET_ACCESS_KEY" \
+              "McpMetaAccessToken=$MCP_META_ACCESS_TOKEN" \
+              "McpR2AccountId=${{ vars.MCP_R2_ACCOUNT_ID }}" \
+              "McpR2Bucket=${{ vars.MCP_R2_BUCKET }}" \
+              "McpR2PublicUrl=${{ vars.MCP_R2_PUBLIC_URL }}" \
+              "McpMetaBusinessId=${{ vars.MCP_META_BUSINESS_ID }}" \
+              "McpReservedConcurrency=${{ vars.MCP_RESERVED_CONCURRENCY || '-1' }}" \
               "AdsReservedConcurrency=${{ vars.ADS_RESERVED_CONCURRENCY || '-1' }}" \
               "ScreenshotReservedConcurrency=${{ vars.SCREENSHOT_RESERVED_CONCURRENCY || '-1' }}" \
               "TranscodeReservedConcurrency=${{ vars.TRANSCODE_RESERVED_CONCURRENCY || '-1' }}"
