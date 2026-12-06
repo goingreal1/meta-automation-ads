@@ -24,6 +24,28 @@ Parameters:
     Type: Number
     Default: -1
     Description: Max simultaneous video conversions (a cost cap). -1 = no reservation (same rule as above).
+  SnapchatClientId:
+    Type: String
+    Default: ""
+    Description: Snapchat OAuth app Client ID (same value as the Supabase secret SNAPCHAT_CLIENT_ID).
+  SnapchatClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Snapchat OAuth app Client Secret (same value as the Supabase secret SNAPCHAT_CLIENT_SECRET).
+  SnapRedirectUri:
+    Type: String
+    Default: https://dash.revoracrm.app/oauth/snap
+    Description: The redirect address registered on the Snapchat app. Must match it exactly.
+  SupabaseServiceRoleKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Lets revora-ads save ad-platform logins in Supabase. Same value as the Supabase secret SUPABASE_SERVICE_ROLE_KEY.
+  AdsReservedConcurrency:
+    Type: Number
+    Default: -1
+    Description: Max simultaneous calls to revora-ads (cost cap). -1 = no reservation (same rule as the other functions).
   DashboardOrigins:
     Type: CommaDelimitedList
     Default: "https://metaautomationads.vercel.app,https://revoracrm.app,https://dash.revoracrm.app,https://revoracrm.online,https://dash.revoracrm.online,https://hq.revoracrm.online"
@@ -32,6 +54,7 @@ Parameters:
 Conditions:
   ReserveScreenshot: !Not [!Equals [!Ref ScreenshotReservedConcurrency, -1]]
   ReserveTranscode: !Not [!Equals [!Ref TranscodeReservedConcurrency, -1]]
+  ReserveAds: !Not [!Equals [!Ref AdsReservedConcurrency, -1]]
 
 Resources:
   # ---------------------------------------------------------------- screenshot
@@ -177,6 +200,84 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  # ----------------------------------------------------------------------- ads
+  AdsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-ads
+      RetentionInDays: 14
+
+  AdsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "revora-ads-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${AdsLogs.Arn}:*"
+
+  AdsFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: AdsLogs
+    Properties:
+      FunctionName: revora-ads
+      Description: "Ad platforms beyond Meta (Snapchat now, TikTok later): login, launch, results"
+      Runtime: nodejs22.x
+      Architectures: [x86_64]
+      Handler: index.handler
+      Code: ./ads-build
+      Role: !GetAtt AdsRole.Arn
+      MemorySize: 512
+      Timeout: 60
+      ReservedConcurrentExecutions: !If [ReserveAds, !Ref AdsReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref AdsLogs
+      Environment:
+        Variables:
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_ANON_KEY: !Ref SupabaseAnonKey
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SNAPCHAT_CLIENT_ID: !Ref SnapchatClientId
+          SNAPCHAT_CLIENT_SECRET: !Ref SnapchatClientSecret
+          SNAP_REDIRECT_URI: !Ref SnapRedirectUri
+
+  AdsUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt AdsFunction.Arn
+      AuthType: NONE   # public URL; the code checks the person's Supabase login
+      Cors:
+        AllowOrigins: !Ref DashboardOrigins
+        AllowMethods: [POST]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 86400
+
+  AdsUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AdsFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  AdsInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AdsFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -184,3 +285,6 @@ Outputs:
   TranscodeFunctionUrl:
     Value: !GetAtt TranscodeUrl.FunctionUrl
     Description: Set as the TRANSCODE_URL secret in Supabase and as the dashboard transcode URL.
+  AdsFunctionUrl:
+    Value: !GetAtt AdsUrl.FunctionUrl
+    Description: Put into ADS_API_URL in app/dashboard/js/60-platforms.js (ends with a slash).
