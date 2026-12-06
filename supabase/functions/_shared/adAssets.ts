@@ -101,7 +101,7 @@ export async function ensureBotAssigned(pageId: string, token: string): Promise<
     const me = await graph("me?fields=id", token);
     if (!me?.id) return false;
     for (const tasks of [["ADVERTISE", "ANALYZE", "CREATE_CONTENT", "MODERATE", "MESSAGING", "MANAGE_LEADS"], ["ADVERTISE", "ANALYZE"]]) {
-      const r = await fetch(`${GRAPH}/${pageId}/assigned_users`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: me.id, tasks, access_token: token }) }).then((x)=>x.json()).catch(()=>({}));
+      const r = await fetch(`${GRAPH}/${pageId}/assigned_users`, { method: "POST", body: new URLSearchParams({ user: String(me.id), tasks: JSON.stringify(tasks), business: BM, access_token: token }) }).then((x)=>x.json()).catch(()=>({}));
       if (r?.success === true) return true;
       console.error("assign system user to Page failed:", pageId, JSON.stringify(r?.error ?? r));
     }
