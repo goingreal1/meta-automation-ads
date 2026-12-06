@@ -236,8 +236,8 @@ const routes = {
     return reply(200, { ok: true, profiles: c.profiles || [], scopes: c.scopes, accounts: out });
   },
 
-  // Creates the whole ad on Snapchat: media -> creative -> campaign -> ad squad -> ad. Budgets are in the ad account's own currency.
-  // Nothing is charged unless the ad account is active and has a payment method; "paused" creates it switched off.
+  // Creates the whole campaign on Snapchat: one campaign, one ad squad (budget and targeting), and one creative + ad for each picture or video.
+  // Budgets are in the ad account's own currency. "paused" (the default) creates everything switched off.
   async "/snap/launch"(who, b) {
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
@@ -246,53 +246,64 @@ const routes = {
     const profile = (c.profiles || []).find((p) => p.id === b.profile_id);
     if (!profile) return reply(400, { error: "Choose a Snapchat Public Profile for this ad." });
     const name = String(b.name || "").trim().slice(0, 100);
-    const headline = String(b.headline || "").trim().slice(0, 34);
     let url; try { url = new URL(String(b.url || "")); } catch (_) { url = null; }
     if (!name) return reply(400, { error: "Give the campaign a name." });
-    if (!headline) return reply(400, { error: "Write a headline (up to 34 characters)." });
     if (!url || url.protocol !== "https:") return reply(400, { error: "The website link must start with https://" });
+    // one entry per ad; a single { media_url, headline } on the request itself still works
+    const adsIn = (Array.isArray(b.ads) && b.ads.length ? b.ads : [{ media_url: b.media_url, headline: b.headline, name: b.ad_name }]).slice(0, 20);
+    const ads = adsIn.map((x, i) => ({ media_url: String(x.media_url || ""), headline: String(x.headline || "").trim().slice(0, 34), name: String(x.name || "").trim().slice(0, 80) || `${name} ${i + 1}` }));
+    const noHead = ads.findIndex((x) => !x.headline);
+    if (noHead >= 0) return reply(400, { error: `Ad ${noHead + 1} needs a headline (up to 34 characters).` });
     const budget = Number(b.daily_budget);
     if (!(budget >= 5) || budget > 100000) return reply(400, { error: `The daily budget must be at least 5 ${acct.currency}.` });
     const goal = ["traffic", "sales", "leads"].includes(b.goal) ? b.goal : "traffic";
     const pixelGoals = { sales: "PIXEL_PURCHASE", leads: "PIXEL_SIGNUP", traffic: "SWIPES" };
-    if (goal !== "traffic" && !b.pixel_id) return reply(400, { error: "Sales and leads goals need a Snap Pixel on this ad account. Pick Website visits, or create a pixel in Snapchat Ads Manager." });
+    if (goal !== "traffic" && !(acct.pixels || []).some((p) => p.id === b.pixel_id)) return reply(400, { error: "Sales and leads goals need one of this ad account's Snap Pixels. Pick Traffic, or create a pixel in Snapchat Ads Manager and press Refresh." });
     const countries = (Array.isArray(b.countries) && b.countries.length ? b.countries : ["ng"]).map((x) => String(x).toLowerCase()).filter((x) => /^[a-z]{2}$/.test(x)).slice(0, 25);
     if (!countries.length) return reply(400, { error: "Choose at least one country." });
     const minAge = Math.max(13, Math.min(Number(b.min_age) || 18, 50)), maxAge = Math.max(minAge, Math.min(Number(b.max_age) || 50, 50));
     const gender = b.gender === "MALE" || b.gender === "FEMALE" ? b.gender : null;
     const status = b.paused === false ? "ACTIVE" : "PAUSED"; // paused unless the person chose to start straight away
-    const start = new Date(Date.now() + 60000).toISOString();
+    const soon = Date.now() + 60000, asked = b.start_time ? new Date(b.start_time).getTime() : 0;
+    const start = new Date(asked > soon ? asked : soon).toISOString();
+    const endAt = b.end_time ? new Date(b.end_time).getTime() : 0;
+    const end = endAt > Date.parse(start) ? new Date(endAt).toISOString() : null;
     const cta = ["SHOP_NOW", "ORDER_NOW", "LEARN_MORE", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW";
     const micro = Math.round(budget * 1e6);
 
-    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: String(b.media_url || "").slice(0, 500), created_by: who.userId, status: "created" };
-    const made = {};
+    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId, status: "created" };
+    const made = { ads: [] };
     try {
       const token = await accessTokenFor(c.id);
-      const media = await fetchMedia(b.media_url);
-      made.media = await uploadSnapMedia(token, acct.id, media, name + " media");
-      made.creative = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/creatives`, token, "creatives", { creatives: [{
-        ad_account_id: acct.id, name: name + " creative", type: "WEB_VIEW", headline, brand_name: String(b.brand_name || profile.name || "").slice(0, 32) || undefined,
-        call_to_action: cta, top_snap_media_id: made.media, shareable: true, profile_properties: { profile_id: profile.id },
-        web_view_properties: { url: url.href, allow_snap_javascript_sdk: false, use_immersive_mode: false, deep_link_urls: [], block_preload: true },
-      }] })).id;
+      const files = [];
+      for (const x of ads) files.push(await fetchMedia(x.media_url)); // check every file before anything is created on Snapchat
       made.campaign = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/campaigns`, token, "campaigns", { campaigns: [{
-        ad_account_id: acct.id, name, status, start_time: start, objective: "WEB_CONVERSION",
+        ad_account_id: acct.id, name, status, start_time: start, ...(end ? { end_time: end } : {}), objective: "WEB_CONVERSION",
       }] })).id;
       made.adsquad = (await snapSend("POST", `${ADS_API}/campaigns/${made.campaign}/adsquads`, token, "adsquads", { adsquads: [{
         campaign_id: made.campaign, name: name + " ad squad", type: "SNAP_ADS", status, billing_event: "IMPRESSION", bid_strategy: "AUTO_BID",
-        daily_budget_micro: micro, start_time: start, optimization_goal: pixelGoals[goal], ...(goal !== "traffic" ? { pixel_id: b.pixel_id } : {}),
+        daily_budget_micro: micro, start_time: start, ...(end ? { end_time: end } : {}), optimization_goal: pixelGoals[goal], ...(goal !== "traffic" ? { pixel_id: b.pixel_id } : {}),
         placement_v2: { config: "AUTOMATIC" },
         targeting: { regulated_content: false, geos: countries.map((country_code) => ({ country_code })), demographics: [{ min_age: String(minAge), max_age: String(maxAge), ...(gender ? { gender } : {}) }] },
       }] })).id;
-      made.ad = (await snapSend("POST", `${ADS_API}/adsquads/${made.adsquad}/ads`, token, "ads", { ads: [{
-        ad_squad_id: made.adsquad, creative_id: made.creative, name: name + " ad", type: "REMOTE_WEBPAGE", status,
-      }] })).id;
-      const saved = (await rest("platform_campaigns", { method: "POST", prefer: "return=representation", body: { ...row, status: status === "ACTIVE" ? "active" : "paused", external_campaign_id: made.campaign, external_adsquad_id: made.adsquad, external_creative_id: made.creative, external_ad_id: made.ad } }))[0];
+      for (let i = 0; i < ads.length; i++) {
+        const x = ads[i];
+        const mediaId = await uploadSnapMedia(token, acct.id, files[i], x.name + " media");
+        const creativeId = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/creatives`, token, "creatives", { creatives: [{
+          ad_account_id: acct.id, name: x.name + " creative", type: "WEB_VIEW", headline: x.headline, brand_name: String(b.brand_name || profile.name || "").slice(0, 32) || undefined,
+          call_to_action: cta, top_snap_media_id: mediaId, shareable: true, profile_properties: { profile_id: profile.id },
+          web_view_properties: { url: url.href, allow_snap_javascript_sdk: false, use_immersive_mode: false, deep_link_urls: [], block_preload: true },
+        }] })).id;
+        const adId = (await snapSend("POST", `${ADS_API}/adsquads/${made.adsquad}/ads`, token, "ads", { ads: [{
+          ad_squad_id: made.adsquad, creative_id: creativeId, name: x.name, type: "REMOTE_WEBPAGE", status,
+        }] })).id;
+        made.ads.push({ creative: creativeId, ad: adId });
+      }
+      const saved = (await rest("platform_campaigns", { method: "POST", prefer: "return=representation", body: { ...row, status: status === "ACTIVE" ? "active" : "paused", external_campaign_id: made.campaign, external_adsquad_id: made.adsquad, external_creative_id: made.ads[0]?.creative || null, external_ad_id: made.ads[0]?.ad || null } }))[0];
       return reply(200, { ok: true, id: saved.id, status: saved.status, currency: acct.currency, ids: made });
     } catch (e) {
       const msg = String(e.message || e).slice(0, 300);
-      await rest("platform_campaigns", { method: "POST", body: { ...row, status: "failed", error: msg, external_campaign_id: made.campaign || null, external_adsquad_id: made.adsquad || null, external_creative_id: made.creative || null } }).catch(() => {});
+      await rest("platform_campaigns", { method: "POST", body: { ...row, status: "failed", error: msg, external_campaign_id: made.campaign || null, external_adsquad_id: made.adsquad || null, external_creative_id: made.ads[0]?.creative || null } }).catch(() => {});
       return reply(502, { error: msg, created: made });
     }
   },

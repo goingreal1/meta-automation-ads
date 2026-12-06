@@ -46,7 +46,7 @@
     return `<div class="sx-card" id="sxSnapCard">
       <div class="sx-card-h"><b>Snapchat Ads</b><span>${on ? "Launch from Revora to Snapchat. Pay Snapchat the way you already set up there." : "Log in with Snapchat to launch ads from Revora."}</span></div>
       ${rows}
-      <div style="padding:12px 16px">${on ? '<button type="button" class="sx-btn primary" data-snap="launch" style="margin-right:8px">Launch an ad</button>' : ""}<button type="button" class="sx-btn${on ? "" : " primary"}" data-snap="connect" ${ready ? "" : "disabled title=\"Not switched on yet\""}>${on ? "Connect another Snapchat login" : "Connect Snapchat"}</button></div>
+      <div style="padding:12px 16px"><button type="button" class="sx-btn primary" data-snap="connect" ${ready ? "" : "disabled title=\"Not switched on yet\""}>${on ? "Connect another Snapchat login" : "Connect Snapchat"}</button></div>
     </div>`;
   }
 
@@ -58,7 +58,6 @@
       try { const { url } = await call("snap/start"); location.href = url; }
       catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect Snapchat"; }
     });
-    host.querySelector('[data-snap="launch"]')?.addEventListener("click", () => window.bvSnapLaunch && window.bvSnapLaunch());
     host.querySelectorAll('[data-snap="refresh"]').forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true; b.textContent = "Refreshing…";
       try { await call("snap/refresh", { connection_id: b.dataset.id }); toast("Snapchat ad accounts updated."); } catch (err) { toast(err.message, "err"); }
@@ -92,10 +91,8 @@
     };
     root.innerHTML = `<div class="adx-intro"><b>Run ads on Snapchat</b><p>Log in with Snapchat once. You pay Snapchat the way you already set up there, and Revora launches the ads.</p></div>
       ${conns.map(one).join("")}
-      ${conns.length ? '<div class="adx-opt"><button type="button" class="adx-btn" data-snap="launch">Launch an ad</button></div>' : ""}
-      <div class="adx-opt"><button type="button" class="adx-btn${conns.length ? " ghost" : ""}" data-snap="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another Snapchat login" : "Connect Snapchat"}</button>
+      <div class="adx-opt"><button type="button" class="adx-btn" data-snap="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another Snapchat login" : "Connect Snapchat"}</button>
         ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
-    root.querySelector('[data-snap="launch"]')?.addEventListener("click", () => window.bvSnapLaunch && window.bvSnapLaunch());
     root.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
       try { const { url } = await call("snap/start"); location.href = url; }
