@@ -59,6 +59,36 @@
     }));
   }
 
+  // ── Results: what the Snapchat campaigns made from Revora are doing (spend, clicks, purchases), read live from Snapchat through the AWS service ──
+  const RANGES = [["today", "Today"], ["yesterday", "Yesterday"], ["last_7_days", "7 days"], ["last_30_days", "30 days"]];
+  const num = (n) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const STATUS = { active: ["Running", "#047857"], scheduled: ["Scheduled", "#1d4ed8"], paused: ["Paused", "#b45309"], created: ["Created", "#475569"] };
+  function resultsHtml(j, range) {
+    const tabs = RANGES.map(([k, l]) => `<button type="button" class="sx-btn${k === range ? " primary" : ""}" data-snap-range="${k}">${l}</button>`).join("");
+    const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>Snapchat results</b><span style="display:flex;gap:6px;flex-wrap:wrap">${tabs}</span></div>`;
+    const camps = j.campaigns || [];
+    if (!camps.length) return head + "<small>No Snapchat campaigns launched from Revora yet. Start one with + New campaign, then Snapchat.</small>";
+    const totals = (j.totals || []).map((t) => `<div style="margin-bottom:6px"><b>${esc(num(t.spend))} ${esc(t.currency || "")}</b> spent · ${num(t.clicks)} click${t.clicks === 1 ? "" : "s"} · ${num(t.impressions)} seen${t.purchases ? ` · <b>${num(t.purchases)} purchase${t.purchases === 1 ? "" : "s"}</b>` : ""}${t.cost_per_purchase ? ` · ${esc(num(t.cost_per_purchase))} ${esc(t.currency || "")} each` : ""}${t.roas ? ` · ROAS <b>${esc(String(t.roas))}x</b>` : ""}</div>`).join("");
+    const list = camps.map((c) => {
+      const st = STATUS[c.status] || [c.status || "", "#475569"];
+      const when = c.status === "scheduled" && c.starts ? ` · starts ${esc(new Date(c.starts).toLocaleString())}` : "";
+      const line = c.error ? `<small style="color:#b45309">Could not read results: ${esc(c.error)}</small>`
+        : `<small>${esc(num(c.spend))} ${esc(c.currency || "")} spent · ${num(c.impressions)} seen · ${num(c.clicks)} click${c.clicks === 1 ? "" : "s"}${c.ctr != null ? ` (${esc(String(c.ctr))}%)` : ""}${c.purchases ? ` · ${num(c.purchases)} purchase${c.purchases === 1 ? "" : "s"}${c.cost_per_purchase ? ` at ${esc(num(c.cost_per_purchase))} each` : ""}` : ""}${c.sign_ups ? ` · ${num(c.sign_ups)} sign-up${c.sign_ups === 1 ? "" : "s"}` : ""}${c.roas ? ` · ROAS ${esc(String(c.roas))}x` : ""}</small>`;
+      return `<div style="padding:8px 0;border-top:1px solid var(--border,#e5e7eb)"><b>${esc(c.name)}</b> <span style="font-size:11px;color:${st[1]}">${esc(st[0])}${when}</span><br>${line}</div>`;
+    }).join("");
+    return head + totals + list + `<small style="display:block;margin-top:8px;color:var(--muted,#64748b)">${esc(j.note || "")}</small>`;
+  }
+  async function paintResults(host, range) {
+    if (!host) return;
+    range = range || "last_7_days";
+    host.innerHTML = '<small>Loading Snapchat results…</small>';
+    try {
+      const j = await call("snap/stats", { range });
+      host.innerHTML = resultsHtml(j, range);
+      host.querySelectorAll("[data-snap-range]").forEach((b) => b.addEventListener("click", () => paintResults(host, b.dataset.snapRange)));
+    } catch (err) { host.innerHTML = `<small style="color:#b45309">Could not load Snapchat results: ${esc(err.message)}</small>`; }
+  }
+
   const billingHtml = (a) => ((a.billing && a.billing.issues) || []).map((i) => `<small style="color:#b45309">⚠ ${esc(i.text)}</small>`).join("");
   function card(conns) {
     const on = conns.length > 0;
@@ -83,6 +113,7 @@
     return `<div class="sx-card" id="sxSnapCard">
       <div class="sx-card-h"><b>Snapchat Ads</b><span>${on ? "Launch from Revora to Snapchat. Pay Snapchat the way you already set up there." : "Log in with Snapchat to launch ads from Revora."}</span></div>
       ${rows}
+      ${on ? '<div data-snap-results style="padding:4px 16px 12px"></div>' : ""}
       <div style="padding:12px 16px"><button type="button" class="sx-btn primary" data-snap="connect" ${ready ? "" : "disabled title=\"Not switched on yet\""}>${on ? "Connect another Snapchat login" : "Connect Snapchat"}</button></div>
     </div>`;
   }
@@ -91,6 +122,7 @@
     const conns = await load();
     host.innerHTML = card(conns);
     bindDefaults(host, () => paint(host));
+    if (conns.length) paintResults(host.querySelector("[data-snap-results]"));
     host.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
       try { const { url } = await call("snap/start"); location.href = url; }
@@ -130,9 +162,11 @@
     };
     root.innerHTML = `<div class="adx-intro"><b>Run ads on Snapchat</b><p>Log in with Snapchat once. You pay Snapchat the way you already set up there, and Revora launches the ads.</p></div>
       ${conns.map(one).join("")}
+      ${conns.length ? '<div class="adx-opt" data-snap-results></div>' : ""}
       <div class="adx-opt"><button type="button" class="adx-btn" data-snap="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another Snapchat login" : "Connect Snapchat"}</button>
         ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
     bindDefaults(root, () => window.adxSnap(root));
+    if (conns.length) paintResults(root.querySelector("[data-snap-results]"));
     root.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
       try { const { url } = await call("snap/start"); location.href = url; }
