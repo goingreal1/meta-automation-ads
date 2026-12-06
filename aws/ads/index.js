@@ -1023,6 +1023,93 @@ const routes = {
     }
   },
 
+  // Ads Manager data for one TikTok ad account: campaigns, ad groups and ads with their numbers, plus a daily trend. Same shape as /snap/manager,
+  // so the same table shows it. TikTok reports money in the ad account's own currency (not micro units).
+  async "/tiktok/manager"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const acct = (c.ad_accounts || []).find((x) => x.id === String(b.ad_account_id));
+    if (!acct) return reply(400, { error: "That ad account is not on this TikTok login." });
+    const range = ["today", "yesterday", "last3", "last7", "last30", "lifetime"].includes(b.range) ? b.range : "last7";
+    const key = `ttmgr|${acct.id}|${range}`;
+    const hit = statsCache.get(key);
+    if (hit && Date.now() - hit.at < 90000 && !b.fresh) return reply(200, hit.body);
+    const token = await ttTokenFor(c.id);
+    const tz = acct.timezone || "UTC";
+    const dstr = (back) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(Date.now() - back * 86400000)); } catch (_) { return new Date(Date.now() - back * 86400000).toISOString().slice(0, 10); } };
+    const days = { today: 1, yesterday: 1, last3: 3, last7: 7, last30: 30, lifetime: 90 }[range] || 7;
+    const end = range === "yesterday" ? dstr(1) : dstr(0), start = range === "today" ? dstr(0) : range === "yesterday" ? dstr(1) : dstr(days - 1);
+    const advertiser_id = acct.id;
+    const list = async (path, fields) => {
+      const out = [];
+      for (let page = 1; page <= 5; page++) {
+        const d = await ttCall("GET", path, token, { query: { advertiser_id, page, page_size: 200, fields } });
+        out.push(...(d.list || []));
+        if (!d.page_info || page >= (d.page_info.total_page || 1)) break;
+      }
+      return out;
+    };
+    const [camps, groups, ads] = await Promise.all([
+      list("/campaign/get/", ["campaign_id", "campaign_name", "objective_type", "operation_status", "secondary_status", "budget_mode", "budget", "create_time"]),
+      list("/adgroup/get/", ["adgroup_id", "adgroup_name", "campaign_id", "operation_status", "secondary_status", "budget_mode", "budget", "optimization_goal", "schedule_start_time"]),
+      list("/ad/get/", ["ad_id", "ad_name", "adgroup_id", "campaign_id", "operation_status", "secondary_status"]),
+    ]);
+    const TIERS = [
+      ["spend", "impressions", "clicks", "reach", "complete_payment", "total_landing_page_view", "complete_payment_roas", "total_add_to_cart"],
+      ["spend", "impressions", "clicks", "reach", "complete_payment", "total_landing_page_view"],
+      ["spend", "impressions", "clicks", "reach"],
+    ];
+    let statsError = "";
+    const report = async (level, dim) => {
+      let lastErr = null;
+      for (const metrics of TIERS) {
+        try {
+          const d = await ttCall("GET", "/report/integrated/get/", token, { query: { advertiser_id, report_type: "BASIC", data_level: level, dimensions: [dim], start_date: start, end_date: end, page_size: 1000, metrics } });
+          const mp = new Map();
+          for (const r of d.list || []) {
+            const m = r.metrics || {}, n = (k) => Number(m[k]) || 0, spend = n("spend");
+            mp.set(String((r.dimensions || {})[dim]), { spend, impressions: n("impressions"), reach: n("reach"), clicks: n("clicks"), purchases: n("complete_payment"), purchase_value: n("complete_payment_roas") * spend, add_to_cart: n("total_add_to_cart"), page_views: n("total_landing_page_view"), view_content: 0, sign_ups: 0 });
+          }
+          return mp;
+        } catch (e) { lastErr = e; }
+      }
+      statsError = String(lastErr && lastErr.message || "").slice(0, 200);
+      return new Map();
+    };
+    const [cs, gs, as] = await Promise.all([report("AUCTION_CAMPAIGN", "campaign_id"), report("AUCTION_ADGROUP", "adgroup_id"), report("AUCTION_AD", "ad_id")]);
+    const zero = { spend: 0, impressions: 0, reach: 0, clicks: 0, purchases: 0, purchase_value: 0, add_to_cart: 0, page_views: 0, view_content: 0, sign_ups: 0 };
+    const eff = (op, sec) => { const t = String(sec || ""); if (op !== "ENABLE" || /DISABLE|DELETE/.test(t)) return "PAUSED"; if (/AUDIT|IN_PROCESS/.test(t) && !/NOT_/.test(t)) return "PENDING_REVIEW"; if (/REJECT|DENIED/.test(t)) return "DISAPPROVED"; if (/EXCEED/.test(t)) return "OUT_OF_FUNDS"; if (/NOT_START/.test(t)) return "SCHEDULED"; return "ACTIVE"; };
+    const adRows = ads.map((a) => mgrRow({ id: String(a.ad_id), name: a.ad_name, adset_id: String(a.adgroup_id), campaign_id: String(a.campaign_id), status: a.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(a.operation_status, a.secondary_status), kind: "ad" }, as.get(String(a.ad_id)) || zero, "PURCHASE"));
+    const groupRows = groups.map((g) => mgrRow({ id: String(g.adgroup_id), name: g.adgroup_name, campaign_id: String(g.campaign_id), status: g.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(g.operation_status, g.secondary_status), daily_budget: g.budget_mode === "BUDGET_MODE_DAY" && g.budget ? Number(g.budget) : null, start_time: g.schedule_start_time ? new Date(String(g.schedule_start_time).replace(" ", "T") + "Z").toISOString() : null, kind: "adset" }, gs.get(String(g.adgroup_id)) || zero, "PURCHASE"));
+    const campRows = camps.map((k) => mgrRow({ id: String(k.campaign_id), name: k.campaign_name, objective: k.objective_type || null, status: k.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(k.operation_status, k.secondary_status), daily_budget: k.budget_mode !== "BUDGET_MODE_INFINITE" && k.budget ? Number(k.budget) : (groupRows.filter((g) => g.campaign_id === String(k.campaign_id) && g.daily_budget).reduce((x, g) => x + g.daily_budget, 0) || null), kind: "campaign" }, cs.get(String(k.campaign_id)) || zero, "PURCHASE"));
+    let daily = [];
+    try {
+      const dstart = range === "lifetime" || days > 30 ? dstr(29) : start;
+      const d = await ttCall("GET", "/report/integrated/get/", token, { query: { advertiser_id, report_type: "BASIC", data_level: "AUCTION_ADVERTISER", dimensions: ["stat_time_day"], start_date: dstart, end_date: end, page_size: 100, metrics: ["spend", "reach", "complete_payment", "total_landing_page_view"] } });
+      daily = (d.list || []).map((r) => { const m = r.metrics || {}, sp = Number(m.spend) || 0; return { day: String((r.dimensions || {}).stat_time_day || "").slice(0, 10), spend: r2(sp), results: Number(m.complete_payment) || 0, reach: Number(m.reach) || 0, page_views: Number(m.total_landing_page_view) || 0, roas: 0 }; }).sort((x, y) => (x.day < y.day ? -1 : 1));
+    } catch (_) { daily = []; }
+    const funds = acct.balance && Number(acct.balance.available) === 0;
+    const body = { ok: true, range, currency: acct.currency, timezone: tz, account: { id: acct.id, name: acct.name }, campaigns: campRows, adsets: groupRows, ads: adRows, daily,
+      ...(statsError ? { stats_error: statsError } : {}), note: funds ? "This TikTok account has no money in it, so TikTok will not show ads until you add funds in TikTok Ads Manager (Billing)." : "TikTok can take a few hours to report purchases. They count when TikTok can match them to an ad view or click." };
+    statsCache.set(key, { at: Date.now(), body });
+    return reply(200, body);
+  },
+
+  // Switch a TikTok campaign, ad group or ad on or off. Only items inside this ad account can be changed.
+  async "/tiktok/status"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const acct = (c.ad_accounts || []).find((x) => x.id === String(b.ad_account_id));
+    if (!acct) return reply(400, { error: "That ad account is not on this TikTok login." });
+    const lv = { campaign: ["/campaign/status/update/", "campaign_ids"], adset: ["/adgroup/status/update/", "adgroup_ids"], adgroup: ["/adgroup/status/update/", "adgroup_ids"], ad: ["/ad/status/update/", "ad_ids"] }[b.level];
+    const status = String(b.status || "").toUpperCase();
+    if (!lv || !["ACTIVE", "PAUSED"].includes(status) || !/^\d{5,25}$/.test(String(b.object_id || ""))) return reply(400, { error: "Say which item to switch, and whether to turn it on or off." });
+    const token = await ttTokenFor(c.id);
+    await ttCall("POST", lv[0], token, { body: { advertiser_id: acct.id, [lv[1]]: [String(b.object_id)], operation_status: status === "ACTIVE" ? "ENABLE" : "DISABLE" } });
+    statsCache.clear();
+    return reply(200, { ok: true, status });
+  },
+
   // Build-machine only. Proves Revora can build on TikTok without spending: makes ONE campaign that is switched off (TikTok never delivers a switched-off
   // campaign) or, with action "delete", removes the campaign it made. Stage "adgroup" also tries a switched-off ad group under it, to learn what TikTok
   // wants. Nothing here can run an ad or use money. The campaign name always starts with "Revora test".
@@ -1147,7 +1234,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/snap/manager" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/snap/manager" || event.path === "/tiktok/manager" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
