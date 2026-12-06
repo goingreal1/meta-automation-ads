@@ -425,17 +425,6 @@
       "permanent": true
     },
     {
-      "source": "/ads-manager",
-      "has": [
-        {
-          "type": "host",
-          "value": "(?<h>revoracrm\\.app|dash\\.revoracrm\\.app)"
-        }
-      ],
-      "destination": "https://ads-manager.revoracrm.app/",
-      "permanent": false
-    },
-    {
       "source": "/(dashboard_new|dashboard|login|setup-company|reset-password)",
       "has": [
         {

@@ -271,10 +271,10 @@ async function bvWebAdvertise(id) {
   if (!s.product_id) return bvToast("Choose the product this site sells first (open the builder → Settings).", "err");
   if (s.status !== "published") return bvToast("Publish the site first, then you can advertise it.", "err");
   const url = window.RV_siteUrl(s.slug);
-  if (!confirm(`Send ad traffic to this site?\n\nNew website-purchase ads for this product will open:\n${url}\n\nThen you launch the ad from the Campaigns tab as usual.`)) return;
+  if (!confirm(`Send ad traffic to this site?\n\nNew website-purchase ads for this product will open:\n${url}\n\nThen you launch the ad from Ads Manager as usual.`)) return;
   const { error } = await supabaseClient.from("products").update({ landing_page_url: url, destination_type: "website" }).eq("id", s.product_id);
   if (error) return bvToast("Couldn't set the landing page: " + error.message, "err");
-  bvToast("Landing page set. Opening Campaigns…");
+  bvToast("Landing page set. Opening Ads Manager…");
   setTimeout(() => document.querySelector('[data-tab="campaigns"]')?.click(), 600);
 }
 function bvWebEdit(id) { location.href = "/builder.html?site=" + id; }

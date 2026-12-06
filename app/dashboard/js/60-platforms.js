@@ -23,7 +23,7 @@
   // Opens Ads Manager (its own web address) in a new tab, already signed in. The tab is opened first (a tap is needed to be allowed to open it),
   // then pointed at Ads Manager with a one-time code that it swaps for its own session. If anything fails, the tab still opens and shows the log in page.
   window.bvOpenAdsManager = async function () {
-    const AM_URL = "https://ads-manager.revoracrm.app/";
+    const AM_URL = location.origin + "/ads-manager"; // same address as the dashboard, so it always loads (ads-manager.revoracrm.app also works)
     const w = window.open("about:blank", "_blank");
     try {
       const j = await call("auth/handoff", {});
@@ -62,7 +62,7 @@
     return `<div class="sx-card" id="sxSnapCard">
       <div class="sx-card-h"><b>Snapchat Ads</b><span>${on ? "Launch from Revora to Snapchat. Pay Snapchat the way you already set up there." : "Log in with Snapchat to launch ads from Revora."}</span></div>
       ${rows}
-      <div style="padding:12px 16px"><button type="button" class="sx-btn" onclick="bvOpenAdsManager()" style="margin-right:8px">Open Ads Manager</button><button type="button" class="sx-btn primary" data-snap="connect" ${ready ? "" : "disabled title=\"Not switched on yet\""}>${on ? "Connect another Snapchat login" : "Connect Snapchat"}</button></div>
+      <div style="padding:12px 16px"><button type="button" class="sx-btn primary" data-snap="connect" ${ready ? "" : "disabled title=\"Not switched on yet\""}>${on ? "Connect another Snapchat login" : "Connect Snapchat"}</button></div>
     </div>`;
   }
 
@@ -107,7 +107,7 @@
     };
     root.innerHTML = `<div class="adx-intro"><b>Run ads on Snapchat</b><p>Log in with Snapchat once. You pay Snapchat the way you already set up there, and Revora launches the ads.</p></div>
       ${conns.map(one).join("")}
-      <div class="adx-opt"><button type="button" class="adx-btn ghost" onclick="bvOpenAdsManager()">Open Ads Manager</button> <button type="button" class="adx-btn" data-snap="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another Snapchat login" : "Connect Snapchat"}</button>
+      <div class="adx-opt"><button type="button" class="adx-btn" data-snap="connect" ${ready ? "" : "disabled"}>${conns.length ? "Connect another Snapchat login" : "Connect Snapchat"}</button>
         ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
     root.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
