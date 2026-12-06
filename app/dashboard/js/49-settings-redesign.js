@@ -75,8 +75,13 @@
   window.bvEnsureOwnBuyer = async function (buyers) {
     if ((buyers || []).length || !["owner", "admin"].includes(window.myProfile?.role)) return buyers || [];
     const name = String(window.myProfile?.display_name || "").trim() || "Me";
-    const code = (name.replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "ME").toUpperCase();
-    const { error } = await supabaseClient.from("media_buyers").insert({ name, code });
+    const base = (name.replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "ME").toUpperCase();
+    // Buyer codes are unique across all of Revora, so a taken code gets a random number added and is tried again.
+    let error = null;
+    for (let i = 0; i < 6; i++) {
+      ({ error } = await supabaseClient.from("media_buyers").insert({ name, code: i ? base + Math.floor(100 + Math.random() * 9000) : base }));
+      if (!error || error.code !== "23505") break;
+    }
     if (error) { console.error("own media buyer:", error.message); return []; }
     return await sbQuery("media_buyers", "select=id,name,code,meta_partner_business_id&order=code.asc").catch(() => []);
   };
