@@ -7,6 +7,7 @@
 //   /snap/callback    { code, state }              -> { connection }   finishes the login, saves tokens, lists ad accounts
 //   /snap/refresh     { connection_id }            -> { connection }   re-reads ad accounts and Public Profiles
 //   /snap/disconnect  { connection_id }            -> { ok }
+//   /snap/inspect     { connection_id }            -> { accounts: [...] }   read-only health check: what Snapchat lets Revora use per ad account
 //
 // Secrets (Lambda environment, set by CloudFormation from GitHub secrets): SNAPCHAT_CLIENT_ID, SNAPCHAT_CLIENT_SECRET, SUPABASE_SERVICE_ROLE_KEY.
 const crypto = require("crypto");
@@ -168,6 +169,24 @@ const routes = {
     }
   },
 
+  // Read-only check of what the saved login can reach, per ad account: status, funding, Snap Pixel, existing campaigns, Public Profiles.
+  // Never returns tokens or the pixel's script. Each lookup reports its own error so one missing permission shows up clearly.
+  async "/snap/inspect"(who, b) {
+    const c = await ownConnection(who, b.connection_id);
+    if (!c) return reply(404, { error: "Connection not found." });
+    const token = await accessTokenFor(c.id);
+    const tryGet = async (url, pick) => { try { return { ok: true, data: pick(await snapGet(url, token)) }; } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 200) }; } };
+    const out = [];
+    for (const a of c.ad_accounts || []) {
+      const acct = await tryGet(`${ADS_API}/adaccounts/${a.id}`, (j) => { const x = j.adaccounts?.[0]?.adaccount || {}; return { name: x.name, status: x.status, currency: x.currency, type: x.type, timezone: x.timezone, funding_source_ids: x.funding_source_ids || [], advertiser: x.advertiser, billing_type: x.billing_type, lifetime_spend_cap_micro: x.lifetime_spend_cap_micro, agency_representing_client: x.agency_representing_client }; });
+      const pixels = await tryGet(`${ADS_API}/adaccounts/${a.id}/pixels`, (j) => (j.pixels || []).map((x) => ({ id: x.pixel?.id, name: x.pixel?.name, status: x.pixel?.status, domains: x.pixel?.pixel_domains || x.pixel?.domains || null })));
+      const funding = await tryGet(`${ADS_API}/organizations/${a.org_id}/fundingsources`, (j) => (j.fundingsources || []).map((x) => ({ id: x.fundingsource?.id, type: x.fundingsource?.type, status: x.fundingsource?.status, currency: x.fundingsource?.currency })));
+      const campaigns = await tryGet(`${ADS_API}/adaccounts/${a.id}/campaigns?limit=50`, (j) => (j.campaigns || []).map((x) => ({ id: x.campaign?.id, name: x.campaign?.name, status: x.campaign?.status })));
+      out.push({ id: a.id, name: a.name, currency: a.currency, org_id: a.org_id, roles: a.roles, account: acct, pixels, funding_sources_in_org: funding, campaigns });
+    }
+    return reply(200, { ok: true, profiles: c.profiles || [], scopes: c.scopes, accounts: out });
+  },
+
   async "/snap/disconnect"(who, b) {
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
@@ -178,6 +197,12 @@ const routes = {
 
 exports.handler = async (event) => {
   try {
+    // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
+    if (event && event._internal === true && !event.requestContext && event.path === "/snap/inspect") {
+      const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
+      if (!c) return reply(404, { error: "Connection not found." });
+      return await routes["/snap/inspect"]({ companyId: c.company_id }, event.body);
+    }
     if ((event.requestContext?.http?.method || "POST") !== "POST") return reply(405, { error: "POST only." });
     const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
     const fn = routes[path];
