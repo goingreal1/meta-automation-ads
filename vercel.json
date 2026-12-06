@@ -288,6 +288,10 @@
       "destination": "/oauth/snap.html"
     },
     {
+      "source": "/ads-api/:path*",
+      "destination": "https://4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws/:path*"
+    },
+    {
       "source": "/s/:slug",
       "destination": "/api/site?slug=:slug"
     },

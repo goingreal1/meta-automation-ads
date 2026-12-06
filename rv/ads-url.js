@@ -1,3 +1,4 @@
-// The AWS Lambda "revora-ads" Function URL (ends with a slash). Printed by the last step of the "Deploy AWS Lambdas" workflow.
+// Where the dashboard calls the AWS Lambda "revora-ads". /ads-api/ is a Vercel rewrite (vercel.json) to the Lambda Function URL,
+// so the browser only talks to our own site (no cross-site CORS check, works from every Revora domain).
 // Used by the dashboard (app/dashboard/js/60-platforms.js) and the Snapchat login return page (oauth/snap.html).
-window.REVORA_ADS_URL = "https://4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws/";
+window.REVORA_ADS_URL = "/ads-api/";
