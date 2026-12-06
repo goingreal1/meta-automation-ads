@@ -355,6 +355,8 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
   // brand-new visitor would otherwise have to notice and switch away from).
   const wantsSignup = new URLSearchParams(window.location.search).get('mode') === 'signup';
   let isLogin = !inviteToken && !wantsSignup;
+  // The home page sign-up box passes the email it collected.
+  try { const pe = new URLSearchParams(window.location.search).get('email'); const fe = document.getElementById('f_email'); if (pe && fe && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(pe)) fe.value = pe.slice(0, 200); } catch (_) {}
   const form = document.getElementById('authForm');
   const authBtn = document.getElementById('authBtn');
   const switchMode = document.getElementById('switchMode');
