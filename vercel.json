@@ -284,6 +284,10 @@
       "destination": "/oauth/consent.html"
     },
     {
+      "source": "/oauth/snap",
+      "destination": "/oauth/snap.html"
+    },
+    {
       "source": "/s/:slug",
       "destination": "/api/site?slug=:slug"
     },
