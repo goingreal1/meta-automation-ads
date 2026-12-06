@@ -1023,6 +1023,62 @@ const routes = {
     }
   },
 
+  // A purchase from the server to TikTok (Events API), so TikTok can count it even when the browser pixel is blocked. Called by the orders trigger in the
+  // database (server key) when an order is placed, or delivered for sites set to "paid" tracking. Never blocks an order. Sent once per order.
+  async "/tiktok/event"(who, b) {
+    if (who.internal !== true && who.server !== true) return reply(403, { error: "Not allowed." });
+    const oid = String(b.order_id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(oid)) return reply(400, { error: "order_id is required." });
+    const o = (await rest(`orders?id=eq.${oid}&select=id,company_id,site_id,event_id,customer_name,customer_phone,customer_email,order_value_naira,currency,product_name,quantity,delivered_at,tt_capi_sent_at&limit=1`))[0];
+    if (!o) return reply(404, { error: "Order not found." });
+    if (o.tt_capi_sent_at) return reply(200, { skipped: "already sent" });
+    const when = b.when === "delivered" ? "delivered" : "placed";
+    const site = o.site_id ? (await rest(`sites?id=eq.${o.site_id}&select=purchase_event&limit=1`))[0] : null;
+    const pe = site && site.purchase_event;
+    if (pe === "none" || (pe === "paid") !== (when === "delivered")) return reply(200, { skipped: "this site sends purchases at a different moment" });
+    const c = (await rest(`platform_connections?company_id=eq.${o.company_id}&platform=eq.tiktok&status=eq.active&default_pixel_id=not.is.null&capi_mode=neq.off&select=*&order=connected_at.desc&limit=1`))[0];
+    if (!c) return reply(200, { skipped: "no TikTok login with a pixel" });
+    const px = (c.ad_accounts || []).flatMap((a) => a.pixels || []).find((x) => x.id === c.default_pixel_id);
+    if (!px || !px.code) return reply(200, { skipped: "TikTok pixel code not saved yet" });
+    const digits = String(o.customer_phone || "").replace(/\D/g, "");
+    const phone = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "234" + digits.slice(1) : digits;
+    const user = { external_id: sha(o.id) };
+    if (phone) user.phone_number = sha("+" + phone);
+    if (o.customer_email) user.email = sha(String(o.customer_email).trim().toLowerCase());
+    if (b.ip) user.ip = String(b.ip).split(",")[0].trim();
+    if (b.ua) user.user_agent = String(b.ua).slice(0, 400);
+    if (!user.email && !user.phone_number) return reply(200, { skipped: "not enough customer details to match" });
+    const at = Date.parse(o.delivered_at || "") || Date.now();
+    const ev = { event: "CompletePayment", event_time: Math.floor((Date.now() - at > 6 * 86400000 ? Date.now() : at) / 1000), event_id: o.event_id || `order-${o.id}`, user,
+      properties: { currency: String(o.currency || "NGN").toUpperCase(), value: Number(o.order_value_naira || 0), content_type: "product", contents: [{ content_id: String(o.id), content_name: o.product_name || "Order", quantity: Number(o.quantity || 1), price: Number(o.order_value_naira || 0) }], order_id: String(o.id) },
+      page: { url: String(b.event_source_url || "https://revoracrm.app/") } };
+    try {
+      await ttCall("POST", "/event/track/", await ttTokenFor(c.id), { body: { event_source: "web", event_source_id: px.code, data: [ev] } });
+      await rest(`orders?id=eq.${o.id}`, { method: "PATCH", body: { tt_capi_sent_at: new Date().toISOString() } });
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { capi_last_event_at: new Date().toISOString(), capi_last_status: "ok", capi_last_error: null, capi_sent_count: (c.capi_sent_count || 0) + 1 } });
+      return reply(200, { sent: true });
+    } catch (e) {
+      const msg = String(e.message || e).slice(0, 250);
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { capi_last_status: "error", capi_last_error: msg } }).catch(() => {});
+      return reply(502, { error: msg });
+    }
+  },
+
+  // Build machine only. Sends ONE clearly fake purchase to TikTok's Test Events (needs the test code shown in TikTok Events Manager), to check the
+  // connection and the event format without touching real data. With action "validate" nothing is sent.
+  async "/tiktok/capi_test"(who, b) {
+    if (who.internal !== true) return reply(403, { error: "Not allowed." });
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const px = (c.ad_accounts || []).flatMap((a) => a.pixels || []).find((x) => x.id === (b.pixel_id || c.default_pixel_id));
+    if (!px || !px.code) return reply(400, { error: "No saved TikTok pixel code on this connection." });
+    const ev = { event: "CompletePayment", event_time: Math.floor(Date.now() / 1000), event_id: "revora-test-" + Date.now(), user: { email: sha("revora-test@example.com"), external_id: sha("revora-test") },
+      properties: { currency: "NGN", value: 1000, content_type: "product", contents: [{ content_id: "revora-test", content_name: "Revora test order", quantity: 1, price: 1000 }] }, page: { url: "https://revoracrm.app/" } };
+    const body = { event_source: "web", event_source_id: px.code, data: [ev], ...(b.test_code ? { test_event_code: String(b.test_code) } : {}) };
+    try { return reply(200, { pixel: px.name, test_code_used: !!b.test_code, tiktok: await ttCall("POST", "/event/track/", await ttTokenFor(c.id), { body }) }); }
+    catch (e) { return reply(200, { pixel: px.name, error: String(e.message || e).slice(0, 300) }); }
+  },
+
   // Ads Manager data for one TikTok ad account: campaigns, ad groups and ads with their numbers, plus a daily trend. Same shape as /snap/manager,
   // so the same table shows it. TikTok reports money in the ad account's own currency (not micro units).
   async "/tiktok/manager"(who, b) {
@@ -1239,7 +1295,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/snap/manager" || event.path === "/tiktok/manager" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/snap/manager" || event.path === "/tiktok/manager" || event.path === "/tiktok/capi_test" || event.path === "/tiktok/event" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
@@ -1249,11 +1305,11 @@ exports.handler = async (event) => {
     const fn = routes[path];
     if (!fn) return reply(404, { error: "Unknown route." });
     const given = String(event.headers?.["x-internal-key"] || event.headers?.["X-Internal-Key"] || "");
-    const isServer = (path === "/snap/event" || path === "/snap/launch") && await serverKeyOk(given);
+    const isServer = (path === "/snap/event" || path === "/snap/launch" || path === "/tiktok/event") && await serverKeyOk(given);
     let sbody = {}; if (isServer) { try { sbody = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body || "{}"); } catch (_) { /* handled below */ } }
     const isId = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
     const serverWho = isServer && isId(sbody.company_id) ? { server: true, companyId: sbody.company_id, userId: isId(sbody.user_id) ? sbody.user_id : null } : null;
-    const who = (path === "/snap/callback" || path === "/tiktok/callback") ? null : path === "/auth/handoff" ? await signedInUser(event) : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
+    const who = (path === "/snap/callback" || path === "/tiktok/callback") ? null : path === "/auth/handoff" ? await signedInUser(event) : isServer ? (path === "/snap/event" || path === "/tiktok/event" ? { server: true } : serverWho) : await caller(event);
     if (!who && path !== "/snap/callback" && path !== "/tiktok/callback") return reply(401, { error: "Sign in first." });
     let body = {};
     try { body = event.body ? JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : {}; } catch (_) { return reply(400, { error: "Bad request." }); }
