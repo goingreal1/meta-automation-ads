@@ -92,7 +92,7 @@
 
   // ---------- the link customers use for a product ----------
   // A product whose page is on the person's own domain uses that domain. Otherwise the order page on Revora's own domain (never the free Vercel address).
-  window.RV_APP_ORIGIN = window.RV_APP_ORIGIN || "https://dash.revoracrm.app";
+  window.RV_APP_ORIGIN = window.RV_APP_ORIGIN || "https://dash.revoracrm.online";
   window.rvProductLink = async function (p) {
     if (p.order_form_url && /^https:\/\//i.test(p.order_form_url)) return p.order_form_url;
     try {
