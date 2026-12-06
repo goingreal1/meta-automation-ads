@@ -89,6 +89,24 @@
       ]
     },
     {
+      "source": "/rv/(am[a-z0-9-]*[.](js|css))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/app/dashboard/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
       "source": "/rv/(.*)",
       "headers": [
         {
