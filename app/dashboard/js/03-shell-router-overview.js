@@ -143,7 +143,8 @@ function setTheme(t) {
   document.getElementById("themeBtn").innerHTML = icon(t === "dark" ? "sun" : "moon", 15);
   localStorage.setItem("qh_theme", t);
 }
-setTheme(theme);
+// Settings shown inside Ads Manager are always white, and never overwrite the person's own dashboard theme.
+if (window.bvEmbedView) document.documentElement.setAttribute("data-theme", "light"); else setTheme(theme);
 document.getElementById("themeBtn").addEventListener("click", () => setTheme(theme === "dark" ? "light" : "dark"));
 document.getElementById("themeBtnMobile").addEventListener("click", () => setTheme(theme === "dark" ? "light" : "dark"));
 

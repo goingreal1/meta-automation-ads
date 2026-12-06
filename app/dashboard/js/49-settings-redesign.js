@@ -291,9 +291,9 @@
     lastFocus = document.activeElement;
     const shareOptions = '<option value="">Nobody (company)</option>' + (ctx.buyers || []).filter((x) => x.active !== false).map((x) => `<option value="${x.id}" ${x.id === a.media_buyer_id ? "selected" : ""}>${escH(x.name)}</option>`).join("");
     const wrap = document.createElement("div");
-    wrap.id = "sxDrawer"; wrap.className = "sx-drawer-wrap";
+    wrap.id = "sxDrawer"; wrap.className = "sx-drawer-wrap pd";
     wrap.innerHTML = `<aside class="sx-drawer" role="dialog" aria-modal="true" aria-labelledby="sxDrawerTitle">
-      <div class="sx-drawer-h"><span class="sx-avatar">${escH(initials(a))}</span><div><h2 id="sxDrawerTitle">${escH(nameOf(a))}</h2><small>${escH(sourceOf(a))} · ${escH(a.meta_ad_account_id || "")}</small></div>
+      <div class="sx-drawer-h"><div><h2 id="sxDrawerTitle">${escH(nameOf(a))}</h2><small>Meta · ${escH(a.currency || sourceOf(a))}</small></div>
         <button type="button" class="sx-x" aria-label="Close">${svg("x")}</button></div>
       <div class="sx-drawer-b">
         <div class="sx-assets" aria-live="polite"><div class="sx-loading">Getting your Pages and datasets from Meta…</div></div>
@@ -335,12 +335,12 @@
       if (current && !items.some((p) => p.id === current)) out += `<option value="${escH(current)}" selected>${escH(current)} (not found on this ad account)</option>`;
       return out;
     };
-    host.innerHTML = `
-      <label class="sx-field"><span>1. Facebook Page</span><select data-sx="page">${options(r.pages || [], a.fb_page_id)}</select>
-        <small>${(r.pages || []).length ? "Your ads run as this Page." : "Meta listed no Page for this ad account."}</small></label>
-      <label class="sx-field"><span>2. Dataset (pixel)</span><select data-sx="pixel">${options(r.pixels || [], a.meta_pixel_id)}</select>
-        <small>${(r.pixels || []).length ? "Meta uses it to count the orders your ads bring." : "This ad account has no dataset yet."}</small></label>
-      ${(r.pixels || []).length ? "" : '<button type="button" class="sx-btn" data-sx="newds">Create a new dataset</button>'}`;
+    const pages = r.pages || [], pixels = r.pixels || [];
+    const curPage = pages.find((p) => p.id === a.fb_page_id), curPixel = pixels.find((p) => p.id === a.meta_pixel_id);
+    host.innerHTML = `<div class="pd-steps">
+      ${stepHtml(1, !!a.fb_page_id, "Facebook Page", a.fb_page_id ? escH(a.fb_page_name || (curPage && curPage.name) || a.fb_page_id) : pages.length ? "The Page your ads run as" : "Meta listed no Page for this ad account", `<select class="pd-sel" data-sx="page" aria-label="Facebook Page">${options(pages, a.fb_page_id)}</select>`)}
+      ${stepHtml(2, !!a.meta_pixel_id, "Dataset (pixel)", a.meta_pixel_id ? escH(a.pixel_name || (curPixel && curPixel.name) || a.meta_pixel_id) : "Count orders from your website", `<select class="pd-sel" data-sx="pixel" aria-label="Dataset">${options(pixels, a.meta_pixel_id)}</select>${pixels.length ? "" : '<button type="button" class="sx-btn primary" data-sx="newds">Create dataset</button>'}`)}
+      ${stepHtml(3, !!a.whatsapp_number, "WhatsApp number", a.whatsapp_number ? escH(a.whatsapp_number) : "Optional. Taken from the Page you choose.", "")}</div>`;
     host.querySelector('[data-sx="newds"]')?.addEventListener("click", async (e) => { await bvMakeDataset(e.currentTarget, a.id); if ((accountsList || []).find((x) => x.id === a.id)?.meta_pixel_id) openDrawer(a.id); });
     save.disabled = false;
     save.onclick = async () => {
@@ -363,65 +363,106 @@
   // One screen for every platform: a card per platform, then each ad account with what it uses (Meta: Page, dataset, WhatsApp. TikTok and
   // Snapchat: profile, pixel, events). Clicking Manage opens the side panel for that account.
   const PLAT = { meta: "Meta", tt: "TikTok", snap: "Snapchat" };
+  const CUR = { NGN: "₦", USD: "$", GBP: "£", EUR: "€", GHS: "GH₵", KES: "KSh" };
+  const money = (n, cur) => (CUR[cur] || (cur ? cur + " " : "")) + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.500 7.500"/></svg>';
+  const plural = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
+  const dot = (tone, text) => `<span class="pd-cell ${tone}"><i></i><span>${escH(text)}</span></span>`;
+  const stepHtml = (n, done, title, sub, ctl) => `<div class="pd-step${done ? " done" : ""}"><span class="pd-num">${done ? CHECK : n}</span><div class="pd-st"><b>${title}</b><small>${sub}</small>${ctl || ""}</div></div>`;
+  const BILLING_URL = { snap: "https://ads.snapchat.com/", tt: "https://ads.tiktok.com/i18n/billing" };
+  const PIXEL_URL = { snap: "https://ads.snapchat.com/", tt: "https://ads.tiktok.com/i18n/events_manager" };
+
+  // Pages and datasets, laid out like the approved design: a platform column on the left, a readiness summary, one table of ad accounts
+  // with what each uses, and a side panel with the steps for the account you pick (each step is a drop-down to choose the asset).
   function buildPages(body) {
     const old = body.querySelector("#pagesPanel");
     if (!old || old.dataset.sxPop) return;
     const list = accountsList || [];
     const root = document.createElement("div");
-    root.dataset.sec = "pages"; root.id = "sxTracking";
-    const st = { filter: "all", rows: null };
+    root.dataset.sec = "pages"; root.id = "sxTracking"; root.className = "pd pd-root";
+    const st = { plat: "snap", picked: false, rows: null };
     const logo = (k, n) => (window.bvLogo ? window.bvLogo(k, n) : "");
-    const pills = (connected, configured, events) => `<div class="sx-pills"><span class="sx-pill ${connected ? "ok" : "todo"}">${connected ? "Connected" : "Reconnect"}</span><span class="sx-pill ${configured ? "ok" : "todo"}">${configured ? "Configured" : "Needs setup"}</span>${events == null ? "" : `<span class="sx-pill ${events ? "ok" : "todo"}">${events ? "Receiving events" : "No events yet"}</span>`}</div>`;
-    const field = (label, html) => `<div class="sx-af"><span>${label}</span>${html}</div>`;
-    const metaCard = (a) => `<div class="sx-ac">
-      <div class="sx-ac-h">${logo("meta", 40)}<div class="sx-ac-t"><b>${escH(nameOf(a))}</b><small>Facebook advertising account · ${escH(sourceOf(a))}</small></div>
-        <button type="button" class="sx-btn ${ready(a) ? "" : "primary"}" data-sx="manage" data-id="${a.id}">${ready(a) ? "Manage" : "Set up"}</button></div>
-      ${pills(true, ready(a), null)}
-      <div class="sx-af-grid">${field("Facebook Page", valueOrTodo(a.fb_page_id ? a.fb_page_name || a.fb_page_id : "", "Choose a Page"))}${field("Dataset (pixel)", valueOrTodo(a.meta_pixel_id ? a.pixel_name || a.meta_pixel_id : "", "Choose a dataset"))}${field("WhatsApp number", a.whatsapp_number ? escH(a.whatsapp_number) : '<span class="sx-none">None</span>')}</div></div>`;
-    const platCard = (r, i) => `<div class="sx-ac">
-      <div class="sx-ac-h">${logo(r.plat, 40)}<div class="sx-ac-t"><b>${escH(r.a.name || PLAT[r.plat] + " ad account")}</b><small>${PLAT[r.plat]} advertising account · ${escH(r.a.currency || "")} ${escH(r.a.status || "")}</small></div>
-        <button type="button" class="sx-btn ${r.configured ? "" : "primary"}" data-sx="plat" data-i="${i}">${r.configured ? "Manage" : "Set up"}</button></div>
-      ${pills(r.c.status === "active", r.configured, r.events)}
-      <div class="sx-af-grid">${field(r.plat === "tt" ? "Identity (profile)" : "Public profile", valueOrTodo(r.profile ? r.profile.name : "", "No profile found"))}${field("Pixel", valueOrTodo(r.pixel ? r.pixel.name || r.pixel.id : "", "No pixel yet"))}${field(r.plat === "tt" ? "Funds" : "Billing", r.plat === "tt" ? (r.funds > 0 ? escH(r.funds.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + (r.a.currency || "")) : '<span class="sx-todo">No funds yet</span>') : (r.note ? `<span class="sx-todo">${escH(r.note)}</span>` : '<span class="sx-val">OK</span>'))}</div></div>`;
-    const draw = () => {
+    const model = () => {
       const rows = st.rows || [], by = (k) => rows.map((r, i) => ({ r, i })).filter((x) => x.r.plat === k);
-      const tt = by("tt"), sn = by("snap"), meta = list;
-      const sum = (k, n, ok, loading) => `<button type="button" class="sx-plat ${st.filter === k ? "on" : ""}" data-f="${k}">${logo(k, 34)}<div><b>${PLAT[k]}</b><span>${loading ? "Loading…" : n + (n === 1 ? " ad account" : " ad accounts")}</span></div>${loading ? "" : `<em class="${ok === n && n ? "ok" : ""}">${ok}/${n} ready</em>`}</button>`;
-      const loading = st.rows == null;
-      const grp = (k, items, html) => (st.filter === "all" || st.filter === k) && items ? `<section class="sx-grp"><div class="sx-grp-h">${logo(k, 26)}<b>${PLAT[k]}</b><span>${items} ${items === 1 ? "account" : "accounts"}</span></div>${html}</section>` : "";
-      root.innerHTML = `<div class="sx-plats">${sum("meta", meta.length, meta.filter(ready).length, false)}${sum("tt", tt.length, tt.filter((x) => x.r.configured).length, loading)}${sum("snap", sn.length, sn.filter((x) => x.r.configured).length, loading)}</div>
-        <div class="sx-filter" role="tablist">${[["all", "All platforms"], ["meta", "Meta"], ["tt", "TikTok"], ["snap", "Snapchat"]].map((f) => `<button type="button" class="${st.filter === f[0] ? "on" : ""}" data-f="${f[0]}">${f[1]}</button>`).join("")}</div>
-        ${!meta.length && !tt.length && !sn.length && !loading ? `<div class="sx-card"><div class="sx-empty"><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Add an ad account first, then choose what it uses.</p></div></div>` : ""}
-        ${grp("meta", meta.length, meta.map(metaCard).join(""))}${grp("tt", tt.length, tt.map((x) => platCard(x.r, x.i)).join(""))}${grp("snap", sn.length, sn.map((x) => platCard(x.r, x.i)).join(""))}`;
-      root.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { st.filter = st.filter === b.dataset.f && b.classList.contains("sx-plat") ? "all" : b.dataset.f; draw(); }));
-      root.querySelectorAll('[data-sx="manage"]').forEach((b) => b.addEventListener("click", () => openDrawer(b.dataset.id)));
-      root.querySelectorAll('[data-sx="plat"]').forEach((b) => b.addEventListener("click", () => openPlatDrawer(st.rows[Number(b.dataset.i)], reload)));
+      const metaRows = list.map((a) => ({
+        a, name: nameOf(a), sub: a.currency || sourceOf(a), ready: ready(a),
+        cells: [a.fb_page_id ? dot("ok", a.fb_page_name || a.fb_page_id) : dot("todo", "Choose a Page"), a.meta_pixel_id ? dot("ok", a.pixel_name || a.meta_pixel_id) : dot("todo", "Choose a dataset"), a.whatsapp_number ? dot("ok", a.whatsapp_number) : dot("none", "Not set")],
+        flags: [!a.fb_page_id, !a.meta_pixel_id, !!a.whatsapp_number],
+        open: () => openDrawer(a.id),
+      }));
+      const platRows = (k) => by(k).map((x) => {
+        const r = x.r, tt = k === "tt";
+        return {
+          a: r.a, name: r.a.name || PLAT[k] + " ad account", sub: r.a.currency || "", ready: r.configured,
+          cells: [r.profile ? dot("ok", r.profile.name || r.profile.id) : dot("todo", "Not chosen"), r.pixel ? dot("ok", r.pixel.name || r.pixel.id) : dot("todo", "Not chosen"),
+            tt ? (r.funds > 0 ? dot("ok", money(r.funds, r.a.currency)) : dot("todo", "No funds yet")) : (r.note ? dot("todo", "Needs attention") : dot("ok", "OK"))],
+          flags: [!r.profile, !r.pixel, tt ? !(r.funds > 0) : !!r.note],
+          open: () => openPlatDrawer(r, reload),
+        };
+      });
+      return {
+        meta: { cols: ["Facebook Page", "Dataset", "WhatsApp"], rows: metaRows, count: [["need a Page", "needs a Page"], ["need a dataset", "needs a dataset"], null], third: true },
+        tt: { cols: ["Identity", "Pixel", "Balance"], rows: platRows("tt"), count: [["need an identity", "needs an identity"], ["need a pixel", "needs a pixel"], ["need funds", "needs funds"]] },
+        snap: { cols: ["Public profile", "Pixel", "Billing"], rows: platRows("snap"), count: [["need a profile", "needs a profile"], ["need a pixel", "needs a pixel"], ["need billing", "needs billing"]] },
+      };
     };
-    const reload = () => (window.bvPlatData ? window.bvPlatData() : Promise.resolve([])).then((rows) => { st.rows = rows; if (root.isConnected) draw(); }).catch((e) => { console.warn("platform accounts:", e); st.rows = []; if (root.isConnected) draw(); });
+    const draw = () => {
+      const loading = st.rows == null, m = model(), cur = m[st.plat], rows = cur.rows;
+      const side = ["snap", "tt", "meta"].map((k) => {
+        const n = m[k].rows.length, wait = loading && k !== "meta";
+        return `<button type="button" class="pd-plat ${st.plat === k ? "on" : ""}" data-f="${k}" aria-pressed="${st.plat === k}">${logo(k, 40)}<span><b>${PLAT[k]}</b><small>${wait ? "Loading…" : n + (n === 1 ? " account" : " accounts")}</small></span></button>`;
+      }).join("");
+      const done = rows.filter((x) => x.ready).length, total = rows.length, pct = total ? Math.round((done / total) * 100) : 0;
+      const counts = cur.count.map((c, i) => {
+        if (!c) return `<span>${plural(rows.filter((x) => x.flags[i]).length, "has WhatsApp", "have WhatsApp")}</span>`;
+        const n = rows.filter((x) => x.flags[i]).length;
+        return `<span><b>${n}</b> ${n === 1 ? c[1] : c[0]}</span>`;
+      }).join("");
+      const table = rows.map((x, i) => `<div class="pd-row"><div class="pd-acct">${logo(st.plat, 54)}<div><b>${escH(x.name)}</b><small>${escH(x.sub)}</small></div></div>${x.cells.map((c) => `<div class="pd-c">${c}</div>`).join("")}<div class="pd-act"><button type="button" class="sx-btn ${x.ready ? "" : "primary"}" data-i="${i}">${x.ready ? "Manage" : "Set up"}</button></div></div>`).join("");
+      const empty = `<div class="pd-empty"><b>${loading && st.plat !== "meta" ? "Loading your " + PLAT[st.plat] + " ad accounts…" : "No " + PLAT[st.plat] + " ad accounts yet"}</b>${loading && st.plat !== "meta" ? "" : `<p>Connect ${PLAT[st.plat]} under Ad accounts, then set each one up here.</p>`}</div>`;
+      root.innerHTML = `<aside class="pd-side" aria-label="Platforms"><div class="pd-side-h">Platforms</div>${side}</aside>
+        <div class="pd-main">
+          <header class="pd-head"><h1>Pages and datasets</h1><p>Set up each ad account once, then launch.</p></header>
+          <section class="pd-sum"><div class="pd-big"><div><strong>${done}</strong><span>of ${total} ready</span></div><small>${PLAT[st.plat]} ad accounts</small></div>
+            <div class="pd-prog"><div class="pd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="pd-counts">${total ? counts : ""}</div></div></section>
+          <section class="pd-table"><div class="pd-row pd-th"><div>Ad account</div>${cur.cols.map((c) => `<div>${c}</div>`).join("")}<div></div></div>${total ? table : empty}</section>
+        </div>`;
+      root.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { st.plat = b.dataset.f; st.picked = true; draw(); }));
+      root.querySelectorAll(".pd-act button").forEach((b) => b.addEventListener("click", () => rows[Number(b.dataset.i)].open()));
+    };
+    const reload = () => (window.bvPlatData ? window.bvPlatData() : Promise.resolve([])).then((rows) => {
+      st.rows = rows;
+      // Start on the first platform that has ad accounts, unless the person already chose one.
+      if (!st.picked) { const m = model(); st.plat = ["snap", "tt", "meta"].find((k) => m[k].rows.length) || "snap"; }
+      if (root.isConnected) draw();
+    }).catch((e) => { console.warn("platform accounts:", e); st.rows = []; if (root.isConnected) draw(); });
     draw(); reload();
     old.before(root);
     popout(old, { button: "Share a Page as partner", title: "Facebook Pages", sub: "Share your Page with Revora's Business Manager, then link it to an ad account.", note: "<b>Connecting as a partner?</b> Share your Page with Revora, then link it to an ad account here.", quiet: true });
   }
 
-  // Side panel for a TikTok or Snapchat ad account: pick its profile and pixel (saved as the ones Revora uses for this account).
+  // Side panel for a TikTok or Snapchat ad account: three steps (identity, pixel, billing). Identity and pixel are drop-downs that save as the
+  // ones Revora uses for this ad account.
   function openPlatDrawer(r, done) {
     if (!r) return;
     document.getElementById("sxDrawer")?.remove();
     lastFocus = document.activeElement;
     const wrap = document.createElement("div");
-    wrap.id = "sxDrawer"; wrap.className = "sx-drawer-wrap";
-    const opts = (items, cur, label) => `<option value="">${items.length ? "Choose…" : label}</option>` + items.map((p) => `<option value="${escH(p.id)}" ${p.id === cur ? "selected" : ""}>${escH(p.name || p.id)}${p.active === false ? " (no events yet)" : ""}</option>`).join("");
-    const name = PLAT[r.plat];
+    wrap.id = "sxDrawer"; wrap.className = "sx-drawer-wrap pd";
+    const name = PLAT[r.plat], tt = r.plat === "tt", pixels = r.a.pixels || [];
+    const opts = (items, cur, ph) => `<option value="">${ph}</option>` + items.map((p) => `<option value="${escH(p.id)}" ${p.id === cur ? "selected" : ""}>${escH(p.name || p.id)}${p.active === false ? " (no events yet)" : ""}</option>`).join("");
+    const sel = (key, items, cur, ph, label) => `<select class="pd-sel" data-sx="${key}" aria-label="${label}">${opts(items, cur && cur.id, items.length ? ph : "None found: press Refresh")}</select>`;
+    const billing = tt
+      ? stepHtml(3, r.funds > 0, "Balance", r.funds > 0 ? escH(money(r.funds, r.a.currency)) + " available" : "Add money in TikTok to run ads", r.funds > 0 ? "" : `<a class="sx-btn primary pd-link" href="${BILLING_URL.tt}" target="_blank" rel="noopener">Open TikTok billing</a>`)
+      : stepHtml(3, !r.note, "Billing", r.note ? "Add a payment method in Snapchat" : "Payment method on file", r.note ? `<a class="sx-btn primary pd-link" href="${BILLING_URL.snap}" target="_blank" rel="noopener">Open Snapchat billing</a>` : "");
     wrap.innerHTML = `<aside class="sx-drawer" role="dialog" aria-modal="true" aria-labelledby="sxDrawerTitle">
-      <div class="sx-drawer-h">${window.bvLogo ? window.bvLogo(r.plat, 40) : ""}<div><h2 id="sxDrawerTitle">${escH(r.a.name || name + " ad account")}</h2><small>${name} · ${escH(r.a.currency || "")} ${escH(r.a.status || "")}</small></div>
+      <div class="sx-drawer-h"><div><h2 id="sxDrawerTitle">${escH(r.a.name || name + " ad account")}</h2><small>${name} · ${escH(r.a.currency || "")}</small></div>
         <button type="button" class="sx-x" aria-label="Close">${svg("x")}</button></div>
-      <div class="sx-drawer-b">
-        <label class="sx-field"><span>1. ${r.plat === "tt" ? "Identity (profile)" : "Public profile"}</span><select data-sx="profile">${opts(r.profiles, r.profile && r.profile.id, "None found for this ad account")}</select>
-          <small>${r.profiles.length ? "Your ads run as this profile." : `${name} listed no profile for this ad account. Create one in ${name}, then press Refresh.`}</small></label>
-        <label class="sx-field"><span>2. Pixel</span><select data-sx="pixel">${opts(r.a.pixels || [], r.pixel && r.pixel.id, "No pixel on this ad account")}</select>
-          <small>${(r.a.pixels || []).length ? `${name} uses it to count the orders your ads bring.` : `Create a pixel in ${name} Ads Manager, then press Refresh.`}</small></label>
-        ${r.plat === "tt" ? `<div class="sx-opt-row"><div><b>Funds</b><span>${r.funds > 0 ? escH(r.funds.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + (r.a.currency || "")) + " available." : "No funds yet. Add money in TikTok Ads Manager under Billing."}</span></div></div>` : ""}
-        <button type="button" class="sx-btn" data-sx="refresh">Refresh from ${name}</button>
+      <div class="sx-drawer-b pd-steps">
+        ${stepHtml(1, !!r.profile, tt ? "Identity" : "Public profile", r.profile ? escH(r.profile.name || r.profile.id) : tt ? "The account your ads appear as" : "The profile your ads run as", sel("profile", r.profiles, r.profile, tt ? "Choose identity…" : "Choose profile…", tt ? "Identity" : "Public profile"))}
+        ${stepHtml(2, !!r.pixel, "Pixel", r.pixel ? escH(r.pixel.name || r.pixel.id) : "Count orders from your website", sel("pixel", pixels, r.pixel, "Choose pixel…", "Pixel") + (pixels.length ? "" : `<a class="sx-btn primary pd-link" href="${PIXEL_URL[r.plat]}" target="_blank" rel="noopener">Create pixel</a>`))}
+        ${billing}
+        <button type="button" class="pd-refresh" data-sx="refresh">Refresh from ${name}</button>
       </div>
       <div class="sx-drawer-f"><button type="button" class="sx-btn" data-sx="cancel">Cancel</button><button type="button" class="sx-btn primary" data-sx="save">Save</button></div></aside>`;
     document.body.appendChild(wrap);
@@ -429,7 +470,7 @@
     wrap.addEventListener("click", (e) => { if (e.target === wrap) closeDrawer(); });
     wrap.querySelector(".sx-x").addEventListener("click", closeDrawer);
     wrap.querySelector('[data-sx="cancel"]').addEventListener("click", closeDrawer);
-    const route = r.plat === "tt" ? "tiktok/" : "snap/";
+    const route = tt ? "tiktok/" : "snap/";
     wrap.querySelector('[data-sx="refresh"]').addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Refreshing…";
       try { await window.bvPlatformCall(route + "refresh", { connection_id: r.c.id }); bvToast(name + " updated."); closeDrawer(); done && done(); }
