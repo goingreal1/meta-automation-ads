@@ -358,6 +358,8 @@ Deno.serve(async (req)=>{
         form_data
       } : {},
       fbclid: payload.fbclid || null,
+      sc_click_id: payload.sc_click_id ? String(payload.sc_click_id).slice(0, 200) : null,
+      sc_cookie: payload.sc_cookie ? String(payload.sc_cookie).slice(0, 200) : null,
       meta_ad_id: payload.ad_id || payload.meta_ad_id || null,
       meta_adset_id: payload.mas ? String(payload.mas).slice(0, 40) : null,
       meta_campaign_id: payload.mcm ? String(payload.mcm).slice(0, 40) : null,
@@ -370,6 +372,16 @@ Deno.serve(async (req)=>{
     }).select('id').single();
     if (dbError) {
       throw new Error(`Database error: ${dbError.message}`);
+    }
+    // Snapchat Conversions API: the AWS ads service decides whether this order goes to Snapchat (needs a connected Snapchat login with a pixel). Never blocks or fails the order.
+    if (orderRow?.id && siteRow?.purchase_event !== 'none' && siteRow?.purchase_event !== 'paid') {
+      const snapPing = (async ()=>{
+        const { data: sec } = await supabase.from('app_secrets').select('value').eq('key', 'ads_cron_secret').maybeSingle();
+        if (!sec?.value) return;
+        await fetch(`${Deno.env.get('ADS_LAMBDA_URL') ?? 'https://4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws'}/snap/event`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-internal-key': sec.value },
+          body: JSON.stringify({ order_id: orderRow.id, ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined, ua: req.headers.get('user-agent') || undefined, event_source_url: req.headers.get('origin') ? `${req.headers.get('origin')}/` : undefined }) });
+      })().catch((err)=>console.error('snap event failed:', err));
+      if (globalThis.EdgeRuntime?.waitUntil) globalThis.EdgeRuntime.waitUntil(snapPing); else await snapPing;
     }
     if (bookingInfo && orderRow?.id) {
       const { error: bErr } = await supabase.rpc('rv_create_booking', { p_company: companyId, p_product: bookingInfo.product.id, p_order: orderRow.id, p_service: bookingInfo.svc.name, p_duration: bookingInfo.dur, p_price: bookingInfo.price,

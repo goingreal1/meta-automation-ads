@@ -27,6 +27,16 @@ const ADS_API = "https://adsapi.snapchat.com/v1";
 const BIZ_API = "https://businessapi.snapchat.com/v1";
 const ALLOWED_ROLES = ["owner", "admin", "buyer"];
 
+// Server-to-server calls (the order functions) prove themselves with the platform's own shared secret, kept in app_secrets (same one the cron jobs use).
+let serverKey = { v: "", at: 0 };
+async function serverKeyOk(given) {
+  if (!given) return false;
+  if (!serverKey.v || Date.now() - serverKey.at > 300000) {
+    try { serverKey = { v: String((await rest("app_secrets?key=eq.ads_cron_secret&select=value&limit=1"))[0]?.value || ""), at: Date.now() }; } catch (_) { return false; }
+  }
+  return serverKey.v.length > 0 && given.length === serverKey.v.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(serverKey.v));
+}
+
 const reply = (statusCode, obj) => ({ statusCode, headers: { "content-type": "application/json" }, body: JSON.stringify(obj) });
 
 // ---- Supabase (service role) ----
@@ -175,6 +185,17 @@ async function uploadSnapMedia(token, accountId, m, label) {
   throw new Error("Snapchat is still processing the video. Try again in a minute.");
 }
 
+// Pick (or keep) the default ad account, Public Profile and Snap Pixel. Keeps the saved choice while it is still valid.
+function pickDefaults(conn, adAccounts, profiles) {
+  const acct = adAccounts.find((a) => a.id === conn?.default_ad_account_id)
+    || [...adAccounts].sort((x, y) => score(y) - score(x))[0];
+  function score(a) { return (a.status === "ACTIVE" ? 4 : 0) + ((a.pixels || []).length ? 2 : 0) + (profiles.some((p) => p.org_id === a.org_id) ? 1 : 0); }
+  if (!acct) return { default_ad_account_id: null, default_profile_id: null, default_pixel_id: null };
+  const profile = profiles.find((p) => p.id === conn?.default_profile_id && p.org_id === acct.org_id) || profiles.find((p) => p.org_id === acct.org_id) || null;
+  const pixel = (acct.pixels || []).find((x) => x.id === conn?.default_pixel_id) || (acct.pixels || [])[0] || null;
+  return { default_ad_account_id: acct.id, default_profile_id: profile?.id || null, default_pixel_id: pixel?.id || null };
+}
+
 async function saveConnection(who, token, tokenJson) {
   const me = (await snapGet(`${ADS_API}/me`, token)).me || {};
   const { adAccounts, profiles } = await readAccounts(token);
@@ -184,7 +205,8 @@ async function saveConnection(who, token, tokenJson) {
     scopes: tokenJson.scope || SNAP_SCOPES, ad_accounts: adAccounts, profiles, connected_by: who.userId,
     last_synced_at: new Date().toISOString(), last_error: null,
   };
-  const saved = (await rest("platform_connections?on_conflict=company_id,platform,external_user_id", { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=representation" }))[0];
+  let saved = (await rest("platform_connections?on_conflict=company_id,platform,external_user_id", { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=representation" }))[0];
+  saved = (await rest(`platform_connections?id=eq.${saved.id}`, { method: "PATCH", prefer: "return=representation", body: pickDefaults(saved, adAccounts, profiles) }))[0] || saved;
   await rest("platform_tokens?on_conflict=connection_id", {
     method: "POST", prefer: "resolution=merge-duplicates",
     body: { connection_id: saved.id, access_token: tokenJson.access_token, refresh_token: tokenJson.refresh_token, expires_at: new Date(Date.now() + (tokenJson.expires_in || 3600) * 1000).toISOString(), updated_at: new Date().toISOString() },
@@ -229,7 +251,7 @@ const routes = {
     try {
       const token = await accessTokenFor(c.id);
       const { adAccounts, profiles } = await readAccounts(token);
-      const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ad_accounts: adAccounts, profiles, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
+      const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ...pickDefaults(c, adAccounts, profiles), ad_accounts: adAccounts, profiles, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
       return reply(200, { connection: upd });
     } catch (e) {
       await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { status: "error", last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
@@ -362,6 +384,73 @@ const routes = {
     return reply(200, { validate: await snapCapi(token, b.pixel_id, ev, { validate: true }), test_event: await snapCapi(token, b.pixel_id, ev, { testCode: b.test_code || "REVORA_TEST" }) });
   },
 
+  // The person changes which ad account / profile / pixel Revora uses by default, or how purchases are sent to Snapchat.
+  async "/snap/defaults"(who, b) {
+    const c = await ownConnection(who, b.connection_id);
+    if (!c) return reply(404, { error: "Connection not found." });
+    const upd = {};
+    if (b.ad_account_id !== undefined) {
+      const a = (c.ad_accounts || []).find((x) => x.id === b.ad_account_id);
+      if (!a) return reply(400, { error: "That ad account is not on this Snapchat login." });
+      const picked = pickDefaults({ ...c, default_ad_account_id: a.id, default_profile_id: b.profile_id, default_pixel_id: b.pixel_id }, c.ad_accounts || [], c.profiles || []);
+      Object.assign(upd, picked);
+    }
+    if (b.capi_mode !== undefined) {
+      if (!["off", "attributed", "all"].includes(b.capi_mode)) return reply(400, { error: "Choose off, attributed or all." });
+      upd.capi_mode = b.capi_mode;
+    }
+    if (!Object.keys(upd).length) return reply(400, { error: "Nothing to change." });
+    const saved = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: upd }))[0];
+    return reply(200, { connection: saved });
+  },
+
+  // Server to server (the order functions, with the service key): send one order's Purchase to Snapchat's Conversions API.
+  // Skipped quietly when the company has no Snapchat login with a pixel, the mode is off, or (mode "attributed") the order has no Snapchat click id.
+  async "/snap/event"(who, b) {
+    if (who.internal !== true) return reply(403, { error: "Not allowed." });
+    const oid = String(b.order_id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(oid)) return reply(400, { error: "order_id is required." });
+    const o = (await rest(`orders?id=eq.${oid}&select=id,company_id,event_id,customer_name,customer_phone,customer_email,customer_city,customer_state,customer_country,order_value_naira,currency,product_name,quantity,delivered_at,sc_click_id,sc_cookie,snap_capi_sent_at&limit=1`))[0];
+    if (!o) return reply(404, { error: "Order not found." });
+    if (o.snap_capi_sent_at) return reply(200, { skipped: "already sent" });
+    const conns = await rest(`platform_connections?company_id=eq.${o.company_id}&platform=eq.snapchat&status=eq.active&default_pixel_id=not.is.null&capi_mode=neq.off&select=*&order=connected_at.asc&limit=1`);
+    const c = conns[0];
+    if (!c) return reply(200, { skipped: "no Snapchat login with a pixel" });
+    if (c.capi_mode === "attributed" && !o.sc_click_id) return reply(200, { skipped: "order has no Snapchat click id" });
+    const digits = String(o.customer_phone || "").replace(/\D/g, "");
+    const phone = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "234" + digits.slice(1) : digits;
+    const names = String(o.customer_name || "").trim().toLowerCase().split(/\s+/).map((x) => x.replace(/[^\p{L}]/gu, "")).filter(Boolean);
+    const low = (v) => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const ud = { country: [sha(String(o.customer_country || "ng").toLowerCase().slice(0, 2))], external_id: [sha(o.id)] };
+    if (phone) ud.ph = [sha(phone)];
+    if (o.customer_email) ud.em = [sha(String(o.customer_email).trim().toLowerCase())];
+    if (names[0]) ud.fn = [sha(names[0])];
+    if (names.length > 1) ud.ln = [sha(names.slice(1).join(""))];
+    if (low(o.customer_city)) ud.ct = [sha(low(o.customer_city))];
+    if (low(o.customer_state)) ud.st = [sha(low(o.customer_state))];
+    if (b.ip) ud.client_ip_address = String(b.ip).split(",")[0].trim();
+    if (b.ua) ud.client_user_agent = String(b.ua).slice(0, 400);
+    if (o.sc_click_id) ud.sc_click_id = o.sc_click_id;
+    if (o.sc_cookie) ud.sc_cookie1 = o.sc_cookie;
+    const at = Date.parse(o.delivered_at || "") || Date.now();
+    const when = Date.now() - at > 6 * 86400000 ? Date.now() : at; // Snapchat only takes events up to 7 days old
+    const ev = { event_name: "PURCHASE", event_time: when, event_id: o.event_id || `order-${o.id}`, action_source: "WEB", event_source_url: String(b.event_source_url || "https://revoracrm.app/"),
+      user_data: ud, custom_data: { currency: String(o.currency || "NGN").toUpperCase(), value: Number(o.order_value_naira || 0), order_id: String(o.id), content_name: o.product_name || undefined, num_items: String(o.quantity || 1) } };
+    if (!ud.em && !ud.ph && !ud.sc_click_id) return reply(200, { skipped: "not enough customer details to match" });
+    try {
+      const token = await accessTokenFor(c.id);
+      const r = await snapCapi(token, c.default_pixel_id, [ev]);
+      if (!r.ok) throw new Error(String(r.body?.reason || r.body?.error || `HTTP ${r.http}`).slice(0, 250));
+      await rest(`orders?id=eq.${o.id}`, { method: "PATCH", body: { snap_capi_sent_at: new Date().toISOString() } });
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { capi_last_event_at: new Date().toISOString(), capi_last_status: "ok", capi_last_error: null, capi_sent_count: (c.capi_sent_count || 0) + 1 } });
+      return reply(200, { sent: true });
+    } catch (e) {
+      const msg = String(e.message || e).slice(0, 250);
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { capi_last_status: "error", capi_last_error: msg } }).catch(() => {});
+      return reply(502, { error: msg });
+    }
+  },
+
   async "/snap/disconnect"(who, b) {
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
@@ -382,7 +471,9 @@ exports.handler = async (event) => {
     const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
     const fn = routes[path];
     if (!fn) return reply(404, { error: "Unknown route." });
-    const who = path === "/snap/callback" ? null : await caller(event);
+    const given = String(event.headers?.["x-internal-key"] || event.headers?.["X-Internal-Key"] || "");
+    const isServer = path === "/snap/event" && await serverKeyOk(given);
+    const who = path === "/snap/callback" ? null : isServer ? { internal: true } : await caller(event);
     if (!who && path !== "/snap/callback") return reply(401, { error: "Sign in first." });
     let body = {};
     try { body = event.body ? JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : {}; } catch (_) { return reply(400, { error: "Bad request." }); }

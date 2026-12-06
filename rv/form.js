@@ -11,7 +11,7 @@
   function sset(k, v) { try { STORE && STORE.setItem(k, v); } catch (e) {} }
   var params = new URLSearchParams(global.location.search);
   // Attribution survives page-to-page navigation inside a funnel
-  ["buyer", "asid", "crid", "fbclid", "ad_id", "mas", "mcm", "mpl", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach(function (k) { var v = params.get(k); if (v) sset("rv_" + k, v); });
+  ["buyer", "asid", "crid", "fbclid", "ScCid", "ad_id", "mas", "mcm", "mpl", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach(function (k) { var v = params.get(k); if (v) sset("rv_" + k, v); });
   function attr(k) { return params.get(k) || sget("rv_" + k) || undefined; }
 
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -219,7 +219,7 @@
         quantity: tier ? tier.quantity : qty, order_value_naira: value, currency: product.currency || "NGN",
         site_id: site.id, site_page_id: d.page.id, form_data: Object.keys(formData).length ? formData : undefined, email: emailVal,
         ad_set_id: attr("asid") || null, creative_id: attr("crid") || null, buyer: attr("buyer"),
-        fbclid: attr("fbclid"), ad_id: attr("ad_id"), fbp: cookie("_fbp"), fbc: cookie("_fbc"),
+        fbclid: attr("fbclid"), ad_id: attr("ad_id"), fbp: cookie("_fbp"), fbc: cookie("_fbc"), sc_click_id: attr("ScCid"), sc_cookie: cookie("_scid"),
         session_key: sessionKey(), mas: attr("mas"), mcm: attr("mcm"), mpl: attr("mpl"),
         return_url: payment === "Pay online" ? retUrl : undefined
       };
@@ -595,7 +595,7 @@
         event_id: eventId, customer_name: name, phone: phone, email: email, customer_address: "Booking - no delivery", customer_city: "-", customer_state: "-", customer_country: "NG",
         payment_method: payment === "Pay online" ? "Pay online" : "Pay at the appointment", product_id: product.id, product_name: product.product_name + " - " + st.svc.name, quantity: 1, order_value_naira: price, currency: product.currency || "NGN",
         booking: { service_id: st.svc.id, starts_at: new Date(startMs).toISOString(), notes: f.notes.value.trim() },
-        site_id: site.id, site_page_id: d.page.id, ad_set_id: attr("asid") || null, creative_id: attr("crid") || null, buyer: attr("buyer"), fbclid: attr("fbclid"), ad_id: attr("ad_id"), fbp: cookie("_fbp"), fbc: cookie("_fbc"),
+        site_id: site.id, site_page_id: d.page.id, ad_set_id: attr("asid") || null, creative_id: attr("crid") || null, buyer: attr("buyer"), fbclid: attr("fbclid"), ad_id: attr("ad_id"), fbp: cookie("_fbp"), fbc: cookie("_fbc"), sc_click_id: attr("ScCid"), sc_cookie: cookie("_scid"),
         session_key: sessionKey(), mas: attr("mas"), mcm: attr("mcm"), mpl: attr("mpl"), return_url: payment === "Pay online" ? thanksUrl : undefined
       };
       btn.disabled = true; var old = btn.textContent; btn.textContent = "Booking…";

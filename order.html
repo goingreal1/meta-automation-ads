@@ -196,6 +196,7 @@ const buyerCode = qp("buyer");
 const asid = qp("asid");
 const crid = qp("crid");
 const fbclid = qp("fbclid");
+const scCid = qp("ScCid");
 
 let product = null;
 let qty = 1;
@@ -396,6 +397,8 @@ async function onSubmit(e) {
     creative_id: crid || null,
     buyer: buyerCode || undefined,
     fbclid: fbclid || undefined,
+    sc_click_id: scCid || undefined,
+    sc_cookie: getCookie("_scid") || undefined,
     fbp: getCookie("_fbp") || undefined,
     fbc: getCookie("_fbc") || undefined,
   };
