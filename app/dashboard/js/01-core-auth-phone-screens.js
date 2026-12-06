@@ -355,8 +355,8 @@ document.addEventListener("click", (e) => {
 // ── PHONE AD SETUP: ad accounts, Pages and datasets, each on its own screen ─────────────────────
 // Reached from Settings > Ads setup. List -> one ad account -> its dataset / Page screens. The same backend
 // calls as the desktop Settings are used (events-manager, link-page, ad-account-pool, sync-partner-accounts).
-const BV_ADX_TITLES = { list: "Ad accounts", acct: "Ad account", link: "Link account", pages: "Pages", page: "Link a Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New dataset", dslink: "Link dataset", pgadd: "Add a Page", pglink: "Link Page", auto: "Automation & alerts", autonotif: "Notifications", autowa: "WhatsApp alerts", autoemail: "Email", autokill: "Ad kill rules", autoai: "AI sales agent", autosec: "Sign-in security", autopage: "Page messages & comments" };
-const BV_ADX_BACK = { list: "Accounts", acct: "Account", link: "Link", pages: "Pages", page: "Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New", dslink: "Dataset", pgadd: "Add", pglink: "Page", auto: "Automation", autonotif: "Alerts", autowa: "Alerts", autoemail: "Alerts", autokill: "Rules", autoai: "AI agent", autosec: "Security", autopage: "Automation" };
+const BV_ADX_TITLES = { snap: "Snapchat", list: "Ad accounts", acct: "Ad account", link: "Link account", pages: "Pages", page: "Link a Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New dataset", dslink: "Link dataset", pgadd: "Add a Page", pglink: "Link Page", auto: "Automation & alerts", autonotif: "Notifications", autowa: "WhatsApp alerts", autoemail: "Email", autokill: "Ad kill rules", autoai: "AI sales agent", autosec: "Sign-in security", autopage: "Page messages & comments" };
+const BV_ADX_BACK = { snap: "Snapchat", list: "Accounts", acct: "Account", link: "Link", pages: "Pages", page: "Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New", dslink: "Dataset", pgadd: "Add", pglink: "Page", auto: "Automation", autonotif: "Alerts", autowa: "Alerts", autoemail: "Alerts", autokill: "Rules", autoai: "AI agent", autosec: "Security", autopage: "Automation" };
 let bvAdx = { screen: "list", id: null, stack: [] };
 function bvAdxOpen(screen, id) {
   document.getElementById("bvBuilderOverlay")?.remove();
@@ -399,6 +399,7 @@ async function renderAdx(c) {
   if (sc === "list") return adxList(root);
   if (sc === "acct") return adxAccount(root);
   if (sc === "link") return adxLink(root);
+  if (sc === "snap") return window.adxSnap ? window.adxSnap(root) : (root.innerHTML = "");
   if (sc === "pages") return adxPages(root);
   if (sc === "page") return adxPage(root);
   if (sc === "datasets") return adxDatasets(root);
@@ -425,6 +426,7 @@ function adxList(root) {
   root.innerHTML = `
     <div class="adx-actions">
       <button type="button" class="adx-tile" onclick="bvAdxGo('link')"><span class="adx-tile-ic" style="background:#1877f2">🔗</span><b>Link my own</b><small>Bring an ad account you already have.</small></button>
+      <button type="button" class="adx-tile" onclick="bvAdxGo('snap')"><span class="adx-tile-ic" style="background:#fffc00">👻</span><b>Snapchat</b><small>Connect Snapchat to run ads there.</small></button>
     </div>
     ${need ? `<div class="adx-note">${need} ad account${need === 1 ? "" : "s"} still need${need === 1 ? "s" : ""} a dataset or a Page before you can launch ads. Tap one to finish.</div>` : ""}
     ${bought.length ? `<div class="adx-h">Bought from Revora <span>${bought.length}</span></div>${bought.map(a => adxCard(a, "acct")).join("")}` : ""}
