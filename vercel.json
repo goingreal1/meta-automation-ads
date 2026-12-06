@@ -15,7 +15,7 @@
       ]
     },
     {
-      "source": "/(dashboard|dashboard_new|dashboard_v2|builder|login|setup-company|reset-password|index)\\.html",
+      "source": "/(dashboard|dashboard_new|dashboard_v2|builder|login|setup-company|reset-password|index|ads-manager)\\.html",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -224,6 +224,16 @@
       "has": [
         {
           "type": "host",
+          "value": "ads-manager.revoracrm.app"
+        }
+      ],
+      "destination": "/ads-manager.html"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
           "value": "dash.revoracrm.app"
         }
       ],
@@ -413,6 +423,17 @@
       ],
       "destination": "https://revoracrm.online/:path*",
       "permanent": true
+    },
+    {
+      "source": "/ads-manager",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?<h>revoracrm\\.app|dash\\.revoracrm\\.app)"
+        }
+      ],
+      "destination": "https://ads-manager.revoracrm.app/",
+      "permanent": false
     },
     {
       "source": "/(dashboard_new|dashboard|login|setup-company|reset-password)",

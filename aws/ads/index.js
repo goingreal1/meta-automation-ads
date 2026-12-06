@@ -13,6 +13,7 @@
 //                     dry_run:true checks everything (including every picture or video) and returns the approval card, creating nothing.
 //                     paused:false starts it (the default for the dashboard and AI apps); start_time in the future schedules it.
 //   /snap/preview     same as launch with dry_run:true, always (the AI apps' step 1)
+//   /auth/handoff     {}                           -> { token_hash }   one-time sign-in code so Ads Manager (ads-manager.revoracrm.app) opens already signed in
 //   /snap/stats       { range, campaign_id? }      -> { campaigns: [...], totals }   spend, reach and results from Snapchat, per campaign made in Revora
 //
 // Secrets (Lambda environment, set by CloudFormation from GitHub secrets): SNAPCHAT_CLIENT_ID, SNAPCHAT_CLIENT_SECRET, SUPABASE_SERVICE_ROLE_KEY.
@@ -70,6 +71,14 @@ async function caller(event) {
   const p = (await rest(`profiles?id=eq.${u.id}&select=company_id,role&limit=1`))[0];
   if (!p?.company_id || !ALLOWED_ROLES.includes(p.role)) return null;
   return { userId: u.id, companyId: p.company_id, role: p.role };
+}
+
+// Just the signed-in person (no company or role needed).
+async function signedInUser(event) {
+  const auth = event.headers?.authorization || event.headers?.Authorization || "";
+  if (!/^Bearer\s+\S+/i.test(auth)) return null;
+  const u = await fetch(`${SUPA}/auth/v1/user`, { headers: { apikey: ANON || SERVICE, Authorization: auth } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return u?.id && u?.email ? { userId: u.id, email: u.email } : null;
 }
 
 // ---- Snapchat ----
@@ -683,6 +692,22 @@ const routes = {
     }
   },
 
+  // Ads Manager lives on its own web address, so it cannot share the dashboard's login. This hands over a one-time code it swaps for its OWN session
+  // (own refresh token): signing out or refreshing in one place never signs the other out. Nothing is emailed. Works for any signed-in person.
+  async "/auth/handoff"(who) {
+    const email = who?.email;
+    if (!email) return reply(401, { error: "Sign in first." });
+    const r = await fetch(`${SUPA}/auth/v1/admin/generate_link`, {
+      method: "POST",
+      headers: { apikey: SERVICE, ...(SERVICE.startsWith("eyJ") ? { Authorization: `Bearer ${SERVICE}` } : {}), "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "magiclink", email }),
+    });
+    const j = await r.json().catch(() => ({}));
+    const hash = j.hashed_token || j.properties?.hashed_token;
+    if (!r.ok || !hash) return reply(502, { error: "Could not open Ads Manager. Please try again." });
+    return reply(200, { token_hash: hash });
+  },
+
   async "/snap/disconnect"(who, b) {
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
@@ -708,7 +733,7 @@ exports.handler = async (event) => {
     let sbody = {}; if (isServer) { try { sbody = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body || "{}"); } catch (_) { /* handled below */ } }
     const isId = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
     const serverWho = isServer && isId(sbody.company_id) ? { server: true, companyId: sbody.company_id, userId: isId(sbody.user_id) ? sbody.user_id : null } : null;
-    const who = path === "/snap/callback" ? null : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
+    const who = path === "/snap/callback" ? null : path === "/auth/handoff" ? await signedInUser(event) : isServer ? (path === "/snap/event" ? { server: true } : serverWho) : await caller(event);
     if (!who && path !== "/snap/callback") return reply(401, { error: "Sign in first." });
     let body = {};
     try { body = event.body ? JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : {}; } catch (_) { return reply(400, { error: "Bad request." }); }
