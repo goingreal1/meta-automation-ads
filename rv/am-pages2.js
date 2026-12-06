@@ -10,6 +10,10 @@
   const defPixel = (a) => { const c = snapConn(a), px = a.raw.pixels || []; return px.find((p) => p.id === (c && c.default_pixel_id)) || px[0] || null; };
   const issues = (a) => (a.p === "snap" && a.raw.billing && a.raw.billing.issues) || [];
   const hardIssues = (a) => issues(a).filter((i) => i.code !== "no_pixel");
+  const ttPixel = (a) => { const px = a.raw.pixels || []; return px.find((x) => x.id === (a.connection && a.connection.default_pixel_id)) || px[0] || null; };
+  const ttProfile = (a) => { const ps = ((a.connection && a.connection.profiles) || []).filter((p) => p.org_id === a.id); return ps.find((p) => p.id === (a.connection && a.connection.default_profile_id)) || ps[0] || null; };
+  const ttFunds = (a) => { const b = a.raw.balance; return b ? Number(b.available) || 0 : null; };
+  const ttReady = (a) => !!(ttPixel(a) && ttProfile(a)) && ttFunds(a) !== 0;
   const emptyCard = `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
 
   async function loadBalance(a) {
@@ -26,9 +30,19 @@
     st.sites = error ? { error: error.message } : { rows: data || [] };
     if (S.page === "pixels") AM.draw();
   }
+  // TikTok balance and pixels are read when the connection is refreshed. Do it once each time Ads Manager opens, so the numbers are current.
+  const ttDone = new Set();
+  async function refreshTT() {
+    const cs = (AM.connections && AM.connections.tt) || [];
+    const todo = cs.filter((c) => !ttDone.has(c.id));
+    if (!todo.length) return;
+    todo.forEach((c) => ttDone.add(c.id));
+    try { await Promise.all(todo.map((c) => AM.ads("tiktok/refresh", { connection_id: c.id }))); await AM.loadAccounts(); AM.draw(); } catch (_) { /* keep the saved numbers */ }
+  }
   const prevOnPage = AM.onPage;
   AM.onPage = (p) => {
     if (prevOnPage) prevOnPage(p);
+    refreshTT();
     if (p === "accounts") AM.accounts.forEach(loadBalance);
     if (p === "pixels") loadSites();
   };
@@ -45,6 +59,11 @@
         bill = b && b.available != null ? `Prepaid · ${AM.money(b.available, a)}` : b && b.error ? "Could not read" : b && !b.loading ? (a.raw.billing_mode ? esc(a.raw.billing_mode) : "Card") : "Checking…";
         page = a.raw.fb_page_name ? esc(a.raw.fb_page_name) : "Not linked";
         pix = a.raw.meta_pixel_id ? "Dataset " + esc(a.raw.meta_pixel_id) : "Not linked";
+      } else if (a.p === "tt") {
+        const f = ttFunds(a), pr = ttProfile(a), px = ttPixel(a);
+        status = !pr || !px ? pill("warn", "Finish setup") : f === 0 ? pill("warn", "Add funds") : pill("ok", "Ready");
+        bill = f == null ? "Could not read" : f > 0 ? "Balance " + AM.money(f, a) : "No funds yet";
+        page = pr ? esc(pr.name) + " (profile)" : "Not found"; pix = px ? esc(px.name) : "None yet";
       } else {
         const hi = hardIssues(a);
         status = hi.length ? pill("warn", "Finish setup") : pill("ok", "Ready");
@@ -62,16 +81,29 @@
         <div><span class="t"><b>Public Profile</b><span>${esc((defProfile(a0) || {}).name || "None found for this account")}. Every Snap ad needs one.</span></span></div>
         <div><span class="t"><b>Snap Pixel</b><span>${px.length ? esc((defPixel(a0) || {}).name || "") + " tracks your website." : "No pixel yet. Create one in Snap Ads Manager, then press Refresh in Settings."}</span></span></div>
         <div><span class="t"><b>Time zone and currency</b><span>Set by Snapchat for this account: ${esc(a0.curName)} (${esc(a0.cur.trim())}).</span></span></div></div></section>`;
+    })() : a0 && a0.p === "tt" ? (() => {
+      const pr = ttProfile(a0), px = ttPixel(a0), ps = (a0.connection.profiles || []).filter((x) => x.org_id === a0.id);
+      return `<section class="card"><header><h2>Defaults for ${esc(a0.name)}</h2></header><div class="pad list">
+        <div><span class="t"><b>TikTok profile</b><span>${pr ? esc(pr.name) + (pr.username ? " (@" + esc(pr.username) + ")" : "") + ". Your ads run as this profile." : "None found for this account. Every TikTok ad needs one."}</span></span></div>
+        <div><span class="t"><b>TikTok pixel</b><span>${px ? esc(px.name) + (px.active ? " is receiving events." : " has not received any events yet.") : "No pixel yet. Create one in TikTok Ads Manager, then reopen this screen."}</span></span></div>
+        <div><span class="t"><b>Business Center</b><span>${a0.raw.org_name ? esc(a0.raw.org_name) : "Not linked"}${ps.length > 1 ? " · " + ps.length + " profiles available" : ""}</span></span></div>
+        <div><span class="t"><b>Time zone and currency</b><span>Set by TikTok for this account: ${esc(a0.raw.timezone || "")} ${esc(a0.curName)} (${esc(a0.cur.trim())}).</span></span></div></div></section>`;
     })() : a0 ? `<section class="card"><header><h2>Defaults for ${esc(a0.name)}</h2></header><div class="pad list">
         <div><span class="t"><b>Facebook Page</b><span>${esc(a0.raw.fb_page_name || "Not linked")}${a0.raw.ig_username ? " · Instagram @" + esc(a0.raw.ig_username) : ""}</span></span></div>
         <div><span class="t"><b>Dataset</b><span>${a0.raw.meta_pixel_id ? esc(a0.raw.meta_pixel_id) + " tracks your website." : "Not linked yet."}</span></span></div>
         <div><span class="t"><b>Time zone and currency</b><span>Set by Meta for this account: ${esc(a0.curName)} (${esc(a0.cur.trim())}).</span></span></div></div></section>` : "";
-    const billing = a0 ? (a0.p === "snap" ? `<section class="card"><header><h2>Billing</h2></header><div class="pad list">${hi.length ? hi.map((i) => `<div><span class="chk warn">${ic("warn")}</span><span class="t"><b>${esc(i.text)}</b></span></div>`).join("") : `<div><span class="chk ok">${ic("check")}</span><span class="t"><b>Billing looks ready</b><span>Charged by Snapchat in ${esc(a0.curName)}.</span></span></div>`}</div></section>`
+    const billing = a0 ? (a0.p === "tt" ? (() => {
+        const b = a0.raw.balance, f = ttFunds(a0);
+        const line = f == null ? [false, "Balance not available", "TikTok did not return the balance. Open Accounts again in a moment."]
+          : f > 0 ? [true, "Balance " + AM.money(f, a0), "Charged by TikTok in " + a0.curName + (b.latest_recharge_time ? ". Last top-up " + b.latest_recharge_time + "." : ".")]
+          : [false, "No funds on this account", "TikTok shows nothing until money is added. Add funds in TikTok Ads Manager under Billing."];
+        return `<section class="card"><header><h2>Billing</h2></header><div class="pad list"><div><span class="chk ${line[0] ? "ok" : "warn"}">${ic(line[0] ? "check" : "warn")}</span><span class="t"><b>${esc(line[1])}</b><span>${esc(line[2])}</span></span></div></div></section>`;
+      })() : a0.p === "snap" ? `<section class="card"><header><h2>Billing</h2></header><div class="pad list">${hi.length ? hi.map((i) => `<div><span class="chk warn">${ic("warn")}</span><span class="t"><b>${esc(i.text)}</b></span></div>`).join("") : `<div><span class="chk ok">${ic("check")}</span><span class="t"><b>Billing looks ready</b><span>Charged by Snapchat in ${esc(a0.curName)}.</span></span></div>`}</div></section>`
       : (() => { const b = st.bal.get(a0.id); return `<section class="card"><header><h2>Billing</h2></header><div class="pad list"><div><span class="chk ${b && b.error ? "warn" : "ok"}">${ic(b && b.error ? "warn" : "check")}</span><span class="t"><b>${b && b.available != null ? "Prepaid balance " + AM.money(b.available, a0) : b && b.error ? "Balance not available" : b && b.loading ? "Checking balance…" : "Billed to a card"}</b><span>${b && b.error ? esc(b.error) : "Read live from Meta."}</span></span></div></div></section>`; })()) : "";
     return `<div class="bar"><span class="sp"></span><a class="btn pri" href="${AM.DASH}" data-dash="1">${ic("plus")}Link an ad account</a></div>
     <div class="tw"><table class="ev" style="min-width:820px"><thead><tr><th>Ad account</th><th>Platform</th><th>Currency</th><th>Status</th><th>Billing</th><th>Page or profile</th><th>Pixel or dataset</th><th></th></tr></thead><tbody>
     ${AM.accounts.map(row).join("")}
-    <tr><td class="l"><span class="pd tt" style="display:inline-grid;vertical-align:middle;margin-right:8px">T</span><b>TikTok</b></td><td class="l">TikTok</td><td class="l">—</td><td class="l">${pill("mut", "Not connected")}</td><td class="l">—</td><td class="l">—</td><td class="l">—</td><td></td></tr></tbody></table></div>
+    ${AM.accounts.some((a) => a.p === "tt") ? "" : `<tr><td class="l"><span class="pd tt" style="display:inline-grid;vertical-align:middle;margin-right:8px">T</span><b>TikTok</b></td><td class="l">TikTok</td><td class="l">—</td><td class="l">${pill("mut", "Not connected")}</td><td class="l">—</td><td class="l">—</td><td class="l">—</td><td></td></tr>`}</tbody></table></div>
     <div class="two">${defaults}${billing}</div>`;
   };
 
@@ -91,7 +123,10 @@
     const sites = st.sites;
     const siteRows = !sites || sites.loading ? `<div><span class="t"><b>Loading your websites…</b></span></div>` : sites.error ? `<div><span class="t"><b>Could not load your websites</b><span>${esc(sites.error)}</span></span></div>` : !sites.rows.length ? `<div><span class="t"><b>No website yet</b><span>Build one in the Revora dashboard, then switch the pixel on here.</span></span></div>`
       : sites.rows.map((s) => { const on = !!(s.settings && s.settings.snap_pixel); return `<div><span class="t"><b>Snap pixel on ${esc(s.name)}</b><span>${esc(s.slug)}.revoracrm.app · one switch, no code. Sends page views and purchases to Snapchat.</span></span><button class="sw${on ? " on" : ""}" data-sitepix="${esc(s.id)}" aria-label="Snap pixel on ${esc(s.name)}"${pxIds.length && !st.busy.has(s.id) ? "" : " disabled"}></button></div>`; }).join("");
-    return `<div class="two">${metaCard}${snapCard}</div>
+    const tts = AM.accounts.filter((a) => a.p === "tt");
+    const ttCard = tts.length ? `<section class="card"><header><h2>TikTok pixels</h2></header><div class="pad"><table class="ev"><thead><tr><th>Pixel</th><th>Ad account</th><th>Events</th></tr></thead><tbody>${tts.flatMap((a) => (a.raw.pixels || []).map((p) => `<tr><td>${esc(p.name)}<br><small class="hint">${esc(p.code || "")}</small></td><td>${esc(a.name)}</td><td>${p.active ? pill("ok", "Receiving") : pill("mut", "No events yet")}</td></tr>`)).join("") || `<tr><td colspan="3">No pixel yet. Create one in TikTok Ads Manager, then reopen this screen.</td></tr>`}</tbody></table>
+      <p class="hint">Connecting this pixel to your website and orders is the next step. Until then TikTok cannot count purchases.</p></div></section>` : "";
+    return `<div class="two">${metaCard}${snapCard}${ttCard}</div>
     <section class="card"><header><h2>Your website</h2></header><div class="pad list">${siteRows}${capi}
       ${!pxIds.length && snaps.length ? `<div><span class="t"><b>You need a Snap pixel first</b><span>Create one in Snap Ads Manager, then press Refresh in Settings. The switches turn on after that.</span></span></div>` : ""}</div></section>`;
   };
@@ -103,6 +138,7 @@
     AM.accounts.filter((a) => a.p === "meta" && a.raw.fb_page_name).forEach((a) => rows.push(`<tr><td>${pd(a)}<b>${esc(a.raw.fb_page_name)}</b></td><td>Facebook Page</td><td>${a.raw.ig_username ? "@" + esc(a.raw.ig_username) : "—"}</td><td>${esc(a.name)}</td><td>${pill("ok", "Ready")}</td></tr>`));
     const seen = new Set();
     AM.accounts.filter((a) => a.p === "snap").forEach((a) => (a.connection.profiles || []).forEach((p) => { const k = a.id + p.id; if (seen.has(k)) return; seen.add(k); rows.push(`<tr><td>${pd(a)}<b>${esc(p.name)}</b></td><td>Snapchat Public Profile</td><td>—</td><td>${esc(a.name)}</td><td>${pill("ok", "Ready")}</td></tr>`); }));
+    AM.accounts.filter((a) => a.p === "tt").forEach((a) => ((a.connection.profiles || []).filter((p) => p.org_id === a.id)).forEach((p) => rows.push(`<tr><td>${pd(a)}<b>${esc(p.name)}</b></td><td>TikTok profile</td><td>${p.username ? "@" + esc(p.username) : "—"}</td><td>${esc(a.name)}</td><td>${pill("ok", "Ready")}</td></tr>`)));
     return `<div class="bar"><span class="sp"></span><a class="btn pri" href="${AM.DASH}" data-dash="1">${ic("plus")}Link a Page</a></div>
     <div class="tw"><table class="ev" style="min-width:640px"><thead><tr><th>Name</th><th>Type</th><th>Instagram</th><th>Used by</th><th>Status</th></tr></thead><tbody>${rows.join("") || `<tr><td colspan="5">No Page or profile found yet.</td></tr>`}</tbody></table></div>`;
   };
@@ -186,4 +222,19 @@
     AM.ads("snap/defaults", body).then(() => { c[field === "capi_mode" ? "capi_mode" : "default_ad_account_id"] = s.value; AM.toast("Saved."); }).catch((err) => AM.toast(err.message)).finally(() => { s.disabled = false; AM.draw(); });
     return true;
   });
+
+  // ---------- TikTok: setup check (results and launching come in the next steps) ----------
+  function ttPanel(a) {
+    const pr = ttProfile(a), px = ttPixel(a), f = ttFunds(a), b = a.raw.balance;
+    const item = (ok, t, sub, go) => `<div><span class="chk ${ok ? "ok" : "warn"}">${ic(ok ? "check" : "warn")}</span><span class="t"><b>${esc(t)}</b><span>${esc(sub)}</span></span>${go ? `<button class="btn sm" data-p="${go}">Open</button>` : ""}</div>`;
+    return `<section class="card" style="padding:22px"><h2 class="h3">${esc(a.name)} on TikTok</h2>
+      <p class="sub4" style="margin:6px 0 14px">This is what TikTok has ready for ${esc(a.name)}. Launching and results appear here next.</p>
+      <div class="list">
+        ${item(!!pr, pr ? "Profile: " + pr.name : "No TikTok profile found", pr ? "Your ads will run as this profile." : "Every TikTok ad needs a profile to run as.", "pages")}
+        ${item(!!px, px ? "Pixel: " + px.name : "No pixel yet", px ? (px.active ? "It is receiving events from your website." : "It has not received any events yet. Connecting it to your website is next.") : "Create one in TikTok Ads Manager, then reopen this screen.", "pixels")}
+        ${item(f != null && f > 0, f == null ? "Balance not available" : f > 0 ? "Balance " + AM.money(f, a) : "No funds on this account", f == null ? "TikTok did not return the balance just now." : f > 0 ? "Ads can run until it is used up." : "TikTok will not show ads until money is added in TikTok Ads Manager, Billing.", "accounts")}
+        ${item(String(a.raw.status).toUpperCase() === "ACTIVE", "Account " + (String(a.raw.status).toUpperCase() === "ACTIVE" ? "is active" : "is not active"), (a.raw.org_name ? a.raw.org_name + " · " : "") + a.curName + " (" + a.cur.trim() + ")", "")}
+      </div></section>`;
+  }
+  ["overview", "campaigns"].forEach((k) => { const f = AM.pages[k]; AM.pages[k] = function () { const a = AM.acct(); return a && a.p === "tt" ? ttPanel(a) : f ? f() : ""; }; });
 })();

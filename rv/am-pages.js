@@ -99,7 +99,7 @@
   }
   const key = () => (AM.acct() ? AM.acct().key : "") + "|" + S.range;
   async function ensure(force) {
-    const a = AM.acct(); if (!a || !["overview", "campaigns"].includes(S.page)) return;
+    const a = AM.acct(); if (!a || a.p === "tt" || !["overview", "campaigns"].includes(S.page)) return;
     const k = key(), cur = store.get(k);
     if (cur && !force && (cur.loading || (!cur.err && Date.now() - cur.at < 90000))) return;
     store.set(k, { ...(cur || {}), loading: true, err: null });
