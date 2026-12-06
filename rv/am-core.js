@@ -16,7 +16,7 @@
   const SYMBOL = { NGN: "₦", USD: "$", EUR: "€", GBP: "£", GHS: "GH₵", KES: "KSh ", ZAR: "R", CAD: "CA$", AUD: "A$" };
   const CUR_NAME = { NGN: "Naira", USD: "US dollar", EUR: "Euro", GBP: "Pound", GHS: "Cedi", KES: "Shilling", ZAR: "Rand", CAD: "Canadian dollar", AUD: "Australian dollar" };
 
-  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pixels", "pix", "Datasets & pixels", "Pixels"], ["pages", "page", "Pages", "Pages"], ["journeys", "path", "Journeys", "Journeys"], ["insights", "bars", "Page insights", "Insights"], ["rules", "stop", "Auto-pause rules", "Rules"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
+  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pixels", "pix", "Pages & datasets", "Datasets"], ["journeys", "path", "Journeys", "Journeys"], ["insights", "bars", "Page insights", "Insights"], ["rules", "stop", "Auto-pause rules", "Rules"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
   const TITLES = Object.fromEntries(NAV.map((n) => [n[0], n[2]]));
   const ICONS = {
     home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -83,6 +83,10 @@
       if (a.status && String(a.status).toUpperCase() !== "ACTIVE") continue;
       out.push({ key: "t:" + a.id, p: "tt", letter: "T", plat: "TikTok", id: a.id, conn: c.id, name: a.name || "TikTok ad account", ...AM.currencyInfo(a.currency || "NGN"), raw: a, connection: c });
     }
+    // The same ad account can sit on two logins (an older and a newer connection): show it once, keeping the one that has its pixels and profile read.
+    const best = new Map();
+    for (const a of out) { const o = best.get(a.key); if (!o || (!(o.raw.pixels || []).length && (a.raw.pixels || []).length)) best.set(a.key, a); }
+    for (let i = out.length - 1; i >= 0; i--) if (best.get(out[i].key) !== out[i]) out.splice(i, 1);
     AM.accounts = out;
     AM.connections = { snap: sn.data || [], tt: tk.data || [] };
     try { const k = localStorage.getItem("am_acct"); if (k && out.some((a) => a.key === k)) S.acct = k; } catch (_) { /* ignore */ }
@@ -127,6 +131,7 @@
   // Reads the address: which screen, and whether Create is open. Runs at start, on Back/Forward and on a pasted link.
   AM.route = () => {
     const parts = location.hash.replace(/^#[/]?/, "").split("/").filter(Boolean);
+    if (parts[0] === "pages") parts[0] = "pixels"; // Pages and datasets are one screen now
     const page = TITLES[parts[0]] ? parts[0] : null;
     if (page && page !== S.page) AM.go(page, true);
     else if (page) { /* same screen */ }

@@ -271,6 +271,8 @@
           <td class="act"><button type="button" class="sx-btn" data-sx="manage" data-id="${a.id}">${ready(a) ? "Change" : "Set up"}</button></td></tr>`).join("")}</tbody></table></div>`
       : `<div class="sx-empty"><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Add an ad account first, then choose its Page and dataset.</p></div>`}`;
     old.before(root);
+    const plat = document.createElement("div"); plat.dataset.sec = "pages"; plat.style.marginTop = "14px"; root.after(plat);
+    window.bvPlatPixPaint && window.bvPlatPixPaint(plat);
     popout(old, { button: "Share a Page as partner", title: "Facebook Pages", sub: "Share your Page with Revora's Business Manager, then link it to an ad account.", note: "<b>Connecting as a partner?</b> Share your Page with Revora, then link it here." });
     root.querySelectorAll('[data-sx="manage"]').forEach((b) => b.addEventListener("click", () => openDrawer(b.dataset.id)));
   }
