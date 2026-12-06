@@ -50,7 +50,7 @@ async function init() {
     const hp = new URLSearchParams(location.hash.replace(/^#/, ""));
     if (hp.get("h") || hp.get("go")) {
       window.bvAmGo = hp.get("go") || "";
-      if (hp.get("embed") === "view") { window.bvEmbedView = true; window.bvAmSec = hp.get("sec") || ""; document.documentElement.classList.add("bv-embed-view"); if (window.bvEmbedViewStart) window.bvEmbedViewStart(); }
+      if (hp.get("embed") === "view") { document.documentElement.setAttribute("data-theme", "light"); window.bvEmbedView = true; window.bvAmSec = hp.get("sec") || ""; document.documentElement.classList.add("bv-embed-view"); if (window.bvEmbedViewStart) window.bvEmbedViewStart(); }
       if (hp.get("embed") === "1") { window.bvEmbed = true; document.documentElement.classList.add("bv-embed"); if (window.bvEmbedStart) window.bvEmbedStart(); }
       const code = hp.get("h");
       history.replaceState(null, "", location.pathname + location.search);

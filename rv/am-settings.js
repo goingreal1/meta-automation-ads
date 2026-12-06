@@ -16,7 +16,7 @@
     const dash = AM.DASH || "https://dash.revoracrm.app/dashboard_new";
     let origin = "";
     try { origin = new URL(dash).origin; } catch (_) { /* keep empty */ }
-    let hash = "go=settings&sec=" + SEC[page] + "&embed=view";
+    let hash = "go=settings&sec=" + SEC[page] + "&embed=view&theme=light"; // Ads Manager is always white
     if (location.origin !== origin) { // another address has its own login: pass a one-time code so the frame opens signed in
       try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) hash = "h=" + encodeURIComponent(j.token_hash) + "&" + hash; } catch (_) { /* the frame shows the dashboard sign-in */ }
     }
