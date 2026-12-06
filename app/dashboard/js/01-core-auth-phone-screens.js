@@ -50,6 +50,7 @@ async function init() {
     const hp = new URLSearchParams(location.hash.replace(/^#/, ""));
     if (hp.get("h") || hp.get("go")) {
       window.bvAmGo = hp.get("go") || "";
+      if (hp.get("embed") === "1") { window.bvEmbed = true; document.documentElement.classList.add("bv-embed"); if (window.bvEmbedStart) window.bvEmbedStart(); }
       const code = hp.get("h");
       history.replaceState(null, "", location.pathname + location.search);
       if (code) {

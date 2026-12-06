@@ -381,6 +381,6 @@ init().then(() => {
   setInterval(chLoadInbox, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) chLoadInbox(); });
   // Ads Manager's "Create" button lands here: open Campaigns and straight into "Where do you want to launch?".
-  if (window.bvAmGo === "new" && typeof bvGoToTab === "function") { window.bvAmGo = ""; bvGoToTab("campaigns"); setTimeout(() => { if (window.bvOpenPlatformGate) window.bvOpenPlatformGate(); }, 400); }
+  if (window.bvAmGo === "new" && typeof bvGoToTab === "function") { window.bvAmGo = ""; if (!window.bvEmbed) bvGoToTab("campaigns"); setTimeout(() => { if (window.bvOpenPlatformGate) window.bvOpenPlatformGate(); }, 400); }
   if (window.bvPendingAi || location.hash === "#ai") { window.bvPendingAi = false; history.replaceState(null, "", location.pathname + location.search); toggleChat(true); }
 });

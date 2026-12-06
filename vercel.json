@@ -394,7 +394,18 @@
           "value": "ads-manager.revoracrm.app"
         }
       ],
-      "destination": "/ads-manager",
+      "destination": "https://dash.revoracrm.app/ads-manager",
+      "permanent": false
+    },
+    {
+      "source": "/ads-manager",
+      "has": [
+        {
+          "type": "host",
+          "value": "ads-manager.revoracrm.app"
+        }
+      ],
+      "destination": "https://dash.revoracrm.app/ads-manager",
       "permanent": false
     },
     {

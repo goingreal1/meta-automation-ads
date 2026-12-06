@@ -192,6 +192,8 @@ let activeTab = (() => { try { const h = location.hash.replace(/^#\/?/, "").spli
 // campaign builder) -- closes any open modal first since Settings needs to
 // actually be visible.
 function bvGoToTab(tab) {
+  // Journeys and Page insights live in Ads Manager now (not here): same tab, same sign-in.
+  if (tab === "journeys" || tab === "insights") { try { localStorage.setItem("am_page", tab); } catch (_) {} location.href = "/ads-manager"; return; }
   document.getElementById("bvBuilderOverlay")?.remove();
   activeTab = tab;
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));

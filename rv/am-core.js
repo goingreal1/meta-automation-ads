@@ -128,8 +128,32 @@
     }
     location.href = url;
   };
-  // Create: the campaign setup screen is the dashboard's ("Where do you want to launch?"). Same tab, no new window.
-  AM.create = () => AM.openDash("go=new");
+  // Create: shows the campaign setup (the dashboard's own screens) in a window on top of THIS page. It is a same-site frame with the setup opened at
+  // once (#go=new&embed=1), so there is no new tab and no dashboard around it. When the setup closes (Cancel, or after launching) the frame goes away.
+  AM.create = async () => {
+    if (document.getElementById("createFrame")) return;
+    const box = document.createElement("div");
+    box.id = "createFrame"; box.className = "create-frame";
+    box.innerHTML = '<div class="create-spin"><div class="skel" style="width:56px;height:56px;border-radius:50%"></div><p>Opening campaign setup…</p></div><button type="button" class="create-x" aria-label="Close">✕</button>';
+    document.body.appendChild(box);
+    const close = (refresh) => { window.removeEventListener("message", onMsg); box.remove(); if (refresh) AM.go(S.page); };
+    box.querySelector(".create-x").addEventListener("click", () => close(false));
+    const origin = new URL(DASH).origin;
+    const onMsg = (e) => {
+      if (e.origin !== origin || !e.data || e.data.revora !== "embed") return;
+      if (e.data.type === "ready") { const f = box.querySelector("iframe"); if (f) f.classList.add("on"); box.querySelector(".create-spin")?.remove(); box.querySelector(".create-x")?.remove(); }
+      else if (e.data.type === "closed") close(true);
+    };
+    window.addEventListener("message", onMsg);
+    let hash = "go=new&embed=1";
+    if (location.origin !== origin) { // another address has its own login: pass a one-time code so the frame opens signed in
+      try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) hash = "h=" + encodeURIComponent(j.token_hash) + "&" + hash; } catch (_) { /* the frame shows the dashboard sign-in */ }
+    }
+    if (!document.getElementById("createFrame")) return;
+    const f = document.createElement("iframe");
+    f.src = DASH + "#" + hash; f.title = "New campaign"; f.setAttribute("allow", "clipboard-write");
+    box.appendChild(f);
+  };
   AM.onClick = (fn) => AM.clickHandlers.push(fn);
   AM.onChange = (fn) => AM.changeHandlers.push(fn);
   document.addEventListener("click", (e) => {
