@@ -631,6 +631,7 @@
   function firePurchase(value, cur, eventId, name, qty) {
     var any = false;
     try { if (typeof global.fbq === "function") { global.fbq("track", "Purchase", { value: value, currency: cur, content_name: name, num_items: qty }, { eventID: eventId }); any = true; } } catch (e) {}
+    try { if (typeof global.snaptr === "function") { global.snaptr("track", "PURCHASE", { price: value, currency: cur, transaction_id: eventId, client_dedup_id: eventId, item_ids: [name], number_items: qty }); any = true; } } catch (e) {}
     try { if (global.ttq && typeof global.ttq.track === "function") { global.ttq.track("CompletePayment", { value: value, currency: cur, content_type: "product", content_name: name, quantity: qty }, { event_id: eventId }); any = true; } } catch (e) {}
     try { if (typeof global.gtag === "function") { global.gtag("event", "purchase", { transaction_id: eventId, value: value, currency: cur, items: [{ item_name: name, quantity: qty, price: value }] }); any = true; } } catch (e) {}
     try { if (global.dataLayer && typeof global.dataLayer.push === "function") { global.dataLayer.push({ event: "purchase", ecommerce: { transaction_id: eventId, value: value, currency: cur, items: [{ item_name: name, quantity: qty }] } }); any = true; } } catch (e) {}

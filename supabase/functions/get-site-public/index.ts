@@ -167,6 +167,12 @@ Deno.serve(async (req)=>{
     const { data: acct } = await supabase.from("ad_accounts").select("meta_pixel_id").eq("id", site.ad_account_id).maybeSingle();
     if (acct?.meta_pixel_id) pixelId = acct.meta_pixel_id;
   }
+  // Snapchat pixel for this site: only when the owner switched it on (Ads Manager > Datasets & pixels) and a Snap pixel is connected.
+  let snapPixelId = null;
+  if (site.settings?.snap_pixel === true) {
+    const { data: pc } = await supabase.from("platform_connections").select("default_pixel_id").eq("company_id", site.company_id).eq("platform", "snapchat").eq("status", "active").not("default_pixel_id", "is", null).limit(1).maybeSingle();
+    snapPixelId = pc?.default_pixel_id ?? null;
+  }
   // Tracking snippets that apply: all / this site / this page
   const { data: snips } = await supabase.from("tracking_snippets").select("id, code, location, scope, site_ids, page_ids").eq("company_id", site.company_id).eq("is_active", true);
   const snippets = (snips ?? []).filter((s)=>s.scope === "all" || s.scope === "sites" && (s.site_ids || []).includes(site.id) || s.scope === "pages" && (s.page_ids || []).includes(page.id)).map((s)=>({
@@ -233,6 +239,7 @@ Deno.serve(async (req)=>{
     page: pageOut,
     product,
     pixel_id: pixelId,
+    snap_pixel_id: snapPixelId,
     snippets,
     stamp
   }, 200, isOwner ? "no-store" : "public, max-age=30");

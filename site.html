@@ -158,6 +158,13 @@ html,body{margin:0;padding:0;background:#fff;}
       fbq("track", "PageView");
     }
 
+    // Built-in Snapchat pixel (only when switched on in Ads Manager; skipped if a pasted snippet already created snaptr)
+    if (d.snap_pixel_id && !preview && !window.snaptr && /^[0-9a-f-]{8,64}$/i.test(String(d.snap_pixel_id))) {
+      (function (e, t, n) { if (e.snaptr) return; var a = e.snaptr = function () { a.handleRequest ? a.handleRequest.apply(a, arguments) : a.queue.push(arguments); }; a.queue = []; var s = "script"; var r = t.createElement(s); r.async = !0; r.src = n; var u = t.getElementsByTagName(s)[0]; u.parentNode.insertBefore(r, u); })(window, document, "https://sc-static.net/scevent.min.js");
+      window.snaptr("init", d.snap_pixel_id, {});
+      window.snaptr("track", "PAGE_VIEW");
+    }
+
     if (seo.body_class) document.body.className = (document.body.className + " " + seo.body_class).trim();
     if (seo.body_style) document.body.style.cssText += ";" + seo.body_style;
     var root = document.getElementById("rv-root");
