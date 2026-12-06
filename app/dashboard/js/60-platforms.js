@@ -182,6 +182,15 @@
 
   // Snapchat and TikTok ad accounts with what each one uses, for Settings > Ad accounts and > Pages and datasets. An account that sits on two
   // logins is listed once. Each row: { plat, c (connection), a (ad account), profiles, profile, pixel, funds, configured, events, note }.
+  // How a TikTok ad account pays, from what TikTok reports: prepaid when it ever held a balance, card (postpaid) when it has spent without one.
+  // TikTok does not name the payment method, so when neither is true the answer is "unknown" and nothing is blocked either way.
+  window.bvTtBilling = function (a) {
+    const b = (a && a.balance) || {}, avail = b.available != null ? Number(b.available) : null;
+    const prepaid = Number(b.cash) > 0 || Number(b.grant) > 0 || !!b.first_recharge_time || !!b.latest_recharge_time || avail > 0;
+    if (prepaid) return { mode: "prepaid", balance: avail, empty: avail === 0 };
+    if (Number(a && a.spent_lifetime) > 0) return { mode: "card", balance: avail, empty: false };
+    return { mode: "unknown", balance: avail, empty: false };
+  };
   window.bvPlatConns = async () => ({ snap: await load(), tt: await loadTT() });
   window.bvPlatData = async function () {
     const [snaps, tts] = await Promise.all([load(), loadTT()]);
@@ -199,8 +208,9 @@
       const profs = (c.profiles || []).filter((p) => String(p.org_id) === String(a.id));
       const profile = profs.find((p) => p.id === c.default_profile_id) || profs[0] || null;
       const pixel = (a.pixels || []).find((x) => x.id === c.default_pixel_id) || (a.pixels || []).find((x) => x.active) || (a.pixels || [])[0] || null;
-      const funds = a.balance && a.balance.available != null ? Number(a.balance.available) : null;
-      rows.push({ plat: "tt", c, a, profiles: profs, profile, pixel, funds, configured: !!profile && !!pixel && funds > 0, events: pixel ? !!pixel.active : null, note: funds > 0 ? "" : "No funds yet" });
+      const funds = a.balance && a.balance.available != null ? Number(a.balance.available) : null, bill = window.bvTtBilling(a);
+      // Billing never blocks an ad account: it is ready once it has a profile and a pixel.
+      rows.push({ plat: "tt", c, a, profiles: profs, profile, pixel, funds, bill, configured: !!profile && !!pixel, events: pixel ? !!pixel.active : null, note: bill.empty ? "Prepaid balance is empty" : "" });
     }));
     return rows;
   };

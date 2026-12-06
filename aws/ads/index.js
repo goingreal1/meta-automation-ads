@@ -110,6 +110,12 @@ async function ttEnrich(token, accounts) {
       const row = ((await ttCall("GET", "/advertiser/balance/get/", token, { query: q })).advertiser_account_list || []).find((r) => String(r.advertiser_id) === a.id);
       if (row) a.balance = { available: Number(row.account_balance ?? 0), cash: Number(row.cash_balance ?? 0), frozen: Number(row.frozen_balance ?? 0), grant: Number(row.grant_balance ?? 0), first_recharge_time: row.first_recharge_time || null, latest_recharge_time: row.latest_recharge_time || null, approval: row.advertiser_status || null, read_at: new Date().toISOString() };
     } catch (e) { (a.read_errors = a.read_errors || {}).balance = String(e.message || e).slice(0, 160); }
+    // How this account pays: TikTok does not name the payment method in the API, so Revora reads the facts that show it. An account that has spent
+    // without ever holding a prepaid balance is on card (postpaid) billing. The balance never blocks ads: card accounts normally sit at zero.
+    try {
+      const d = await ttCall("GET", "/report/integrated/get/", token, { query: { advertiser_id: a.id, report_type: "BASIC", data_level: "AUCTION_ADVERTISER", dimensions: ["advertiser_id"], metrics: ["spend"], query_lifetime: true } });
+      a.spent_lifetime = Math.round((Number((((d.list || [])[0] || {}).metrics || {}).spend) || 0) * 100) / 100;
+    } catch (e) { (a.read_errors = a.read_errors || {}).spend = String(e.message || e).slice(0, 160); }
   }
   return profiles;
 }
@@ -1163,10 +1169,13 @@ const routes = {
       const d = await ttCall("GET", "/report/integrated/get/", token, { query: { advertiser_id, report_type: "BASIC", data_level: "AUCTION_ADVERTISER", dimensions: ["stat_time_day"], start_date: dstart, end_date: end, page_size: 100, metrics: ["spend", "reach", "complete_payment", "total_landing_page_view"] } });
       daily = (d.list || []).map((r) => { const m = r.metrics || {}, sp = Number(m.spend) || 0; return { day: String((r.dimensions || {}).stat_time_day || "").slice(0, 10), spend: r2(sp), results: Number(m.complete_payment) || 0, reach: Number(m.reach) || 0, page_views: Number(m.total_landing_page_view) || 0, roas: 0 }; }).sort((x, y) => (x.day < y.day ? -1 : 1));
     } catch (_) { daily = []; }
-    const funds = acct.balance && Number(acct.balance.available) === 0;
+    // Only a prepaid account with an empty balance is worth a warning. Card accounts show zero while ads run normally.
+    const bal0 = acct.balance || {};
+    const prepaid = Number(bal0.cash) > 0 || Number(bal0.grant) > 0 || !!bal0.first_recharge_time || !!bal0.latest_recharge_time;
+    const funds = prepaid && Number(bal0.available) === 0;
     const anySpend = campRows.some((r) => r.spend > 0);
     const body = { ok: true, range, currency: acct.currency, timezone: tz, account: { id: acct.id, name: acct.name }, campaigns: campRows, adsets: groupRows, ads: adRows, daily,
-      ...(statsError ? { stats_error: statsError } : {}), note: !anySpend && range !== "lifetime" && campRows.length ? "No TikTok spend in this period. Pick Lifetime to see your older campaigns." + (funds ? " This account also has no money in it, so TikTok will not show ads until you add funds in TikTok Ads Manager (Billing)." : "") : funds ? "This TikTok account has no money in it, so TikTok will not show ads until you add funds in TikTok Ads Manager (Billing)." : "TikTok can take a few hours to report purchases. They count when TikTok can match them to an ad view or click." };
+      ...(statsError ? { stats_error: statsError } : {}), note: !anySpend && range !== "lifetime" && campRows.length ? "No TikTok spend in this period. Pick Lifetime to see your older campaigns." + (funds ? " This prepaid account has no balance left, so TikTok will not show ads until you top it up in TikTok Ads Manager (Billing)." : "") : funds ? "This prepaid TikTok account has no balance left, so TikTok will not show ads until you top it up in TikTok Ads Manager (Billing)." : "TikTok can take a few hours to report purchases. They count when TikTok can match them to an ad view or click." };
     statsCache.set(key, { at: Date.now(), body });
     return reply(200, body);
   },
