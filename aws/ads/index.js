@@ -1089,8 +1089,9 @@ const routes = {
       daily = (d.list || []).map((r) => { const m = r.metrics || {}, sp = Number(m.spend) || 0; return { day: String((r.dimensions || {}).stat_time_day || "").slice(0, 10), spend: r2(sp), results: Number(m.complete_payment) || 0, reach: Number(m.reach) || 0, page_views: Number(m.total_landing_page_view) || 0, roas: 0 }; }).sort((x, y) => (x.day < y.day ? -1 : 1));
     } catch (_) { daily = []; }
     const funds = acct.balance && Number(acct.balance.available) === 0;
+    const anySpend = campRows.some((r) => r.spend > 0);
     const body = { ok: true, range, currency: acct.currency, timezone: tz, account: { id: acct.id, name: acct.name }, campaigns: campRows, adsets: groupRows, ads: adRows, daily,
-      ...(statsError ? { stats_error: statsError } : {}), note: funds ? "This TikTok account has no money in it, so TikTok will not show ads until you add funds in TikTok Ads Manager (Billing)." : "TikTok can take a few hours to report purchases. They count when TikTok can match them to an ad view or click." };
+      ...(statsError ? { stats_error: statsError } : {}), note: !anySpend && range !== "lifetime" && campRows.length ? "No TikTok spend in this period. Pick Lifetime to see your older campaigns." + (funds ? " This account also has no money in it, so TikTok will not show ads until you add funds in TikTok Ads Manager (Billing)." : "") : funds ? "This TikTok account has no money in it, so TikTok will not show ads until you add funds in TikTok Ads Manager (Billing)." : "TikTok can take a few hours to report purchases. They count when TikTok can match them to an ad view or click." };
     statsCache.set(key, { at: Date.now(), body });
     return reply(200, body);
   },
@@ -1105,7 +1106,11 @@ const routes = {
     const status = String(b.status || "").toUpperCase();
     if (!lv || !["ACTIVE", "PAUSED"].includes(status) || !/^\d{5,25}$/.test(String(b.object_id || ""))) return reply(400, { error: "Say which item to switch, and whether to turn it on or off." });
     const token = await ttTokenFor(c.id);
-    await ttCall("POST", lv[0], token, { body: { advertiser_id: acct.id, [lv[1]]: [String(b.object_id)], operation_status: status === "ACTIVE" ? "ENABLE" : "DISABLE" } });
+    try { await ttCall("POST", lv[0], token, { body: { advertiser_id: acct.id, [lv[1]]: [String(b.object_id)], operation_status: status === "ACTIVE" ? "ENABLE" : "DISABLE" } }); }
+    catch (e) {
+      if (/Smart\+/i.test(String(e.message))) return reply(400, { error: "TikTok does not let you switch a single ad inside a Smart+ campaign. Switch the whole campaign or its ad group instead." });
+      throw e;
+    }
     statsCache.clear();
     return reply(200, { ok: true, status });
   },
