@@ -68,9 +68,10 @@
 
   // ---------- accounts (Meta from ad_accounts, Snapchat from platform_connections) ----------
   async function loadAccounts() {
-    const [m, sn] = await Promise.all([
+    const [m, sn, tk] = await Promise.all([
       sb.from("ad_accounts").select("id,nickname,status,meta_ad_account_id,fb_page_name,fb_page_id,ig_username,billing_mode,meta_pixel_id").eq("status", "active").order("nickname"),
       sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,capi_mode,capi_last_event_at,capi_sent_count").eq("platform", "snapchat").eq("status", "active"),
+      sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,last_synced_at").eq("platform", "tiktok").eq("status", "active"),
     ]);
     const out = [];
     for (const x of m.data || []) out.push({ key: "m:" + x.id, p: "meta", letter: "f", plat: "Meta", id: x.id, name: x.nickname || x.meta_ad_account_id || "Meta ad account", ...AM.currencyInfo("NGN"), raw: x });
@@ -78,8 +79,12 @@
       if (a.status && String(a.status).toUpperCase() !== "ACTIVE") continue;
       out.push({ key: "s:" + a.id, p: "snap", letter: "S", plat: "Snapchat", id: a.id, conn: c.id, name: a.name || "Snapchat ad account", ...AM.currencyInfo(a.currency || "USD"), raw: a, connection: c });
     }
+    for (const c of tk.data || []) for (const a of c.ad_accounts || []) {
+      if (a.status && String(a.status).toUpperCase() !== "ACTIVE") continue;
+      out.push({ key: "t:" + a.id, p: "tt", letter: "T", plat: "TikTok", id: a.id, conn: c.id, name: a.name || "TikTok ad account", ...AM.currencyInfo(a.currency || "NGN"), raw: a, connection: c });
+    }
     AM.accounts = out;
-    AM.connections = { snap: sn.data || [] };
+    AM.connections = { snap: sn.data || [], tt: tk.data || [] };
     try { const k = localStorage.getItem("am_acct"); if (k && out.some((a) => a.key === k)) S.acct = k; } catch (_) { /* ignore */ }
     if (!out.some((a) => a.key === S.acct)) S.acct = out[0]?.key || null;
   }
@@ -94,7 +99,7 @@
   }
   function drawTop() {
     const a = AM.acct();
-    const metas = AM.accounts.filter((x) => x.p === "meta"), snaps = AM.accounts.filter((x) => x.p === "snap");
+    const metas = AM.accounts.filter((x) => x.p === "meta"), snaps = AM.accounts.filter((x) => x.p === "snap"), tts = AM.accounts.filter((x) => x.p === "tt");
     const item = (x) => `<button data-a="${esc(x.key)}" class="${x.key === S.acct ? "sel" : ""}"><span class="pd ${x.p}">${x.letter}</span><span class="nm"><b>${esc(x.name)}</b><span>${esc(x.cur.trim())} ${esc(x.curName)}</span></span></button>`;
     const initial = esc((AM.user?.name || AM.user?.email || "R").trim().charAt(0).toUpperCase());
     $("#top").innerHTML = `<h1>${esc(TITLES[S.page])}</h1>
@@ -102,7 +107,7 @@
      ${S.menu ? `<div class="menu" role="listbox">
       ${metas.length ? `<h6>Meta</h6>${metas.map(item).join("")}` : ""}
       ${snaps.length ? `<h6>Snapchat</h6>${snaps.map(item).join("")}` : ""}
-      <h6>TikTok</h6><button class="dis" disabled><span class="pd tt">T</span><span class="nm"><b>Not connected</b><span>Opens when TikTok approves Revora</span></span></button>
+      <h6>TikTok</h6>${tts.length ? tts.map(item).join("") : `<button class="dis" disabled><span class="pd tt">T</span><span class="nm"><b>Not connected</b><span>Connect TikTok in the Revora dashboard</span></span></button>`}
       <h6>Link another</h6><a class="menu-link" href="${DASH}" data-dash="1">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
     <span class="sp"></span>
     <select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>

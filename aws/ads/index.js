@@ -84,23 +84,59 @@ async function ttReadAccounts(token) {
   return ids.map((id) => {
     const a = byId.get(id) || {}, named = list.find((x) => String(x.advertiser_id) === id) || {};
     const st = String(a.status || "");
-    return { id, name: a.name || named.advertiser_name || id, currency: a.currency || null, timezone: a.timezone || null, status: st === "STATUS_ENABLE" ? "ACTIVE" : st.replace(/^STATUS_/, "") || null, org_name: a.company || null };
+    return { id, name: a.name || named.advertiser_name || id, currency: a.currency || null, timezone: a.timezone || null, status: st === "STATUS_ENABLE" ? "ACTIVE" : st.replace(/^STATUS_/, "") || null, org_name: a.company || null, org_id: a.owner_bc_id ? String(a.owner_bc_id) : null };
   });
+}
+
+// What each ad account needs before an ad can run: its pixels, the TikTok profiles (identities) ads run as, and the balance. Every lookup is
+// separate, so one missing permission leaves that part empty and the rest still saves.
+async function ttEnrich(token, accounts) {
+  const profiles = [], seen = new Set();
+  for (const a of accounts) {
+    try {
+      const px = (await ttCall("GET", "/pixel/list/", token, { query: { advertiser_id: a.id, page_size: 50 } })).pixels || [];
+      a.pixels = px.map((x) => ({ id: String(x.pixel_id), name: x.pixel_name || String(x.pixel_id), code: x.pixel_code || null, active: x.activity_status !== "NO_RECENT_ACTIVITY", owned: !!(x.asset_ownership && x.asset_ownership.ownership_status) }));
+    } catch (_) { a.pixels = a.pixels || []; }
+    try {
+      const ids = (await ttCall("GET", "/identity/get/", token, { query: { advertiser_id: a.id, page_size: 50 } })).identity_list || [];
+      for (const x of ids) {
+        if (x.available_status && x.available_status !== "AVAILABLE") continue;
+        const key = a.id + ":" + x.identity_id; if (seen.has(key)) continue; seen.add(key);
+        profiles.push({ id: String(x.identity_id), name: x.display_name || x.username || String(x.identity_id), username: x.username || null, image: x.profile_image || null, type: x.identity_type || null, org_id: a.id, bc_id: x.identity_authorized_bc_id ? String(x.identity_authorized_bc_id) : null });
+      }
+    } catch (_) { /* no profile read: ads cannot launch until one shows up */ }
+    try {
+      const q = a.org_id ? { bc_id: a.org_id, advertiser_ids: [a.id] } : { advertiser_ids: [a.id] };
+      const row = ((await ttCall("GET", "/advertiser/balance/get/", token, { query: q })).advertiser_account_list || []).find((r) => String(r.advertiser_id) === a.id);
+      if (row) a.balance = { available: Number(row.account_balance ?? 0), cash: Number(row.cash_balance ?? 0), frozen: Number(row.frozen_balance ?? 0), grant: Number(row.grant_balance ?? 0), first_recharge_time: row.first_recharge_time || null, latest_recharge_time: row.latest_recharge_time || null, approval: row.advertiser_status || null, read_at: new Date().toISOString() };
+    } catch (_) { /* balance not readable: shown as unknown */ }
+  }
+  return profiles;
+}
+
+// Pick the account, profile and pixel to use when none is chosen: an active account that has a pixel and a profile comes first.
+function ttDefaults(conn, accounts, profiles) {
+  const score = (a) => (a.status === "ACTIVE" ? 4 : 0) + ((a.pixels || []).length ? 2 : 0) + (profiles.some((p) => p.org_id === a.id) ? 1 : 0);
+  const acct = accounts.find((a) => a.id === conn?.default_ad_account_id) || [...accounts].sort((x, y) => score(y) - score(x))[0] || null;
+  if (!acct) return { default_ad_account_id: null, default_profile_id: null, default_pixel_id: null };
+  const profile = profiles.find((p) => p.id === conn?.default_profile_id && p.org_id === acct.id) || profiles.find((p) => p.org_id === acct.id) || null;
+  const pixel = (acct.pixels || []).find((x) => x.id === conn?.default_pixel_id) || (acct.pixels || [])[0] || null;
+  return { default_ad_account_id: acct.id, default_profile_id: profile ? profile.id : null, default_pixel_id: pixel ? pixel.id : null };
 }
 
 async function ttSaveConnection(who, tokenJson) {
   const token = tokenJson.access_token;
   let me = {}; try { me = await ttCall("GET", "/user/info/", token); } catch (_) { /* scope not granted: fall back to the first ad account below */ }
   const adAccounts = await ttReadAccounts(token);
+  const profiles = await ttEnrich(token, adAccounts);
   const row = {
     company_id: who.companyId, platform: "tiktok", external_user_id: String(me.core_user_id || me.email || (adAccounts[0] && "adv-" + adAccounts[0].id) || "unknown"),
     external_user_name: me.display_name || me.email || (adAccounts[0] && adAccounts[0].name) || null, status: "active",
-    scopes: Array.isArray(tokenJson.scope) ? tokenJson.scope.join(",") : String(tokenJson.scope || ""), ad_accounts: adAccounts, profiles: [], connected_by: who.userId,
+    scopes: Array.isArray(tokenJson.scope) ? tokenJson.scope.join(",") : String(tokenJson.scope || ""), ad_accounts: adAccounts, profiles, connected_by: who.userId,
     last_synced_at: new Date().toISOString(), last_error: null,
   };
   let saved = (await rest("platform_connections?on_conflict=company_id,platform,external_user_id", { method: "POST", body: row, prefer: "resolution=merge-duplicates,return=representation" }))[0];
-  const first = adAccounts.find((a) => a.id === saved.default_ad_account_id) || adAccounts.find((a) => a.status === "ACTIVE") || adAccounts[0] || null;
-  saved = (await rest(`platform_connections?id=eq.${saved.id}`, { method: "PATCH", prefer: "return=representation", body: { default_ad_account_id: first ? first.id : null } }))[0] || saved;
+  saved = (await rest(`platform_connections?id=eq.${saved.id}`, { method: "PATCH", prefer: "return=representation", body: ttDefaults(saved, adAccounts, profiles) }))[0] || saved;
   await rest("platform_tokens?on_conflict=connection_id", {
     method: "POST", prefer: "resolution=merge-duplicates",
     body: { connection_id: saved.id, access_token: token, refresh_token: "", expires_at: null, updated_at: new Date().toISOString() },
@@ -976,9 +1012,10 @@ const routes = {
     const c = await ownConnection(who, b.connection_id, "tiktok");
     if (!c) return reply(404, { error: "Connection not found." });
     try {
-      const adAccounts = await ttReadAccounts(await ttTokenFor(c.id));
-      const keep = adAccounts.find((a) => a.id === c.default_ad_account_id) || adAccounts.find((a) => a.status === "ACTIVE") || adAccounts[0] || null;
-      const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ad_accounts: adAccounts, default_ad_account_id: keep ? keep.id : null, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
+      const token = await ttTokenFor(c.id);
+      const adAccounts = await ttReadAccounts(token);
+      const profiles = await ttEnrich(token, adAccounts);
+      const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ...ttDefaults(c, adAccounts, profiles), ad_accounts: adAccounts, profiles, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
       return reply(200, { connection: upd });
     } catch (e) {
       await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { status: "error", last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
