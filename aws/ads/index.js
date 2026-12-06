@@ -61,7 +61,7 @@ async function ttCall(method, path, token, { query, body } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.code !== 0) throw new Error(`TikTok ${j.code ?? r.status}: ${j.message || "request failed"}`.slice(0, 250));
+  if (!r.ok || j.code !== 0) throw new Error(`TikTok ${j.code ?? r.status} (${path}): ${j.message || "request failed"}`.slice(0, 250));
   return j.data || {};
 }
 
@@ -74,7 +74,8 @@ async function ttTokenFor(connectionId) {
 
 // The ad accounts (advertisers) the person approved for Revora, with currency and time zone.
 async function ttReadAccounts(token) {
-  const list = (await ttCall("GET", "/oauth2/advertiser/get/", null, { query: { app_id: TT_ID, secret: TT_SECRET, access_token: token } })).list || [];
+  // TikTok reads the login from the Access-Token header on most calls and from the address on this one: send it both ways.
+  const list = (await ttCall("GET", "/oauth2/advertiser/get/", token, { query: { app_id: TT_ID, secret: TT_SECRET, access_token: token } })).list || [];
   const ids = list.map((x) => String(x.advertiser_id)).filter(Boolean);
   if (!ids.length) return [];
   const info = (await ttCall("GET", "/advertiser/info/", token, { query: { advertiser_ids: ids.slice(0, 100), fields: ["name", "currency", "timezone", "status", "company", "balance"] } })).list || [];
