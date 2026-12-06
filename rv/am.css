@@ -451,3 +451,10 @@ table.t5{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;fon
 .t5 th.n{z-index:4}
 .page[data-pg="campaigns"]{background:#fafbfc;min-height:calc(100vh - 80px)}
 @media(max-width:860px){.page[data-pg="campaigns"]{padding:14px 16px 90px}.bar4 .srch{flex:1 1 100%;min-width:0}.bar4 .pre{flex:1 1 100%}.bar4 .seg5{width:100%}.bar4 .seg5 button{flex:1}}
+/* the table card runs down to the bottom of the screen; the Total row and footer sit at its foot */
+.page[data-pg="campaigns"]{flex:1 0 auto;padding-bottom:24px}
+.page[data-pg="campaigns"] .cp-card{flex:1 1 auto;display:flex;flex-direction:column;min-height:360px}
+.cp-card .tw5{flex:1 1 auto}
+.cp-card table.t5{height:100%}
+.t5 tr.fill td{padding:0;height:100%;border-bottom:0;background:#fff}
+@media(max-width:860px){.page[data-pg="campaigns"]{padding-bottom:90px}}
