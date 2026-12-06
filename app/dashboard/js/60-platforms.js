@@ -45,9 +45,7 @@
         <div style="min-width:220px;flex:1">
           <b>${esc(c.external_user_name || "Snapchat user")}</b>
           <small>${c.status === "active" ? "Connected" : "Needs attention: " + esc(c.last_error || "reconnect")}</small>
-          ${accts.length ? accts.map((a) => `<small>${esc(a.name)} · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>${billingHtml(a)}`).join("")
-            : "<small>No ad accounts found on this Snapchat login. Create one in Snap Ads Manager, then press Refresh.</small>"}
-          ${accts.length && !profiles.length ? "<small style=\"color:#b45309\">No Snapchat Public Profile found. Snapchat needs one on every ad. Create it in Snapchat, then press Refresh.</small>" : ""}
+          <small>${accts.length ? accts.length + (accts.length === 1 ? " ad account is" : " ad accounts are") + " listed under Your ad accounts below." : "No ad accounts found on this Snapchat login. Create one in Snap Ads Manager, then press Refresh."}</small>
         </div>
         <div style="display:flex;gap:8px">
           <button type="button" class="sx-btn" data-snap="refresh" data-id="${esc(c.id)}">Refresh</button>
@@ -133,19 +131,13 @@
       const all = c.ad_accounts || [];
       const accts = all.filter((a) => !seen.has(String(a.id)));
       accts.forEach((a) => seen.add(String(a.id)));
-      const line = (a) => {
-        const px = (a.pixels || []).find((x) => x.active) || (a.pixels || [])[0], pr = (c.profiles || []).find((x) => String(x.org_id) === String(a.id));
-        const bal = a.balance && a.balance.available != null ? Number(a.balance.available).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + esc(a.currency || "") : "";
-        return `<small><b>${esc(a.name)}</b> · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>
-          <small>Profile: ${pr ? esc(pr.name) : "none found"} · Pixel: ${px ? esc(px.name) + (px.active ? "" : " (no events yet)") : "none yet"} · Balance: ${bal || "not available"}</small>`;
-      };
       return `<div class="sx-found-row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div style="min-width:220px;flex:1">
           <b>${esc(c.external_user_name || "TikTok user")}</b>
           <small>${c.status === "active" ? "Connected" : "Needs attention: " + esc(c.last_error || "reconnect")}</small>
-          ${accts.length ? accts.map(line).join("")
-            : all.length ? "<small>Same ad accounts as the newer login above. You can disconnect this older one.</small>"
-            : "<small>No ad accounts found on this TikTok login. Create one in TikTok Ads Manager, then press Refresh.</small>"}
+          <small>${accts.length ? accts.length + (accts.length === 1 ? " ad account is" : " ad accounts are") + " listed under Your ad accounts below."
+            : all.length ? "Same ad accounts as the newer login above. You can disconnect this older one."
+            : "No ad accounts found on this TikTok login. Create one in TikTok Ads Manager, then press Refresh."}</small>
         </div>
         <div style="display:flex;gap:8px">
           <button type="button" class="sx-btn" data-tt="refresh" data-id="${esc(c.id)}">Refresh</button>
@@ -177,6 +169,32 @@
       paintTT(host);
     }));
   }
+  // Settings > Ad accounts: the Snapchat and TikTok ad accounts as table rows, under the Meta ones (same columns). An account that sits on two
+  // logins is listed once. Returns { html, count, ready }.
+  window.bvPlatAcctRows = async function () {
+    const [snaps, tts] = await Promise.all([load(), loadTT()]);
+    const seen = new Set(); let html = "", count = 0, ok = 0;
+    const row = (plat, a, name, sub, page, pixel, state, note) => {
+      if (seen.has(plat + a.id)) return; seen.add(plat + a.id); count++; if (state) ok++;
+      html += `<tr data-plat="${plat}"><td><div class="sx-who"><span class="sx-avatar">${esc((a.name || plat).replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 2).toUpperCase() || plat[0])}</span><div><b>${esc(name)}</b><small>${plat} · ${esc(sub)}</small></div></div></td>
+        <td>${page ? `<span class="sx-val">${esc(page)}</span>` : '<span class="sx-todo">No profile found</span>'}</td>
+        <td>${pixel ? `<span class="sx-val">${esc(pixel)}</span>` : '<span class="sx-todo">No pixel yet</span>'}</td>
+        <td class="num">${note ? esc(note) : ""}</td>
+        <td>${state ? '<span class="sx-pill ok">Ready</span>' : '<span class="sx-pill todo">Needs setup</span>'}</td><td class="act"></td></tr>`;
+    };
+    snaps.forEach((c) => (c.ad_accounts || []).forEach((a) => {
+      const pr = (c.profiles || [])[0], px = (a.pixels || [])[0] || ((c.default_pixel_id && (a.pixels || [])) ? null : null);
+      const bad = ((a.billing && a.billing.issues) || []).length;
+      row("Snapchat", a, a.name || "Snapchat ad account", (a.currency || "") + " " + (a.status || ""), pr && pr.name, px && (px.name || px.id), !!pr && !bad && String(a.status || "ACTIVE").toUpperCase() === "ACTIVE", bad ? "Billing needs attention" : "");
+    }));
+    tts.forEach((c) => (c.ad_accounts || []).forEach((a) => {
+      const pr = (c.profiles || []).find((x) => String(x.org_id) === String(a.id)), px = (a.pixels || []).find((x) => x.active) || (a.pixels || [])[0];
+      const bal = a.balance && a.balance.available != null ? Number(a.balance.available).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + (a.currency || "") : "";
+      row("TikTok", a, a.name || "TikTok ad account", (a.currency || "") + " " + (a.status || ""), pr && pr.name, px && px.name, !!pr && !!px && Number(a.balance && a.balance.available) > 0, bal || "No funds yet");
+    }));
+    return { html, count, ready: ok };
+  };
+
   // Pages and datasets: the Snapchat and TikTok pixels, next to the Meta datasets (what each ad account counts orders with).
   window.bvPlatPixPaint = async function (host) {
     if (!host) return;
