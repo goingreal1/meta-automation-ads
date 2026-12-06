@@ -126,6 +126,8 @@ async function snapSend(method, url, token, key, body) {
 }
 
 const SUPA_HOST = new URL(SUPA).host;
+// Snapchat rejects emoji (and most symbols) in a brand name, and profile names often have them.
+const cleanBrand = (v) => String(v || "").replace(/[^\p{L}\p{N} &'.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 32);
 // Only pictures and videos we stored ourselves are sent to Snapchat.
 async function fetchMedia(mediaUrl, allowData) {
   // Only for AWS-signed direct invokes (the build machine's backend tests): a picture passed inline as data:image/...;base64,...
@@ -280,8 +282,9 @@ const routes = {
 
     const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, status: "created" };
     const made = { ads: [] };
+    let token = null;
     try {
-      const token = await accessTokenFor(c.id);
+      token = await accessTokenFor(c.id);
       const files = [];
       for (const x of ads) files.push(await fetchMedia(x.media_url, who.internal === true)); // check every file before anything is created on Snapchat
       made.campaign = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/campaigns`, token, "campaigns", { campaigns: [{
@@ -297,7 +300,7 @@ const routes = {
         const x = ads[i];
         const mediaId = await uploadSnapMedia(token, acct.id, files[i], x.name + " media");
         const creativeId = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/creatives`, token, "creatives", { creatives: [{
-          ad_account_id: acct.id, name: x.name + " creative", type: "WEB_VIEW", headline: x.headline, brand_name: String(b.brand_name || profile.name || "").slice(0, 32) || undefined,
+          ad_account_id: acct.id, name: x.name + " creative", type: "WEB_VIEW", headline: x.headline, brand_name: cleanBrand(b.brand_name) || cleanBrand(profile.name) || undefined,
           call_to_action: cta, top_snap_media_id: mediaId, shareable: true, profile_properties: { profile_id: profile.id },
           web_view_properties: { url: url.href, allow_snap_javascript_sdk: false, use_immersive_mode: false, deep_link_urls: [], block_preload: true },
         }] })).id;
@@ -309,10 +312,32 @@ const routes = {
       const saved = (await rest("platform_campaigns", { method: "POST", prefer: "return=representation", body: { ...row, status: status === "ACTIVE" ? "active" : "paused", external_campaign_id: made.campaign, external_adsquad_id: made.adsquad, external_creative_id: made.ads[0]?.creative || null, external_ad_id: made.ads[0]?.ad || null } }))[0];
       return reply(200, { ok: true, id: saved.id, status: saved.status, currency: acct.currency, ids: made });
     } catch (e) {
-      const msg = String(e.message || e).slice(0, 300);
+      let msg = String(e.message || e).slice(0, 300);
+      if (/ineligible for PIXEL_/.test(msg)) msg = "Snapchat will not optimise for this goal yet: the pixel has not recorded enough of that event. Launch a Traffic campaign first, or wait until the pixel has recorded real sales or sign-ups.";
+      // All or nothing: take back what this attempt already created, so no empty campaign is left in the ad account.
+      let removed = false;
+      if (made.campaign && token) {
+        try { const d = await fetch(`${ADS_API}/campaigns/${made.campaign}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }); removed = d.ok; } catch (_) { /* best effort */ }
+      }
+      if (removed) { made.removed = true; }
       await rest("platform_campaigns", { method: "POST", body: { ...row, status: "failed", error: msg, external_campaign_id: made.campaign || null, external_adsquad_id: made.adsquad || null, external_creative_id: made.ads[0]?.creative || null } }).catch(() => {});
       return reply(502, { error: msg, created: made });
     }
+  },
+
+  // Signed direct invokes only (the build machine): delete test campaigns by id.
+  async "/snap/cleanup"(who, b) {
+    if (who.internal !== true) return reply(403, { error: "Not allowed." });
+    const c = await ownConnection(who, b.connection_id);
+    if (!c) return reply(404, { error: "Connection not found." });
+    const token = await accessTokenFor(c.id);
+    const out = [];
+    for (const id of (Array.isArray(b.campaign_ids) ? b.campaign_ids : []).slice(0, 20)) {
+      if (!/^[0-9a-f-]{36}$/i.test(String(id))) { out.push({ id, ok: false }); continue; }
+      const d = await fetch(`${ADS_API}/campaigns/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      out.push({ id, ok: d.ok, status: d.status });
+    }
+    return reply(200, { ok: true, results: out });
   },
 
   async "/snap/disconnect"(who, b) {
@@ -326,7 +351,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
