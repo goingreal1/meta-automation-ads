@@ -1041,7 +1041,7 @@ async function siteBase(p) {
   const { data: doms } = await admin.from("site_domains").select("hostname, site_id").eq("company_id", p.company_id).eq("status", "active");
   const d = (doms ?? []).find((x)=>x.site_id === site.id) ?? (doms ?? [])[0];
   if (d) return `https://${d.hostname}${d.site_id === site.id ? "" : `/s/${site.slug}`}`;
-  return `https://revora-sites.vercel.app/s/${site.slug}`;
+  return `https://sites.revoracrm.app/s/${site.slug}`;
 }
 async function sendTourEmail(p, prop, row, name, email, date, time) {
   if (!RESEND_API_KEY || !RESEND_FROM) {
