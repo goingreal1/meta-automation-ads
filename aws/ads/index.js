@@ -17,6 +17,7 @@
 //   /snap/manager     { connection_id, ad_account_id, range } -> { campaigns, adsets, ads, daily }   every campaign, ad squad and ad in the ad account, Meta-shaped numbers (Ads Manager)
 //   /snap/status      { connection_id, ad_account_id, level, object_id, status } -> { ok }   switch a campaign, ad squad (ad set) or ad on or off
 //   /tiktok/start | /tiktok/callback { auth_code, state } | /tiktok/refresh | /tiktok/disconnect   same shape as the Snapchat connect routes
+//   /tiktok/inspect   { connection_id }            -> read-only check of what TikTok lets Revora use per ad account (build machine only)
 //   /snap/stats       { range, campaign_id? }      -> { campaigns: [...], totals }   spend, reach and results from Snapchat, per campaign made in Revora
 //
 // Secrets (Lambda environment, set by CloudFormation from GitHub secrets): SNAPCHAT_CLIENT_ID, SNAPCHAT_CLIENT_SECRET, SUPABASE_SERVICE_ROLE_KEY.
@@ -985,6 +986,46 @@ const routes = {
     }
   },
 
+  // Read-only check of what the saved TikTok login can reach, per ad account: details and balance, pixels, identities (the page a TikTok ad runs as),
+  // campaigns, last 7 days of results, media library, audiences and the Business Center assets. Nothing is created or changed.
+  // Each lookup reports its own answer from TikTok, so one missing permission shows up clearly. Never returns tokens.
+  async "/tiktok/inspect"(who, b) {
+    const c = await ownConnection(who, b.connection_id, "tiktok");
+    if (!c) return reply(404, { error: "Connection not found." });
+    const token = await ttTokenFor(c.id);
+    const shape = (d) => { const j = JSON.stringify(d); return { keys: Object.keys(d || {}), sample: j.length > 700 ? j.slice(0, 700) + "…" : j }; };
+    const probe = async (path, query) => { try { return { ok: true, ...shape(await ttCall("GET", path, token, { query })) }; } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 220) }; } };
+    const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const out = [];
+    for (const a of c.ad_accounts || []) {
+      const advertiser_id = a.id;
+      const infoQuery = { advertiser_ids: [advertiser_id], fields: ["advertiser_id", "name", "status", "currency", "timezone", "balance", "role", "company", "industry", "owner_bc_id", "rejection_reason", "create_time", "advertiser_account_type"] };
+      const info = await probe("/advertiser/info/", infoQuery);
+      let bcId = ""; try { bcId = String(((await ttCall("GET", "/advertiser/info/", token, { query: infoQuery })).list || [])[0]?.owner_bc_id || ""); } catch (_) { /* no business center on this ad account */ }
+      out.push({
+        id: advertiser_id, name: a.name, currency: a.currency, info, owner_bc_id: bcId || null,
+        balance: await probe("/advertiser/balance/get/", bcId ? { bc_id: bcId, advertiser_ids: [advertiser_id] } : { advertiser_ids: [advertiser_id] }),
+        pixels: await probe("/pixel/list/", { advertiser_id, page_size: 20 }),
+        identities: await probe("/identity/get/", { advertiser_id, page_size: 20 }),
+        campaigns: await probe("/campaign/get/", { advertiser_id, page_size: 10, fields: ["campaign_id", "campaign_name", "objective_type", "operation_status", "budget"] }),
+        results_7d: await probe("/report/integrated/get/", { advertiser_id, report_type: "BASIC", data_level: "AUCTION_ADVERTISER", dimensions: ["advertiser_id"], metrics: ["spend", "impressions", "clicks", "conversion", "cost_per_conversion"], start_date: day(7), end_date: day(0) }),
+        videos: await probe("/file/video/ad/search/", { advertiser_id, page_size: 5 }),
+        images: await probe("/file/image/ad/search/", { advertiser_id, page_size: 5 }),
+        audiences: await probe("/dmp/custom_audience/list/", { advertiser_id, page_size: 5 }),
+        regions: await probe("/tool/region/", { advertiser_id, placement_type: "PLACEMENT_TYPE_NORMAL", objective_type: "WEB_CONVERSIONS", level_range: "TO_COUNTRY" }),
+      });
+    }
+    const bcs = await probe("/bc/get/", {});
+    const bcAssets = [];
+    for (const x of out) if (x.owner_bc_id && !bcAssets.some((y) => y.bc_id === x.owner_bc_id)) {
+      bcAssets.push({ bc_id: x.owner_bc_id,
+        advertisers: await probe("/bc/asset/get/", { bc_id: x.owner_bc_id, asset_type: "ADVERTISER", page_size: 20 }),
+        pixels: await probe("/bc/asset/get/", { bc_id: x.owner_bc_id, asset_type: "PIXEL", page_size: 20 }),
+        members: await probe("/bc/member/get/", { bc_id: x.owner_bc_id, page_size: 10 }) });
+    }
+    return reply(200, { ok: true, scopes: c.scopes, accounts: out, business_centers: bcs, bc_assets: bcAssets });
+  },
+
   async "/tiktok/disconnect"(who, b) {
     const c = await ownConnection(who, b.connection_id, "tiktok");
     if (!c) return reply(404, { error: "Connection not found." });
@@ -1005,7 +1046,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
