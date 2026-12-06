@@ -30,6 +30,9 @@ const BC_LIMITED_CATEGORIES = ["FINANCIAL_PRODUCTS_SERVICES", "EMPLOYMENT", "HOU
 const BC_BUDGETS = [["abo", "ABO: budget on each ad set"], ["cbo", "CBO: one budget for the campaign"], ["shared", "ABO with sharing: Meta may move budget between ad sets"]];
 const BC_CTAS = [["SHOP_NOW", "Shop now"], ["LEARN_MORE", "Learn more"], ["ORDER_NOW", "Order now"]];
 
+// Where this campaign runs: ["meta"], ["snapchat"], or both. Chosen on the "Where do you want to launch?" screen (61-campaign-platforms.js).
+const bcMeta = () => !CB || (CB.platforms || ["meta"]).includes("meta");
+const bcSnapOn = () => !!CB && (CB.platforms || []).includes("snapchat");
 const bcWord = () => (BC_GOALS.find((g) => g.value === CB?.objective) || BC_GOALS[4]).word;
 const bcDest = () => CB?.destination || "whatsapp";
 const bcIsWa = () => bcDest() === "whatsapp";
@@ -226,6 +229,7 @@ function bcAllowedDests() { return BC_DESTS_BY_GOAL[CB.objective] || BC_DESTS_BY
 function bcSetObjective(value) {
   CB.objective = value;
   if (!bcAllowedDests().includes(CB.destination)) CB.destination = bcAllowedDests()[0];
+  if (!bcMeta()) CB.destination = "website"; // Snapchat sends people to a website
 }
 // picking a product fills what is still empty: where customers go, and the ad words saved on the product
 function bcSetProduct(id) {
@@ -233,6 +237,7 @@ function bcSetProduct(id) {
   const p = bcProduct(); if (!p) return;
   const wanted = p.destination_type === "whatsapp" ? "whatsapp" : "website";
   if (bcAllowedDests().includes(wanted)) CB.destination = wanted;
+  if (!bcMeta()) CB.destination = "website";
   if (!CB.whatsappNumber && p.whatsapp_number) CB.whatsappNumber = p.whatsapp_number;
   if (!CB.landingUrl && p.landing_page_url) CB.landingUrl = p.landing_page_url;
   for (const ad of CB.ads) {
@@ -253,25 +258,33 @@ async function bcLoadProducts() {
 }
 
 // ── open and close ──
-function bvOpenObjectiveGateModal() {
+// "+ New campaign" opens the platform screen first; choosing where to launch brings up the objective screen below.
+let BC_GATE = { platforms: ["meta"] };
+function bvOpenObjectiveGateModal(platforms) {
+  if (!platforms) { if (window.bvOpenPlatformGate) return window.bvOpenPlatformGate(); platforms = ["meta"]; }
+  document.getElementById("bvObjectiveGateOverlay")?.remove();
+  BC_GATE = { platforms };
+  const snap = platforms.includes("snapchat"), meta = platforms.includes("meta");
+  const goals = snap ? BC_GOALS.filter((g) => ["OUTCOME_TRAFFIC", "OUTCOME_SALES", "OUTCOME_LEADS"].includes(g.value)) : BC_GOALS;
+  const where = platforms.length > 1 ? "every platform you chose" : snap ? "Snapchat" : "Meta";
   const overlay = document.createElement("div");
   overlay.id = "bvObjectiveGateOverlay";
   overlay.className = "bv-overlay";
   overlay.innerHTML = `<div class="bv-modal" style="max-width:480px;">
     <button class="bv-modal-close" onclick="this.closest('.bv-overlay').remove()">✕</button>
     <div class="ph-title" style="margin-bottom:4px;">Create new campaign</div>
-    <div style="font-size:11.5px;color:var(--muted);margin-bottom:16px;">Choose a campaign objective: the goal you want Meta to deliver.</div>
-    <div>${BC_GOALS.map((g) => `<label class="bv-objective-opt"><input type="radio" name="gateObjective" value="${g.value}" onchange="document.getElementById('gateContinueBtn').disabled=false"><span class="bv-objective-ico">${g.icon}</span><span><div style="font-weight:600;font-size:13px;">${g.word}</div><div style="font-size:11px;color:var(--muted);">${g.desc}</div></span></label>`).join("")}</div>
-    <div style="display:flex;gap:10px;margin-top:18px;"><button type="button" class="btn btn-g" style="flex:1;" onclick="this.closest('.bv-overlay').remove()">Cancel</button><button type="button" class="btn btn-a" style="flex:1;" id="gateContinueBtn" disabled onclick="bcConfirmGoal()">Continue</button></div></div>`;
+    <div style="font-size:11.5px;color:var(--muted);margin-bottom:16px;">Choose a campaign objective: the goal you want ${where} to deliver.${snap ? " Snapchat runs Traffic, Sales and Leads for now." : ""}</div>
+    <div>${goals.map((g) => `<label class="bv-objective-opt"><input type="radio" name="gateObjective" value="${g.value}" onchange="document.getElementById('gateContinueBtn').disabled=false"><span class="bv-objective-ico">${g.icon}</span><span><div style="font-weight:600;font-size:13px;">${g.word}</div><div style="font-size:11px;color:var(--muted);">${g.desc}</div></span></label>`).join("")}</div>
+    <div style="display:flex;gap:10px;margin-top:18px;"><button type="button" class="btn btn-g" style="flex:1;" onclick="${window.bvOpenPlatformGate ? "bvOpenPlatformGate()" : "this.closest('.bv-overlay').remove()"}">${window.bvOpenPlatformGate ? "Back" : "Cancel"}</button><button type="button" class="btn btn-a" style="flex:1;" id="gateContinueBtn" disabled onclick="bcConfirmGoal()">Continue</button></div></div>`;
   document.body.appendChild(overlay);
 }
 function bcConfirmGoal() {
   const value = document.querySelector('input[name="gateObjective"]:checked')?.value;
   document.getElementById("bvObjectiveGateOverlay")?.remove();
-  bcOpen(value);
+  bcOpen(value, BC_GATE.platforms);
 }
 
-function bcOpen(objective) {
+function bcOpen(objective, platforms) {
   document.getElementById("bvBuilderOverlay")?.remove();
   CB = {
     objective: objective || "OUTCOME_SALES", destination: "", campaignName: "", productId: "", products: [], productsState: "loading", budgetType: "abo", paused: false,
@@ -279,8 +292,10 @@ function bcOpen(objective) {
     pageId: "", pixelId: "", assets: null, assetState: "", assetError: "",
     audiences: null, audienceState: "", audienceError: "",
     renaming: null, menu: null, openLoc: false, openAud: false, mapOpen: false, error: "",
+    platforms: platforms && platforms.length ? platforms : ["meta"], snap: { accountId: "", profileId: "", pixelId: "", budget: "", country: "ng", ageMin: 18, ageMax: 50, gender: "", url: "" }, snapConns: null,
   };
   CB.destination = bcAllowedDests()[0];
+  if (!bcMeta()) CB.destination = "website"; // Snapchat sends people to a website
   const set = bcNewAdSet();
   set.display_name = `New ${bcWord()} ad set`;
   bvAdSetRows = [set];
@@ -289,7 +304,8 @@ function bcOpen(objective) {
   bcMount();
   bcRender();
   bcLoadProducts();
-  bcLoadAssets();
+  if (bcMeta()) bcLoadAssets();
+  if (bcSnapOn() && window.bvSnapLoad) window.bvSnapLoad();
 }
 async function bcClose() {
   if (!CB) return;
@@ -302,6 +318,10 @@ async function bcClose() {
 // ── checks before Launch ──
 // returns null when ready, or { message, level, uid, adId } pointing at the screen to fix
 function bcFirstProblem() {
+  if (bcMeta()) { const m = bcMetaProblem(); if (m) return m; }
+  return bcSnapOn() && window.bvSnapProblem ? window.bvSnapProblem() : null;
+}
+function bcMetaProblem() {
   if (!bcPageId()) return { message: "Choose the Facebook Page this ad runs as.", level: "ad" };
   if (bcDest() === "website" && ["OUTCOME_SALES", "OUTCOME_LEADS"].includes(CB.objective) && !bcPixelId()) return { message: "Choose the dataset that counts your results.", level: "adset" };
   const otherPage = CB.ads.find((a) => a.reuse?.asset_type === "post" && a.reuse.meta_post_id && !String(a.reuse.meta_post_id).startsWith(bcPageId() + "_"));
@@ -339,10 +359,12 @@ function bcReview() {
     <button class="bv-modal-close" onclick="this.closest('.bv-overlay').remove()">✕</button>
     <div class="ph-title" style="margin-bottom:12px;">Review &amp; launch</div>
     <div style="border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12.5px;line-height:1.7;">
-      <div><b>${escH(label)}</b>: ${BC_DEST_NAME[bcDest()]} · ${bcWord()}</div>
-      <div>Page: <b>${escH(bcPageInfo()?.name || bcPageId())}</b>${bcDest() === "website" && bcPixelId() ? ` · Dataset: <b>${escH(bcPixelInfo()?.name || bcPixelId())}</b>` : ""}</div>
+      <div><b>${escH(label)}</b>: ${bcMeta() ? BC_DEST_NAME[bcDest()] + " · " : ""}${bcWord()}</div>
+      <div>Launching on: <b>${(CB.platforms || ["meta"]).map((x) => ({ meta: "Meta", snapchat: "Snapchat", tiktok: "TikTok" }[x] || x)).join(" + ")}</b></div>
+      ${bcMeta() ? `<div>Page: <b>${escH(bcPageInfo()?.name || bcPageId())}</b>${bcDest() === "website" && bcPixelId() ? ` · Dataset: <b>${escH(bcPixelInfo()?.name || bcPixelId())}</b>` : ""}</div>
       <div>${bvAdSetRows.length} ad set${bvAdSetRows.length === 1 ? "" : "s"} · <b>${CB.ads.length} ad${CB.ads.length === 1 ? "" : "s"}</b> in total</div>
-      <div>₦${total.toLocaleString()}/day total budget${CB.budgetType === "shared" ? " · ABO with sharing" : CB.budgetType === "cbo" ? " · CBO" : " · ABO"}${CB.paused ? " · created paused" : ""}</div>
+      <div>₦${total.toLocaleString()}/day total budget${CB.budgetType === "shared" ? " · ABO with sharing" : CB.budgetType === "cbo" ? " · CBO" : " · ABO"}${CB.paused ? " · created paused" : ""}</div>` : `<div><b>${CB.ads.length} ad${CB.ads.length === 1 ? "" : "s"}</b> in total</div>`}
+      ${bcSnapOn() && window.bvSnapSummary ? window.bvSnapSummary() : ""}
       ${bcCategory() ? `<div>Special ad category: <b>${escH(BC_CATEGORIES.find(([v]) => v === bcCategory())[1])}</b></div>` : ""}
       ${bvAdSetRows.map((r) => `<div style="color:var(--muted);">▦ <b style="color:var(--text2);">${escH(bvAdSetName(r))}</b> → ${bcAdsOf(r.uid).map((a) => escH(a.name || "unnamed ad")).join(", ")}</div>`).join("")}
       ${bcIsWa() ? `<div style="color:var(--muted);">Chat opens with: ${words("wa_greeting", "neutral default greeting")}</div><div style="color:var(--muted);">Pre-filled message: ${words("wa_prefill", "neutral default message")}</div>` : ""}
@@ -369,8 +391,22 @@ async function bcConfirmLaunch(scheduleIt) {
   }
 }
 
-// Saves the ads and ad sets, then ai-auto-launch-tests creates the real campaign, ad sets and ads on Meta.
+// Launches on every platform chosen. A platform that already went through is not repeated if the other one fails and the person tries again.
 async function bcLaunch(scheduledIso) {
+  const said = [];
+  if (bcMeta() && !CB.metaDone) { const r = await bcLaunchMeta(scheduledIso); CB.metaDone = true; said.push(r.message || "Launched on Meta."); }
+  if (bcSnapOn() && !CB.snapDone) {
+    try { said.push(await window.bvSnapLaunch(scheduledIso)); CB.snapDone = true; }
+    catch (e) { throw new Error((CB.metaDone ? "Meta is launched, but Snapchat is not: " : "") + (e.message || e)); }
+  }
+  bvToast(said.join(" ") + (scheduledIso ? ` Scheduled to start ${new Date(scheduledIso).toLocaleString()}.` : ""));
+  document.getElementById("bvBuilderOverlay")?.remove();
+  bvDraftDelete(CB.draftId);
+  CB = null;
+  setTimeout(render, 400);
+}
+// Saves the ads and ad sets, then ai-auto-launch-tests creates the real campaign, ad sets and ads on Meta.
+async function bcLaunchMeta(scheduledIso) {
   const productId = CB.productId || null, isWa = bcIsWa(), dest = bcDest();
   let leadFormId = null;
   if (dest === "form") {
@@ -463,16 +499,12 @@ async function bcLaunch(scheduledIso) {
   await bvWalletGate();
   const result = await sbFn("ai-auto-launch-tests", { creative_ids: ids });
   if (result.error) throw new Error(result.error);
-  bvToast((result.message || "Launched.") + (scheduledIso ? ` Scheduled to start ${new Date(scheduledIso).toLocaleString()}.` : ""));
-  document.getElementById("bvBuilderOverlay")?.remove();
-  bvDraftDelete(CB.draftId);
-  CB = null;
-  setTimeout(render, 400);
+  return result;
 }
 
 // ── drafts: the builder saves itself a moment after every change, so it can be continued later on any device ──
 const bcDraft = { timer: null, busy: false, dirty: false };
-const BC_DRAFT_KEYS = ["objective", "destination", "campaignName", "productId", "budgetType", "specialCategory", "paused", "scheduled", "endDate", "whatsappNumber", "landingUrl", "level", "setUid", "adId", "pageId", "pixelId"];
+const BC_DRAFT_KEYS = ["objective", "destination", "campaignName", "productId", "budgetType", "specialCategory", "paused", "scheduled", "endDate", "whatsappNumber", "landingUrl", "level", "setUid", "adId", "pageId", "pixelId", "platforms", "snap"];
 const bcStatus = (text) => { if (CB) CB.draftText = text; const el = document.getElementById("cbDraft"); if (el) el.textContent = text; };
 function bcChanged() {
   if (!CB) return;
@@ -554,7 +586,7 @@ async function bvResumeDraft(id) {
   }
   bvCloseSheet("bvDraftsOverlay");
   const draft = bcReadDraft(row.state);
-  bcOpen(draft.campaign.objective);
+  bcOpen(draft.campaign.objective, draft.campaign.platforms);
   const mine = CB;
   bcStatus("Loading your saved draft…");
   const files = [];
