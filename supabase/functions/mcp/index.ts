@@ -706,6 +706,8 @@ const GROUPS = [
   "mcp-code",
   "mcp-housing"
 ];
+// Deliberately NOT listed: PAYSTACK_SECRET_KEY, RESEND_API_KEY, RESEND_FROM_EMAIL (they can move money or send email as Revora). Those are set on the AWS side by hand (GitHub secrets).
+const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL"];
 const known = new Map();
 // A group can run on AWS instead of Supabase. The addresses are JSON like {"mcp-housing":"https://....lambda-url.af-south-1.on.aws/"},
 // read from the app_secrets row "mcp_group_urls" (changeable with one SQL statement, no redeploy; remembered for 20 seconds) or, if the row
@@ -1332,6 +1334,16 @@ Deno.serve(async (req)=>{
     status: 204,
     headers: CORS
   });
+  // The AWS copies of the tool groups ask for their settings here when they start, so nobody has to copy secrets by hand.
+  // Only a caller that holds the service key gets an answer, and only the names listed below are ever returned.
+  if (req.method === "POST" && req.headers.get("x-internal-key") && new URL(req.url).pathname.endsWith("/_env")) {
+    const a = new TextEncoder().encode(req.headers.get("x-internal-key") ?? ""), b = new TextEncoder().encode(SERVICE_KEY);
+    let diff = a.length ^ b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a[i] ^ b[i];
+    if (!SERVICE_KEY || diff !== 0) return jres({ error: "forbidden" }, 403);
+    const out = {};
+    for (const k of MCP_ENV_NAMES) { const v = Deno.env.get(k); if (v) out[k] = v; }
+    return jres({ env: out });
+  }
   const url = new URL(req.url);
   let path = url.pathname.replace(/^.*?\/mcp(?=\/|$)/, "") || "/";
   // The Vercel rewrite adds /_site, which tells us the person came in through Revora's own address.

@@ -12,6 +12,18 @@ const pending: Promise<unknown>[] = [];
 // deno-lint-ignore no-explicit-any
 (globalThis as any).EdgeRuntime = { waitUntil: (p: Promise<unknown>) => { pending.push(Promise.resolve(p).catch((e) => console.error("waitUntil:", e))); } };
 
+// Settings and secrets: ask the Supabase `mcp` router for the ones this Lambda does not have (it holds the same secrets the Supabase copies of
+// the groups use), so they are kept in one place. Whatever was set on the Lambda itself wins. If the router cannot be reached we start anyway.
+try {
+  const base = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (base && key && Deno.env.get("MCP_ENV_FROM_SUPABASE") !== "off") {
+    const r = await fetch(`${base}/functions/v1/mcp/_env`, { method: "POST", headers: { "x-internal-key": key, "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(8000) });
+    const j = r.ok ? await r.json() : null;
+    for (const [k, v] of Object.entries(j?.env ?? {})) if (!Deno.env.get(k) && typeof v === "string") Deno.env.set(k, v);
+    console.log("settings from Supabase:", r.status, Object.keys(j?.env ?? {}).length);
+  }
+} catch (e) { console.error("settings from Supabase failed:", String((e as Error).message ?? e)); }
+
 await import(`./app/${entry}/index.ts`);
 if (!handler) throw new Error(`${entry} did not call Deno.serve`);
 
