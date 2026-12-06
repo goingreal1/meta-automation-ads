@@ -30,7 +30,8 @@ const reply = (statusCode, obj) => ({ statusCode, headers: { "content-type": "ap
 async function rest(path, { method = "GET", body, prefer } = {}) {
   const r = await fetch(`${SUPA}/rest/v1/${path}`, {
     method,
-    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json", ...(prefer ? { Prefer: prefer } : {}) },
+    // New-style secret keys (sb_secret_...) go in the apikey header only. Older service keys are JWTs and also go in Authorization.
+    headers: { apikey: SERVICE, ...(SERVICE.startsWith("eyJ") ? { Authorization: `Bearer ${SERVICE}` } : {}), "Content-Type": "application/json", ...(prefer ? { Prefer: prefer } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await r.text();
