@@ -112,12 +112,14 @@
     const sub = !fb.buyer ? "Add one under Company and team, then come back here."
       : conn ? "You choose what Revora can access. You can remove access at any time." : "Facebook login is still waiting for Meta's approval, so it may not work for you yet. Use partner sharing below.";
     host.innerHTML = `<div class="sx-conn ${conn ? "on" : ""}"><span class="sx-conn-ic">${svg(conn ? "shield" : "fb")}</span>
-        <div class="sx-conn-tx"><b>${title}</b><span>${sub}</span></div>${pick}</div>
-      ${found.length ? `<div class="sx-card sx-found"><div class="sx-card-h"><b>Ad accounts we found</b><span>Add the ones you want to use.</span></div>
+        <div class="sx-conn-tx"><b>${title}</b><span>${sub}</span></div>${pick}</div>`;
+    // The Facebook ad accounts we found go below ALL the connect cards (Facebook, Snapchat, TikTok), not between them.
+    const fh = document.getElementById("sxFound");
+    if (fh) fh.innerHTML = `${found.length ? `<div class="sx-card sx-found"><div class="sx-card-h"><b>Ad accounts we found</b><span>Add the ones you want to use.</span></div>
         ${found.map((a) => `<div class="sx-found-row"><div><b>${escH(a.name || a.account_id)}</b><small>${escH(a.business_name || "")} act_${escH(a.account_id)}</small></div>
           <button type="button" class="sx-btn primary" data-sx="add" data-id="${escH(String(a.account_id))}">Add</button></div>`).join("")}</div>` : ""}`;
     host.querySelector('[data-sx="buyer"]')?.addEventListener("change", (e) => { fb.buyer = window.bvFbBuyer = e.target.value; paintConnection(host); });
-    host.querySelectorAll('[data-sx="add"]').forEach((btn) => btn.addEventListener("click", async () => {
+    (fh || host).querySelectorAll('[data-sx="add"]').forEach((btn) => btn.addEventListener("click", async () => {
       const a = found.find((x) => String(x.account_id) === btn.dataset.id);
       const buyer = fb.buyer;
       await bvFbAddAccount(btn, conn.id, buyer, String(a.account_id), String(a.name || ""));
@@ -148,20 +150,21 @@
       <div id="sxConn"><div class="sx-conn"><span class="sx-conn-ic">${svg("fb")}</span><div class="sx-conn-tx"><b>Checking your Facebook connection…</b></div></div></div>
       <div id="sxSnap" style="margin-top:14px"></div>
       <div id="sxTikTok" style="margin-top:14px"></div>
+      <div id="sxFound" style="margin-top:14px"></div>
       ${keep.length ? '<div class="sx-more"><div class="sx-more-body"></div></div>' : ""}
-      ${list.length ? `<div class="sx-stats">${stat("grid", "", "Ad accounts", list.length)}${stat("check", "ok", "Ready for ads", nReady)}${stat("alert", list.length - nReady ? "todo" : "", "Need setup", list.length - nReady)}${stat("wallet", "", "Total balance", fN(total))}</div>` : ""}
+      <div class="sx-stats">${stat("grid", "", "Ad accounts", `<span id="sxN">${list.length}</span>`)}${stat("check", "ok", "Ready for ads", `<span id="sxR">${nReady}</span>`)}${stat("alert", list.length - nReady ? "todo" : "", "Need setup", `<span id="sxT">${list.length - nReady}</span>`)}${stat("wallet", "", "Total balance", fN(total))}</div>
       <div class="sx-card">
         <div class="sx-card-h"><b>Your ad accounts</b><button type="button" class="sx-btn quiet" id="refreshBalBtn" data-sx="refresh">Refresh balances</button></div>
-        ${list.length ? `<div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Facebook Page</th><th>Dataset</th><th class="num">Balance</th><th>Status</th><th><span class="sx-sr">Actions</span></th></tr></thead><tbody>
-          ${list.map((a) => `<tr>
+        <div class="sx-scroll"><table class="sx-table"><thead><tr><th>Ad account</th><th>Page or profile</th><th>Dataset or pixel</th><th class="num">Balance</th><th>Status</th><th><span class="sx-sr">Actions</span></th></tr></thead><tbody id="sxMetaRows">
+          ${list.map((a) => `<tr data-plat="Meta">
             <td><div class="sx-who"><span class="sx-avatar">${escH(initials(a))}</span><div><b>${escH(nameOf(a))}</b><small>${escH(sourceOf(a))} · ${escH(a.meta_ad_account_id || "")}</small></div></div></td>
             <td>${valueOrTodo(a.fb_page_id ? a.fb_page_name || a.fb_page_id : "", "Choose a Page")}</td>
             <td>${valueOrTodo(a.meta_pixel_id ? a.pixel_name || a.meta_pixel_id : "", "Choose a dataset")}</td>
             <td class="num">${fN(a.balance_naira)}</td>
             <td>${statusPill(a)}</td>
             <td class="act"><button type="button" class="sx-btn ${ready(a) ? "" : "primary"}" data-sx="manage" data-id="${a.id}">${ready(a) ? "Manage" : "Finish setup"}</button></td>
-          </tr>`).join("")}</tbody></table></div>`
-        : `<div class="sx-empty"><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Click Connect by partner sharing above, then finish each ad account's setup.</p></div>`}
+          </tr>`).join("")}</tbody><tbody id="sxPlatRows"></tbody></table></div>
+        <div class="sx-empty" id="sxEmpty" ${list.length ? "hidden" : ""}><span class="sx-empty-ic">${svg("grid")}</span><b>No ad accounts yet</b><p>Connect Facebook, Snapchat or TikTok above, then finish each ad account's setup.</p></div>
       </div>`;
     body.insertBefore(root, body.querySelector(':scope > [data-sec="accounts"]') || body.querySelector(":scope > .panel"));
     const more = root.querySelector(".sx-more-body");
@@ -171,6 +174,14 @@
     loadConnection();
     window.bvSnapPaint && window.bvSnapPaint(root.querySelector("#sxSnap"));
     window.bvTikTokPaint && window.bvTikTokPaint(root.querySelector("#sxTikTok"));
+    // Snapchat and TikTok ad accounts follow the Meta ones in the same list.
+    window.bvPlatAcctRows && window.bvPlatAcctRows().then((r) => {
+      if (!root.isConnected || !r.count) return;
+      root.querySelector("#sxPlatRows").innerHTML = r.html;
+      root.querySelector("#sxEmpty")?.setAttribute("hidden", "");
+      const set = (id, v) => { const e = root.querySelector(id); if (e) e.textContent = v; };
+      set("#sxN", list.length + r.count); set("#sxR", nReady + r.ready); set("#sxT", list.length - nReady + r.count - r.ready);
+    }).catch((e) => console.warn("platform accounts:", e));
   }
 
   // ── Side panel: choose the Page and dataset ───────────────────────────────
