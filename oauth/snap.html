@@ -27,13 +27,14 @@ function fail(msg){ app.innerHTML = '<img class="logo" src="/icons/icon-192.png"
   const code = q.get("code"), state = q.get("state");
   if (!code || !state) return fail("This page is only used after logging in with Snapchat. Open Settings in Revora and press Connect Snapchat.");
   if (!window.REVORA_ADS_URL) return fail("Snapchat is not switched on yet. Please try again shortly.");
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) return fail("Please sign in to Revora first, then press Connect Snapchat again.");
+  const { data: { session } } = await sb.auth.getSession(); // only used to jump back into the app when this browser is already signed in
   history.replaceState(null, "", location.pathname); // the one-time code must not stay in the address bar
-  const r = await fetch(window.REVORA_ADS_URL + "snap/callback", { method: "POST", headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ code, state }) });
+  const r = await fetch(window.REVORA_ADS_URL + "snap/callback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, state }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return fail(j.error || "Something went wrong. Please try again.");
-  const n = (j.connection?.ad_accounts || []).length;
-  back(true, "Snapchat connected" + (n ? ": " + n + " ad account" + (n === 1 ? "" : "s") + " found." : ". No ad accounts were found on that Snapchat login."));
+  const n = j.accounts || 0;
+  const found = n ? n + " ad account" + (n === 1 ? "" : "s") + " found." : "No ad accounts were found on that Snapchat login.";
+  if (session) return back(true, "Snapchat connected: " + found);
+  app.innerHTML = '<img class="logo" src="/icons/icon-192.png" alt="Revora"><h1>Snapchat connected</h1><p>' + esc(found) + '</p><p>You can close this page and go back to the Revora app. Open Settings, then Ad accounts, then Snapchat.</p><a class="b" href="/">Open Revora</a>';
 })().catch(e => fail(e && e.message || e));
 </script></body></html>

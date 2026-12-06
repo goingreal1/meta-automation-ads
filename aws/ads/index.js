@@ -137,17 +137,21 @@ const routes = {
     return reply(200, { url: `${SNAP_AUTH}/authorize?${q}` });
   },
 
-  async "/snap/callback"(who, b) {
+  // No Revora login needed here: the person comes back from Snapchat, often in a different browser than the app (an installed phone app
+  // opens Safari). The one-time state we saved in /snap/start is the proof: unguessable, single use, 15 minutes, and tied to the person.
+  async "/snap/callback"(_none, b) {
     const code = String(b.code || ""), state = String(b.state || "");
     if (!code || !/^[0-9a-f]{48}$/.test(state)) return reply(400, { error: "That Snapchat login link is not valid. Start again." });
     const s = (await rest(`platform_oauth_states?state=eq.${state}&select=*&limit=1`))[0];
     if (s) await rest(`platform_oauth_states?state=eq.${state}`, { method: "DELETE" }); // single use
-    if (!s || s.user_id !== who.userId || s.company_id !== who.companyId || Date.now() - new Date(s.created_at).getTime() > 15 * 60000) {
-      return reply(400, { error: "That Snapchat login expired. Start again." });
-    }
+    if (!s || Date.now() - new Date(s.created_at).getTime() > 15 * 60000) return reply(400, { error: "That Snapchat login expired. Start again." });
+    const p = (await rest(`profiles?id=eq.${s.user_id}&select=company_id,role&limit=1`))[0];
+    if (!p || p.company_id !== s.company_id || !ALLOWED_ROLES.includes(p.role)) return reply(403, { error: "This login is not allowed to connect ad platforms." });
+    const who = { userId: s.user_id, companyId: s.company_id, role: p.role };
     const tj = await snapToken({ grant_type: "authorization_code", code, redirect_uri: s.redirect_uri });
     const conn = await saveConnection(who, tj.access_token, tj);
-    return reply(200, { connection: conn });
+    // Only counts go back: this route has no Revora login, so it never returns account details.
+    return reply(200, { ok: true, accounts: (conn.ad_accounts || []).length, profiles: (conn.profiles || []).length });
   },
 
   async "/snap/refresh"(who, b) {
@@ -178,8 +182,8 @@ exports.handler = async (event) => {
     const path = (event.rawPath || "/").replace(/\/+$/, "") || "/";
     const fn = routes[path];
     if (!fn) return reply(404, { error: "Unknown route." });
-    const who = await caller(event);
-    if (!who) return reply(401, { error: "Sign in first." });
+    const who = path === "/snap/callback" ? null : await caller(event);
+    if (!who && path !== "/snap/callback") return reply(401, { error: "Sign in first." });
     let body = {};
     try { body = event.body ? JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, "base64").toString() : event.body) : {}; } catch (_) { return reply(400, { error: "Bad request." }); }
     return await fn(who, body);
