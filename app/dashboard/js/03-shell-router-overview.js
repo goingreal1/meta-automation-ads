@@ -201,6 +201,8 @@ document.getElementById("tabsBar").addEventListener("click", e => {
   const t = e.target.closest(".tab-btn");
   if (!t) return;
   if (t.dataset.link) { location.href = t.dataset.link; return; }
+  // The Campaigns button opens Ads Manager (its own site, already signed in). Code that needs the old screen uses bvGoToTab("campaigns").
+  if (t.dataset.tab === "campaigns" && typeof window.bvOpenAdsManager === "function") { if (mobileMq.matches) closeMobileDrawer(); window.bvOpenAdsManager(); return; }
   activeTab = t.dataset.tab;
   window.bvLegacyOk = false;
   if (activeTab === "catalog") window.bvCat.pid = null;
