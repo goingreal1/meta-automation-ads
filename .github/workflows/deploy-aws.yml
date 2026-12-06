@@ -4,7 +4,7 @@ name: Deploy AWS Lambdas (screenshot + transcode + ads + mcp)
 on:
   push:
     branches: [main]
-    paths: ["aws/**", "supabase/functions/mcp-ads/**", "supabase/functions/_shared/**", ".github/workflows/deploy-aws.yml"]
+    paths: ["aws/**", "supabase/functions/mcp-*/**", "supabase/functions/_shared/**", ".github/workflows/deploy-aws.yml"]
   workflow_dispatch:
 
 permissions:
@@ -52,6 +52,10 @@ jobs:
           MCP_R2_ACCESS_KEY_ID: ${{ secrets.MCP_R2_ACCESS_KEY_ID }}
           MCP_R2_SECRET_ACCESS_KEY: ${{ secrets.MCP_R2_SECRET_ACCESS_KEY }}
           MCP_META_ACCESS_TOKEN: ${{ secrets.MCP_META_ACCESS_TOKEN }}
+          MCP_ANON_KEY: ${{ secrets.MCP_ANON_KEY }}
+          MCP_OPENAI_API_KEY: ${{ secrets.MCP_OPENAI_API_KEY }}
+          MCP_PAYSTACK_SECRET_KEY: ${{ secrets.MCP_PAYSTACK_SECRET_KEY }}
+          MCP_RESEND_API_KEY: ${{ secrets.MCP_RESEND_API_KEY }}
         run: |
           aws cloudformation deploy \
             --template-file packaged.yaml \
@@ -70,6 +74,16 @@ jobs:
               "McpR2Bucket=${{ vars.MCP_R2_BUCKET }}" \
               "McpR2PublicUrl=${{ vars.MCP_R2_PUBLIC_URL }}" \
               "McpMetaBusinessId=${{ vars.MCP_META_BUSINESS_ID }}" \
+              "McpAnonKey=$MCP_ANON_KEY" \
+              "McpOpenAiKey=$MCP_OPENAI_API_KEY" \
+              "McpPaystackKey=$MCP_PAYSTACK_SECRET_KEY" \
+              "McpResendKey=$MCP_RESEND_API_KEY" \
+              "McpTranscodeUrl=${{ vars.MCP_TRANSCODE_URL }}" \
+              "McpImageModel=${{ vars.MCP_IMAGE_MODEL }}" \
+              "McpImageDailyCap=${{ vars.MCP_IMAGE_DAILY_CAP }}" \
+              "McpTransferMax=${{ vars.MCP_TRANSFER_MAX }}" \
+              "McpTransferDayMax=${{ vars.MCP_TRANSFER_DAY_MAX }}" \
+              "McpResendFrom=${{ vars.MCP_RESEND_FROM }}" \
               "McpReservedConcurrency=${{ vars.MCP_RESERVED_CONCURRENCY || '-1' }}" \
               "AdsReservedConcurrency=${{ vars.ADS_RESERVED_CONCURRENCY || '-1' }}" \
               "ScreenshotReservedConcurrency=${{ vars.SCREENSHOT_RESERVED_CONCURRENCY || '-1' }}" \
