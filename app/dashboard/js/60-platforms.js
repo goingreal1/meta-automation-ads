@@ -59,6 +59,7 @@
     }));
   }
 
+  const billingHtml = (a) => ((a.billing && a.billing.issues) || []).map((i) => `<small style="color:#b45309">⚠ ${esc(i.text)}</small>`).join("");
   function card(conns) {
     const on = conns.length > 0;
     const ready = !!window.REVORA_ADS_URL;
@@ -69,7 +70,7 @@
         <div style="min-width:220px;flex:1">
           <b>${esc(c.external_user_name || "Snapchat user")}</b>
           <small>${c.status === "active" ? "Connected" : "Needs attention: " + esc(c.last_error || "reconnect")}</small>
-          ${accts.length ? accts.map((a) => `<small>${esc(a.name)} · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>`).join("")
+          ${accts.length ? accts.map((a) => `<small>${esc(a.name)} · ${esc(a.currency || "")} · ${esc(a.status || "")}</small>${billingHtml(a)}`).join("")
             : "<small>No ad accounts found on this Snapchat login. Create one in Snap Ads Manager, then press Refresh.</small>"}
           ${accts.length && !profiles.length ? "<small style=\"color:#b45309\">No Snapchat Public Profile found. Snapchat needs one on every ad. Create it in Snapchat, then press Refresh.</small>" : ""}
           ${defaultsHtml(c)}
@@ -120,7 +121,7 @@
       const accts = c.ad_accounts || [], profiles = c.profiles || [];
       return `<div class="adx-opt"><h3>${esc(c.external_user_name || "Snapchat user")}</h3>
         <p class="adx-help">${c.status === "active" ? "Connected." : "Needs attention: " + esc(c.last_error || "reconnect")}</p>
-        ${accts.length ? accts.map((a) => `<div class="adx-found"><div><b>${esc(a.name)}</b><small>${esc(a.currency || "")} · ${esc(a.status || "")}</small></div></div>`).join("")
+        ${accts.length ? accts.map((a) => `<div class="adx-found"><div><b>${esc(a.name)}</b><small>${esc(a.currency || "")} · ${esc(a.status || "")}</small>${billingHtml(a)}</div></div>`).join("")
           : '<p class="adx-help">No ad accounts found on this Snapchat login. Create one in Snap Ads Manager, then tap Refresh.</p>'}
         ${accts.length && !profiles.length ? '<div class="adx-note">No Snapchat Public Profile found. Snapchat needs one on every ad. Create it in Snapchat, then tap Refresh.</div>' : ""}
         ${defaultsHtml(c)}

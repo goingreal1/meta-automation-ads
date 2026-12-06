@@ -81,7 +81,8 @@
     if (!accts.length) return bcCard("Snapchat", '<p class="cb-warn">Snapchat is not connected, or it has no ad account. Connect it in Settings, then Ad accounts.</p>');
     const profs = profilesFor(a), pixels = a?.pixels || [], goal = snapGoal();
     const own = bcMeta() && bcDest() !== "website";
-    const note = a && !isActive(a) ? `<p class="cb-warn">This ad account is ${esc(a.status || "not active")}. It can be set up here, but Snapchat will not run it until the account is active and has a payment method.</p>` : "";
+    const bill = ((a?.billing?.issues) || []).filter((i) => i.code !== "no_pixel").map((i) => `<p class="cb-warn">${esc(i.text)}</p>`).join("");
+    const note = bill || (a && !isActive(a) ? `<p class="cb-warn">This ad account is ${esc(a.status || "not active")}. It can be set up here, but Snapchat will not run it until the account is active and has a payment method.</p>` : "");
     const needPixel = goal !== "traffic" && !pixels.length ? `<p class="cb-warn">${GOAL_NAME[goal]} needs a Snap Pixel on this ad account. Create one in Snapchat Ads Manager, then press Refresh in Settings. Or choose the Traffic goal.</p>` : "";
     return bcCard("Snapchat",
       bcField("Snapchat ad account", `<select data-k="snapacct" onchange="bvSnapSet('accountId',this.value,true)">${accts.map((x) => `<option value="${esc(x.id)}" ${x.id === sn.accountId ? "selected" : ""}>${esc(x.name)} · ${esc(x.currency)} · ${esc(x.status)}</option>`).join("")}</select>`) + note
