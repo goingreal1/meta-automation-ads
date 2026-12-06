@@ -351,3 +351,25 @@ html{scroll-behavior:smooth}
 .bv-modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;max-width:640px;width:100%;padding:24px;position:relative;box-shadow:0 24px 70px rgba(0,0,0,.28)}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:amrot .6s linear infinite;vertical-align:-2px}
 @keyframes amrot{to{transform:rotate(360deg)}}
+/* the dashboard's panel look, for its own panels shown here */
+.dash-host .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.dash-host .ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}.dash-host .ph-title{font-weight:700;font-size:16px;flex:1}
+.dash-host .btn-a{background:var(--accent);border-color:var(--accent);color:#fff}
+.dash-host .btn-g{background:var(--panel2)}
+.dash-host input,.dash-host select{font:inherit}
+.dash-host .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dash-host .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.dash-host input[type=number],.dash-host input[type=text],.dash-host select{width:100%;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;color:var(--text)}
+.dash-host .switch{position:relative;width:44px;height:26px;flex-shrink:0;display:inline-block}
+.dash-host .switch input{opacity:0;width:0;height:0;position:absolute}
+.dash-host .switch .sw-track{position:absolute;inset:0;background:#c3ccd6;border-radius:13px;transition:background .18s;cursor:pointer}
+.dash-host .switch .sw-track::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .18s}
+.dash-host .switch input:checked+.sw-track{background:var(--accent)}
+.dash-host .switch input:checked+.sw-track::after{transform:translateX(18px)}
+.dash-host .kr-block{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.dash-host .kr-title{font-weight:700;font-size:14px;margin-bottom:10px}
+.dash-host .kr-switches{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:12px}
+.dash-host .kr-sw{display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer}
+.dash-host .kr-note{color:var(--muted);font-size:11.5px}.dash-host .kr-msg{margin-left:10px;font-size:12px}
+.dash-host .kr-log-r{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:12.5px}.dash-host .kr-log-t{flex:1;min-width:0}.dash-host .kr-log-d{color:var(--muted);font-size:11.5px;white-space:nowrap}
+@media(max-width:700px){.dash-host .fg{grid-template-columns:minmax(0,1fr)}}

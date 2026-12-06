@@ -12,6 +12,9 @@
   // ---- the dashboard helpers these screens call (same behaviour as app/dashboard/js/02, 03, 18) ----
   w.escH = w.escH || ((v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
   w.ago = w.ago || ((iso) => { if (!iso) return "—"; const s = Math.floor((Date.now() - new Date(iso)) / 1000); return s < 60 ? s + "s ago" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; });
+  w.fN = w.fN || ((n) => n == null ? "—" : "₦" + Number(n).toLocaleString("en-NG", { maximumFractionDigits: 0 }));
+  w.fP = w.fP || ((n) => n == null ? "—" : Number(n).toFixed(1) + "%");
+  w.fK = w.fK || ((n) => n == null ? "—" : Number(n) >= 1000 ? (Number(n) / 1000).toFixed(1) + "k" : String(n));
   w.bvToast = (m) => AM.toast(String(m == null ? "" : m));
   w.bvCloseSheet = (id) => { const e = document.getElementById(id); if (e) e.remove(); };
   w.bvOpenSheet = (id, html, maxWidth = 720) => {
@@ -40,7 +43,12 @@
   const loaded = {};
   const load = (src) => loaded[src] || (loaded[src] = new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => { delete loaded[src]; rej(new Error("Could not load " + src)); }; document.head.appendChild(s); }));
   const css = (href) => { if (document.querySelector(`link[href="${href}"]`)) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.appendChild(l); };
-  const SCREENS = { journeys: ["/app/dashboard/js/30-journeys.js", () => w.renderJourneys], insights: ["/app/dashboard/js/54-page-insights.js", () => w.renderInsights] };
+  const SCREENS = {
+    journeys: ["/app/dashboard/js/30-journeys.js", () => w.renderJourneys],
+    insights: ["/app/dashboard/js/54-page-insights.js", () => w.renderInsights],
+    // The dashboard's own "Ad kill rules" panel (Settings > Automation): it draws itself into a box called killRulesPanel.
+    rules: ["/app/dashboard/js/09-live-ad-edits-settings-tools.js", () => (host) => { host.innerHTML = '<div class="panel" id="killRulesPanel"></div>'; return w.bvRenderKillRules(); }],
+  };
 
   async function mount(page) {
     const def = SCREENS[page], host = document.getElementById("dashHost");
@@ -56,7 +64,7 @@
     } catch (e) { host.innerHTML = `<section class="card" style="padding:24px"><h2 class="h3">Could not open this screen</h2><p class="hint" style="margin:6px 0 0">${AM.esc(e.message || e)}</p></section>`; }
   }
   const box = () => `<div id="dashHost" class="dash-host"><div class="skel" style="height:140px"></div></div>`;
-  AM.pages.journeys = box; AM.pages.insights = box;
+  AM.pages.journeys = box; AM.pages.insights = box; AM.pages.rules = box;
   const prevAfter = AM.afterDraw;
   let last = null;
   AM.afterDraw = () => { if (prevAfter) prevAfter(); const h = document.getElementById("dashHost"); if (h && h.dataset.m !== "1") { h.dataset.m = "1"; mount(S.page); } else if (!h) last = null; };
