@@ -59,6 +59,27 @@
   .hx-empty{padding:18px 4px;color:var(--text2);font-size:14px}
   .hx-ex{padding:8px 0 0}.hx-ex p{margin:0 0 14px;font-size:14px;color:var(--text2);line-height:1.45}.hx-ex b{color:var(--text)}
   [data-theme="light"] body:has(.hx), body[data-theme="light"]:has(.hx){background:#f1f3f8}
+  /* Get Started: the next things to set up, one card each */
+  .hx-gs{margin-top:12px;padding:16px 14px 14px;border-radius:24px;background:var(--panel);box-shadow:0 1px 2px rgba(15,30,70,.06),0 6px 20px rgba(15,30,70,.06)}
+  .hx-gs-h{display:flex;align-items:center;gap:10px;padding:0 4px 0 6px}
+  .hx-gs-h>i{width:34px;height:34px;border-radius:50%;background:#1f6fff;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .hx-gs-h>i svg{width:15px;height:15px;fill:currentColor;margin-left:2px}
+  .hx-gs-h b{flex:1;min-width:0;font-size:17px;font-weight:750}.hx-gs-h small{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:1px}
+  .hx-gs-b{width:44px;height:44px;margin:-6px 0;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .hx-gs-b svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+  .hx-gs.min .hx-gs-b.cv svg{transform:rotate(180deg)}
+  .hx-gs-l{display:grid;gap:10px;margin-top:14px}.hx-gs.min .hx-gs-l{display:none}
+  .hx-gs-r{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:12px 14px;border:0;border-radius:20px;background:var(--panel2);color:inherit;text-align:left;font:inherit;cursor:pointer}
+  .hx-gs-r.done{opacity:.7;min-height:0;padding:9px 14px}.hx-gs-r.done .hx-gs-x span{display:none}.hx-gs-r.done .hx-gs-t{width:34px;height:34px;border-radius:11px}.hx-gs-r.done .hx-gs-t svg{width:18px;height:18px}
+  .hx-gs-r.next{box-shadow:inset 0 0 0 2px #1f6fff}
+  .hx-gs-t{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none}
+  .hx-gs-t svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .hx-gs-x{flex:1;min-width:0}.hx-gs-x b{display:block;font-size:15px;font-weight:700}.hx-gs-x span{display:block;font-size:13px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .hx-gs-r.done .hx-gs-x b{text-decoration:line-through;text-decoration-thickness:1px}
+  .hx-gs-c{width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .hx-gs-c svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .hx-gs-r.done .hx-gs-c{background:#18a35a;border-radius:50%;color:#fff;width:24px;height:24px}.hx-gs-r.done .hx-gs-c svg{width:14px;stroke-width:3}
+  @media (min-width:761px){.hx>.hx-gs{grid-column:1/-1;margin:0}.hx-gs-l{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .hx-sk{background:rgba(130,145,160,.2);border-radius:14px;animation:hxsh 1.25s ease-in-out infinite}
   .hx-sk.hero{background:#0f2a66;opacity:.6}.hx-sk.card{border-radius:24px;margin-top:12px;background:rgba(130,145,160,.16)}
   /* Laptop: the same Home, laid out wide. Hero and "needs you" side by side, then drop-off and campaigns, then accounts and buyers. */
@@ -212,13 +233,55 @@
     if (quiet && !warm && !el.querySelector(".hx")) return;
     el.innerHTML = `<div class="rv-ui"><div class="hx">
       <div class="hx-greet"><div><b>${greet}</b></div></div>
+      <div id="hxStartSlot" style="display:contents"></div>
       <div class="hx-hero"><div class="hx-row"><small>${spendLabel}</small><div class="hx-seg">${[[1, "Today"], [7, "7d"], [30, "30d"]].map((r) => `<button type="button" class="${n === r[0] ? "on" : ""}" onclick="OV.range=${r[0]};render()">${r[1]}</button>`).join("")}</div></div>
         <div class="hx-spend">${hasAds ? fN(C.spend) : ovNum(cur.length)}${dl && dl.t ? `<span class="hx-delta">${esc(dl.t)}</span>` : ""}</div>
         ${hasAds ? `<svg class="hx-spark" viewBox="0 0 330 90" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" fill="rgba(120,170,255,.22)"/><path d="${line}" fill="none" stroke="#7fb0ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : '<div style="height:14px"></div>'}
         <div class="hx-three">${three.map((t) => `<div><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join("")}</div></div>
       ${notes}${tilesHtml}${funnel}${campHtml}${accHtml}${buyerHtml}</div></div>`;
     putC(ckey, el.innerHTML);
+    hxStartDraw();
   }
+
+
+  // ── Get Started: what to set up next, from the real state of the account ──
+  const GS_ICONS = {
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    page: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24"><path d="M3 7a3 3 0 0 1 3-3h12v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 9H6a3 3 0 0 1-3-2M21 9v6h-4a3 3 0 0 1 0-6z"/></svg>',
+    box: '<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>',
+    rocket: '<svg viewBox="0 0 24 24"><path d="M5 15c-1 1-1.5 4-1.5 4s3-.5 4-1.5"/><path d="M12 15 9 12c1-4 4-8 11-8 0 7-4 10-8 11z"/><circle cx="15" cy="9" r="1.2"/></svg>',
+    spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
+    chev: '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+    up: '<svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  };
+  const gsKey = (n) => "rv_gs_" + n + ":" + (window.myProfile && window.myProfile.id || "");
+  const gsGet = (n) => { try { return localStorage.getItem(gsKey(n)); } catch (e) { return null; } };
+  const gsSet = (n, v) => { try { v ? localStorage.setItem(gsKey(n), v) : localStorage.removeItem(gsKey(n)); } catch (e) {} };
+  function gsHtml(st) {
+    const need = st.items.filter((i) => !i.optional), left = need.filter((i) => !i.done).length, next = st.items.find((i) => !i.done);
+    const row = (i) => `<button type="button" class="hx-gs-r ${i.done ? "done" : ""} ${i === next ? "next" : ""}" onclick="hxStartGo('${i.go[0]}','${i.go[1] || ""}')"><span class="hx-gs-t" style="background:${i.c}22;color:${i.c}">${GS_ICONS[i.ic]}</span>
+      <span class="hx-gs-x"><b>${esc(i.title)}</b><span>${esc(i.text)}</span></span><span class="hx-gs-c">${i.done ? I.check : GS_ICONS.chev}</span></button>`;
+    return `<section class="hx-gs ${gsGet("min") ? "min" : ""}" id="hxStart"><div class="hx-gs-h"><i><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>
+      <b>Get Started<small>${left === 1 ? "1 step left" : left + " steps left"}</small></b>
+      <button type="button" class="hx-gs-b cv" onclick="hxStartMin()" aria-label="Show or hide the steps">${GS_ICONS.up}</button>
+      <button type="button" class="hx-gs-b" onclick="hxStartClose()" aria-label="Close Get Started">${GS_ICONS.x}</button></div>
+      <div class="hx-gs-l">${st.items.map(row).join("")}</div></section>`;
+  }
+  // Painted at once from the last answer, then refreshed from the account.
+  window.hxStartDraw = async function () {
+    const slot = document.getElementById("hxStartSlot"); if (!slot) return;
+    if (!["owner", "admin", "buyer"].includes(window.myProfile && window.myProfile.role) || Date.now() - Number(gsGet("off") || 0) < 3 * 86400000) { slot.innerHTML = ""; return; }
+    const paint = (st) => { const s = document.getElementById("hxStartSlot"); if (s) s.innerHTML = st && !st.done ? gsHtml(st) : ""; };
+    try { const c = JSON.parse(gsGet("st") || "null"); if (c) paint(c); } catch (e) {}
+    const st = await bvSetupState().catch(() => null);
+    if (!st) return;
+    gsSet("st", JSON.stringify(st)); paint(st);
+  };
+  window.hxStartGo = (tab, sec) => bvSetupGo(tab, sec);
+  window.hxStartMin = () => { gsSet("min", gsGet("min") ? "" : "1"); const e = document.getElementById("hxStart"); if (e) e.classList.toggle("min"); };
+  window.hxStartClose = () => { gsSet("off", String(Date.now())); const s = document.getElementById("hxStartSlot"); if (s) s.innerHTML = ""; if (typeof bvToast === "function") bvToast("Get Started hidden for 3 days. It comes back until your setup is finished."); };
 
   window.hxExplain = function () {
     const old = document.getElementById("hxSheet"); if (old) old.remove();
@@ -247,6 +310,7 @@
     try {
       if (c) {
         if (!el.querySelector(".hx")) el.innerHTML = c.html;
+        hxStartDraw();
         if (window.rcHomeBanner) window.rcHomeBanner(el);
         if (Date.now() - c.at > 45000) { await hx(el, true); if (window.rcHomeBanner) window.rcHomeBanner(el); } // refresh quietly in the background; no placeholder, no flash
         return;

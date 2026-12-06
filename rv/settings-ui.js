@@ -110,7 +110,7 @@
     websites: { t: "Tip: open the IDE to edit your page code and add plugins." },
     settings: { t: "Tip: hover any setting for a quick explanation." }
   };
-  var nudgeEl = null, nudgeT = null, cacheState = null, cacheAt = 0, lastKey = "";
+  var nudgeEl = null, nudgeT = null, lastKey = "";
   var seen = function (k) { try { var v = +localStorage.getItem("rvn:" + k); return v && Date.now() - v < 6 * 3600e3; } catch (e) { return false; } };
   var mark = function (k) { try { localStorage.setItem("rvn:" + k, String(Date.now())); } catch (e) { /* private mode */ } };
 
@@ -130,13 +130,6 @@
     var role = window.myProfile.role; if (["owner", "admin", "buyer"].indexOf(role) < 0) return;
     var tab = activeTab; if (tab === "more") return;
     var key = "tab:" + tab; if (key === lastKey) return; lastKey = key;
-    try {
-      if (typeof bvSetupState === "function") {
-        if (!cacheState || Date.now() - cacheAt > 5 * 60e3) { cacheState = await bvSetupState(); cacheAt = Date.now(); }
-        var next = cacheState && !cacheState.done ? cacheState.items.filter(function (i) { return !i.done; })[0] : null;
-        if (next) { showNudge("setup:" + next.label, "Next: " + next.label, "Do it", function () { bvSetupGo(next.go[0], next.go[1] || ""); }); return; }
-      }
-    } catch (e) { /* fall through to the tab tip */ }
     var tip = TIPS[tab];
     if (tip) showNudge("tip:" + tab, tip.t, tip.b || null, function () { location.href = tip.href; });
   }

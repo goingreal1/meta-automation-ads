@@ -449,11 +449,12 @@ async function adxAccount(root) {
 async function adxLink(root) {
   root.innerHTML = `<div class="empty"><div class="spin" style="width:18px;height:18px;border-width:2px;"></div></div>`;
   const isAdm = bvIsAdminRole();
-  const [buyers, conns, bizRes] = await Promise.all([
+  let [buyers, conns, bizRes] = await Promise.all([
     sbQuery("media_buyers", "select=id,name,code,meta_partner_business_id&order=code.asc").catch(() => []),
     sbQuery("meta_connections_public", "select=*&status=eq.active&order=connected_at.desc").catch(() => []),
     sbFn("sync-partner-accounts", { access_token: sessionData.access_token, mode: "get_business_id" }).catch(() => ({})),
   ]);
+  if (typeof bvEnsureOwnBuyer === "function") buyers = await bvEnsureOwnBuyer(buyers);
   const mineList = isAdm ? (buyers || []) : (buyers || []).filter(b => b.id === window.myProfile?.media_buyer_id);
   if (!mineList.length) { root.innerHTML = `<div class="adx-note">Add a media buyer first (More settings, then Business &amp; team), then come back to link an ad account.</div>`; return; }
   const sel = window.bvAdxBuyer && mineList.some(b => b.id === window.bvAdxBuyer) ? window.bvAdxBuyer : (mineList.find(b => b.id === window.myProfile?.media_buyer_id) || mineList[0]).id;

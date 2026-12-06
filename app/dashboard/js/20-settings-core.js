@@ -76,14 +76,18 @@ async function bvSetupState() {
     sbCount("campaigns", "").catch(() => 0),
     sbFn("ai-connections", { action: "list" }).then(r => (r?.apps || []).length).catch(() => 0),
   ]);
+  // label is the short name; title and text are what the Get Started card on Home shows; c is the colour of its icon.
   const items = [
-    { label: "Get an ad account", done: mine.length > 0, go: ["settings", "accounts"] },
-    { label: "Set your pixel and Page", done: mine.some(a => a.meta_pixel_id && a.fb_page_id), go: ["settings", "pages"] },
-    { label: "Connect your favourite AI app", done: ai > 0, go: ["settings", "aiapps"] },
-    { label: "Build your sales page", done: (sites || []).some(x => x.status === "published") || (sites || []).length > 0, go: ["websites"] },
-    { label: "Launch your first ad", done: camps > 0, go: ["campaigns"] },
+    { label: "Get an ad account", title: "Connect your ad account", text: "Log in with Facebook, or share your ad account with Revora as a partner.", c: "#1f6fff", ic: "link", done: mine.length > 0, go: ["settings", "accounts"] },
+    { label: "Set your pixel and Page", title: "Choose your Page and dataset", text: "The Facebook Page your ads run as, and the dataset that counts your orders.", c: "#7c4dff", ic: "page", done: mine.some(a => a.meta_pixel_id && a.fb_page_id), go: ["settings", "pages"] },
+    { label: "Add money for ads", title: "Add money for ads", text: "Fund your wallet so Meta can spend on your ads.", c: "#18a35a", ic: "wallet", done: mine.some(a => Number(a.balance_naira) > 0), go: ["wallet"] },
+    { label: "Add a product", title: "Add what you sell", text: "Add a product with its price, so orders and ads know what you are selling.", c: "#d98200", ic: "box", done: products > 0, go: ["products"] },
+    { label: "Build your sales page", title: "Build your sales page", text: "A page where people see your product and order.", c: "#e5484d", ic: "page", done: (sites || []).length > 0, go: ["websites"] },
+    { label: "Launch your first ad", title: "Launch your first ad", text: "Pick a goal, add your creative and start running.", c: "#0d9aa8", ic: "rocket", done: camps > 0, go: ["campaigns"] },
+    { label: "Connect your favourite AI app", title: "Connect your AI app", text: "Optional. Let ChatGPT or Claude work with your Revora account.", c: "#8e8e93", ic: "spark", optional: true, done: ai > 0, go: ["settings", "aiapps"] },
   ];
-  return { items, done: items.every(i => i.done), pct: Math.round(items.filter(i => i.done).length / items.length * 100) };
+  const need = items.filter(i => !i.optional);
+  return { items, done: need.every(i => i.done), pct: Math.round(need.filter(i => i.done).length / need.length * 100) };
 }
 function bvSetupChecklistHtml(st) {
   const next = st.items.find(i => !i.done);

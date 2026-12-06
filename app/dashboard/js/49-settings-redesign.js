@@ -71,14 +71,25 @@
     b.onclick = () => { if (fb.buyer) bvFbStart(fb.buyer); };
   }
 
+  // A new owner has no media buyer yet, and Facebook needs one to connect to. Make one from the owner's own name.
+  window.bvEnsureOwnBuyer = async function (buyers) {
+    if ((buyers || []).length || !["owner", "admin"].includes(window.myProfile?.role)) return buyers || [];
+    const name = String(window.myProfile?.display_name || "").trim() || "Me";
+    const code = (name.replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "ME").toUpperCase();
+    const { error } = await supabaseClient.from("media_buyers").insert({ name, code });
+    if (error) { console.error("own media buyer:", error.message); return []; }
+    return await sbQuery("media_buyers", "select=id,name,code,meta_partner_business_id&order=code.asc").catch(() => []);
+  };
+
   async function loadConnection() {
     const host = document.getElementById("sxConn");
     if (!host) return;
     const mine = window.myProfile?.media_buyer_id;
-    const [buyers, conns] = await Promise.all([
+    let [buyers, conns] = await Promise.all([
       sbQuery("media_buyers", "select=id,name,code&order=code.asc").catch(() => []),
       sbQuery("meta_connections_public", "select=*&status=eq.active&order=connected_at.desc").catch(() => []),
     ]);
+    buyers = await bvEnsureOwnBuyer(buyers);
     const list = ctx.isAdmin ? buyers || [] : (buyers || []).filter((x) => x.id === mine);
     const wanted = window.bvFbBuyer || mine;
     fb = { buyers: list, conns: conns || [], buyer: list.some((x) => x.id === wanted) ? wanted : list[0]?.id || null, loaded: true };

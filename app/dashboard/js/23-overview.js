@@ -64,7 +64,7 @@ async function renderOverview(el) {
     sbQuery("orders", `select=order_status,order_value_naira,media_buyer_id,ordered_at,delivery_stage&ordered_at=gte.${pSince}T00:00:00%2B01:00&order=ordered_at.desc&limit=5000`).catch(() => []),
     isAdmin ? sbQuery("media_buyers", "select=id,code,name&order=code.asc").catch(() => []) : Promise.resolve([]),
     fetchWalletBalances().catch(() => ({ walletBalances: {}, fundingWalletBalance: null })),
-    bvSetupState().catch(() => null),
+    Promise.resolve(null),
     canAds ? fetchLiveDaily(pSince, until) : Promise.resolve({ ok: true, rows: [], accounts: [] }),
     canAds ? amCall({ action: "balances" }) : Promise.resolve(null),
     canAds ? sbCount("ai_team_images", "status=eq.ready").catch(() => 0) : Promise.resolve(0),
@@ -118,7 +118,6 @@ async function renderOverview(el) {
     if (a.available != null && a.low_threshold != null && a.available <= a.low_threshold) attn.push({ k: "w", ic: "wallet", t: `${escH(a.name || "Ad account")} balance is low`, s: `${fN2(a.available)} left on Meta`, b: "Top up", go: "wallet" });
     if (a.account_status && a.account_status !== 1) attn.push({ k: "b", ic: "alert", t: `${escH(a.name || "Ad account")}: ${escH(AM_ACCT_STATUS[a.account_status] || "account issue")}`, s: "Meta flagged this ad account", b: "Settings", go: "settings" });
   });
-  if (setup && !setup.done) { const nx = setup.items.find((i) => !i.done); if (nx) attn.push({ k: "i", ic: "star", t: `Next step: ${escH(nx.label)}`, s: "Finish setup to unlock everything", b: "Do it", setup: nx.go }); }
 
   // ---- pipeline
   const out = cur.filter((o) => o.order_status === "valid" && ["on_the_way", "out_for_delivery", "picked_up", "in_transit"].includes(o.delivery_stage)).length;
