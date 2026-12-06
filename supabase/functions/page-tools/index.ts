@@ -400,7 +400,7 @@ Deno.serve(async (req)=>{
             if (!cust?.id) continue;
             const have = known.get(String(cust.id));
             if (have?.last_message_at && conv.updated_time && Date.parse(conv.updated_time) <= Date.parse(have.last_message_at) + 60000
-              && have.avatar_url && have.avatar_at && Date.now() - Date.parse(have.avatar_at) <= 3 * 86400000) continue;
+              && have.avatar_at && Date.now() - Date.parse(have.avatar_at) <= 3 * 86400000) continue; // a customer with no profile picture still counts as checked (avatar_at is set); before, those chats were rewritten every 2 minutes
             const { data: th } = await db.from("channel_threads").upsert({ company_id, channel: "messenger", page_id: pid, ext_id: String(cust.id), name: cust.name ?? null, fb_thread_id: conv.id }, { onConflict: "page_id,ext_id,channel" }).select("id, unread_count, avatar_url, avatar_at").single();
             if (!th) continue;
             // Profile picture (Meta's User Profile API, page-scoped id): fetched when missing, then refreshed every 3 days because the link expires.
