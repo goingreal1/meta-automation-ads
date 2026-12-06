@@ -128,6 +128,8 @@ async function init() {
     const detail = new URLSearchParams(window.location.search).get("detail") || "";
     activeTab = "settings";
     window.oauthToast = { ok: oauthResult === "connected", detail };
+    // The new Settings screens do not draw that message, so say it as a pop-up too. It must never be lost.
+    setTimeout(() => { if (typeof bvToast === "function") bvToast(detail || (oauthResult === "connected" ? "Facebook connected." : "Facebook did not connect."), oauthResult === "connected" ? "" : "err"); }, 1200);
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "settings"));
     history.replaceState(null, "", window.location.pathname);
   }
