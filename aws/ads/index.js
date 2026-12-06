@@ -125,6 +125,16 @@ async function snapSend(method, url, token, key, body) {
   return item[key.replace(/s$/, "")] || item;
 }
 
+const sha = (v) => crypto.createHash("sha256").update(String(v)).digest("hex");
+const CAPI = "https://tr.snapchat.com/v3";
+// One call to Snapchat's Conversions API. validate=true only checks the payload; testCode keeps the event out of real reporting.
+async function snapCapi(token, pixelId, events, { validate = false, testCode = "" } = {}) {
+  const url = `${CAPI}/${pixelId}/events${validate ? "/validate" : ""}?access_token=${encodeURIComponent(token)}`;
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: events, ...(testCode ? { test_event_code: testCode } : {}) }) });
+  const j = await r.json().catch(() => ({}));
+  return { http: r.status, ok: r.ok && String(j.status || "").toUpperCase() !== "INVALID", body: j };
+}
+
 const SUPA_HOST = new URL(SUPA).host;
 // Snapchat rejects emoji (and most symbols) in a brand name, and profile names often have them.
 const cleanBrand = (v) => String(v || "").replace(/[^\p{L}\p{N} &'.\-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 32);
@@ -340,6 +350,18 @@ const routes = {
     return reply(200, { ok: true, results: out });
   },
 
+  // Signed direct invokes only: does Snapchat take our login token on the Conversions API? Sends a test purchase (validate, then a test-coded event).
+  async "/snap/capi_test"(who, b) {
+    if (who.internal !== true) return reply(403, { error: "Not allowed." });
+    const c = await ownConnection(who, b.connection_id);
+    if (!c) return reply(404, { error: "Connection not found." });
+    const token = await accessTokenFor(c.id);
+    const ev = [{ event_name: "PURCHASE", event_time: Date.now(), event_id: "revora-capi-test-" + Date.now(), action_source: "WEB", event_source_url: "https://revoracrm.app/",
+      user_data: { em: [sha("test@revoracrm.app")], ph: [sha("2348000000000")], country: [sha("ng")], client_ip_address: "203.0.113.10", client_user_agent: "Mozilla/5.0 (RevoraTest)" },
+      custom_data: { currency: "NGN", value: 1000, order_id: "revora-test" } }];
+    return reply(200, { validate: await snapCapi(token, b.pixel_id, ev, { validate: true }), test_event: await snapCapi(token, b.pixel_id, ev, { testCode: b.test_code || "REVORA_TEST" }) });
+  },
+
   async "/snap/disconnect"(who, b) {
     const c = await ownConnection(who, b.connection_id);
     if (!c) return reply(404, { error: "Connection not found." });
@@ -351,7 +373,7 @@ const routes = {
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);
