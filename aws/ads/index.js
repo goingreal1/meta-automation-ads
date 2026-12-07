@@ -53,6 +53,12 @@ const TT_AUTH = "https://business-api.tiktok.com/portal/auth";
 const TT_API = "https://business-api.tiktok.com/open_api/v1.3";
 
 // One call to TikTok. TikTok answers HTTP 200 with { code, message, data }; code 0 means success.
+// A failed refresh only switches the connection off when the platform says the login itself is no good (revoked, expired, no token).
+// A busy moment, a timeout or a rate limit must not: it used to hide the whole TikTok or Snapchat login from Ads Manager until someone pressed Refresh.
+function loginLost(e) {
+  const m = String((e && e.message) || e || "");
+  return /\b4010[0-5]\b|\b40001\b|access.?token|expired|revoked|invalid.?(grant|token)|unauthori[sz]ed|no saved login|\b401\b/i.test(m) && !/rate|too many|frequen|timeout|timed out|busy|\b5\d\d\b/i.test(m);
+}
 async function ttCall(method, path, token, { query, body } = {}) {
   const url = new URL(TT_API + path);
   for (const [k, v] of Object.entries(query || {})) url.searchParams.set(k, typeof v === "string" ? v : JSON.stringify(v));
@@ -590,7 +596,7 @@ const routes = {
       const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ...pickDefaults(c, adAccounts, profiles), ad_accounts: adAccounts, profiles, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
       return reply(200, { connection: upd });
     } catch (e) {
-      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { status: "error", last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { ...(loginLost(e) ? { status: "error" } : {}), last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
       return reply(502, { error: String(e.message || e) });
     }
   },
@@ -1052,7 +1058,7 @@ const routes = {
       const upd = (await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", prefer: "return=representation", body: { ...ttDefaults(c, adAccounts, profiles), ad_accounts: adAccounts, profiles, status: "active", last_synced_at: new Date().toISOString(), last_error: null } }))[0];
       return reply(200, { connection: upd });
     } catch (e) {
-      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { status: "error", last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
+      await rest(`platform_connections?id=eq.${c.id}`, { method: "PATCH", body: { ...(loginLost(e) ? { status: "error" } : {}), last_error: String(e.message || e).slice(0, 300) } }).catch(() => {});
       return reply(502, { error: String(e.message || e) });
     }
   },
