@@ -12,7 +12,7 @@
       if (!j || !j.success) return;
       for (const p of j.pages || []) if (!r.profiles.some((x) => x.id === p.id)) r.profiles.push({ id: p.id, name: p.name });
       for (const p of j.pixels || []) if (!r.a.pixels.some((x) => x.id === p.id)) r.a.pixels.push({ id: p.id, name: p.name });
-      M.fix("m"); if (M.D.step === 4 && typeof M.draw === "function") M.draw();
+      M.fix("m"); if (M.D.step === 0 && typeof M.redraw === "function") M.redraw();
     } catch (_) { /* the saved Page and dataset still work */ }
   };
   M.P.m = {
