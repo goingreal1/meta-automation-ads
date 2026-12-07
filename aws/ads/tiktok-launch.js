@@ -28,8 +28,12 @@ function plan(b, acct, profiles) {
   if (camp && !(campBudget >= 1)) return { error: "Enter a daily budget." };
   const groups = Array.isArray(b.groups) ? b.groups.slice(0, 20) : [];
   if (!groups.length) return { error: "Add an ad group." };
-  const off = b.paused !== false; // switched off unless the person said otherwise
-  const start = new Date(Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
+  // Launches live (TikTok reviews the ads first). Switched off only when the person asked for a draft. A start time schedules it.
+  const off = b.paused === true;
+  const at = b.start_time ? Date.parse(b.start_time) : NaN;
+  if (b.start_time && !(at > Date.now() + 10 * 60000)) return { error: "The start time must be at least 15 minutes from now." };
+  if (off && b.start_time) return { error: "Pick one: schedule it, or create it switched off. A switched-off campaign never starts by itself." };
+  const start = new Date(at > 0 ? at : Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
   const out = [];
   for (const [i, x] of groups.entries()) {
     const gname = String(x.name || "").trim().slice(0, 512) || "Ad group " + (i + 1);
@@ -56,7 +60,7 @@ function plan(b, acct, profiles) {
     out.push({ name: gname, budget, pixel, event, age, gender, country: String(x.country || "NG").toUpperCase(), ads: cleanAds });
   }
   return {
-    g, name, off, groups: out,
+    g, name, off, start: b.start_time ? new Date(at).toISOString() : null, groups: out,
     campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget: campBudget } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
     adgroup: (x, campaign_id, locations) => ({
       advertiser_id: acct.id, campaign_id, adgroup_name: x.name, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
@@ -85,7 +89,8 @@ function card(p, acct, b) {
     name: p.name, goal_label: GOAL_LABEL[b.goal], ad_account: acct.name, currency: acct.currency || "",
     daily_budget: b.budget_level === "campaign" ? Number(b.budget) : p.groups.reduce((n, g) => n + g.budget, 0),
     budget_note: b.budget_level === "campaign" ? "one campaign budget shared by the ad groups" : "added up over the ad groups",
-    will_be: p.off ? "created switched off (spends nothing until switched on)" : "live (starts after TikTok reviews the ads)",
+    will_be: p.off ? "created switched off (spends nothing until switched on)" : p.start ? "scheduled (spends nothing until the start time)" : "live (starts after TikTok reviews the ads)",
+    starts: p.start || null,
     countries: [...new Set(p.groups.map((g) => g.country))], ages: first.age ? first.age.map((x) => x.replace("AGE_", "").replace("_", "-")).join(", ") : "all adult ages",
     gender: { GENDER_MALE: "men", GENDER_FEMALE: "women" }[first.gender] || "everyone",
     tiktok_account: first.ads[0].identity.name || first.ads[0].identity.id, pixel: first.pixel ? first.pixel.name : null, event: first.event || null,
@@ -158,7 +163,7 @@ module.exports = function tiktokLaunch({ ttCall, ttTokenFor, ownConnection, repl
           const ad = await stage(`Ads in "${x.name}"`, () => ttCall("POST", "/ad/create/", token, { body: p.ads(x, adgroup_id, media) }));
           ids.push({ adgroup_id, ad_ids: ad.ad_ids || [] });
         }
-        return reply(200, { ok: true, status: p.off ? "off" : "on", campaign_id: made.campaign_id, adgroups: ids });
+        return reply(200, { ok: true, status: p.off ? "off" : p.start ? "scheduled" : "on", campaign_id: made.campaign_id, adgroups: ids });
       } catch (e) {
         return reply(e.stage ? 422 : 500, { error: String(e.message || e).slice(0, 250), stage: e.stage || null });
       }

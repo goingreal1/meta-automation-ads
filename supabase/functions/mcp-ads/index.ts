@@ -648,7 +648,7 @@ FUNDING AND MONEY: people ask in many ways (send, transfer, pay, fund, top up, "
 
 SNAPCHAT: Revora can also run ads on Snapchat. Call list_snapchat_accounts first (is a login connected, which ad account, profile and pixel are the defaults, and whether billing is set up) and list_snapchat_campaigns to see what was created. LAUNCHING ON SNAPCHAT: gather what the person has not told you (what to promote, the website link, the daily budget IN THE AD ACCOUNT'S CURRENCY (shown by list_snapchat_accounts, usually USD), goal (traffic, sales or leads), which pictures or videos from list_creatives, a headline of up to 34 characters for each, countries and ages, and whether to start NOW or SCHEDULE it). Then call launch_snapchat_campaign with person_approved false: it checks every picture and returns an approval card without creating or spending anything. Show card_markdown exactly, end with 'Reply YES and I will launch this now', and only on a clear yes call it again with the same arguments and person_approved true. To schedule, pass start_time as ISO 8601 with the Lagos offset (Nigeria is UTC+1), at least 15 minutes ahead and within 6 months, say the date and time back in plain words, and afterwards say it is SCHEDULED, not live. It is created ACTIVE (not paused) unless the person asks for a draft (paused true); never set both paused and start_time. After launch, Snapchat reviews the ads first: say 'created, Snapchat is reviewing it', not 'live'. Use get_snapchat_results to report how Snapchat campaigns are doing.
 
-TIKTOK: Revora can also run ads on TikTok (each ad is a video). Call list_tiktok_accounts first (is a login connected, which ad account, TikTok account and pixel are the defaults). LAUNCHING ON TIKTOK: gather what the person has not told you (what to promote, the website link, the daily budget IN THE AD ACCOUNT'S CURRENCY, goal: traffic, sales, leads, video views or reach, which VIDEOS from list_creatives, the ad text up to 100 characters, countries and ages). Then call launch_tiktok_campaign with person_approved false: it checks everything and returns an approval card without creating or spending anything. Show card_markdown exactly, end with 'Reply YES and I will create this now', and only on a clear yes call it again with the same arguments and person_approved true. By default pass paused true so it is created SWITCHED OFF and spends nothing until the person switches it on; only create it live if they clearly ask. After a launch say 'created on TikTok', never 'live' until TikTok has reviewed the ads.
+TIKTOK: Revora can also run ads on TikTok (each ad is a video). Call list_tiktok_accounts first (is a login connected, which ad account, TikTok account and pixel are the defaults). LAUNCHING ON TIKTOK: gather what the person has not told you (what to promote, the website link, the daily budget IN THE AD ACCOUNT'S CURRENCY, goal: traffic, sales, leads, video views or reach, which VIDEOS from list_creatives, the ad text up to 100 characters, countries and ages). Then call launch_tiktok_campaign with person_approved false: it checks everything and returns an approval card without creating or spending anything. Show card_markdown exactly, end with 'Reply YES and I will launch this now', and only on a clear yes call it again with the same arguments and person_approved true. After the yes it is created and starts running (TikTok reviews the ads first). To schedule it, pass start_time; pass paused true only if the person asks for a draft that stays switched off. After a launch say 'created on TikTok, TikTok is reviewing it', never 'live' until TikTok has reviewed the ads.
 
 SAFETY: never say anything is live until a launch tool confirms it. Money moves only through transfer_money and decide_fund_request (approve) after the PIN; never any other way. If a tool returns needs_info, ask the person that question instead of guessing.`;
 const SETUP_NEEDED = `This Revora login has not finished setting up yet. Tell the person to open ${SITE}/setup-company.html and choose Personal or Company (it takes a minute), then come back and ask again.`;
@@ -819,8 +819,8 @@ const TOOLS = [
   },
   {
     name: "launch_tiktok_campaign",
-    title: "CREATE a TikTok campaign (can spend money)",
-    description: "Creates a campaign on TikTok: one campaign, one ad group (budget, location, ages) and one ad per video. TWO STEPS. Step 1: call with person_approved false (or left out): NOTHING is created and no money is spent; you get an approval_card. Show card_markdown exactly as given, then ask 'Reply YES and I will create this now.' Step 2: after the person's clear yes, call again with the SAME arguments and person_approved true. Pass paused true (the default for this tool) so it is created switched off and spends nothing until the person switches it on in Ads Manager; pass paused false only if they clearly ask for it live. Never say it is live: say 'created on TikTok'. If a step fails nothing is left behind.",
+    title: "LAUNCH a TikTok campaign (spends money)",
+    description: "Creates a campaign on TikTok: one campaign, one ad group (budget, location, ages) and one ad per video. TWO STEPS. Step 1: call with person_approved false (or left out): NOTHING is created and no money is spent; you get an approval_card. Show card_markdown exactly as given, then ask 'Reply YES and I will launch this now.' Step 2: after the person's clear yes, call again with the SAME arguments and person_approved true. After the yes it is created and runs (TikTok reviews the ads first). To schedule, pass start_time as ISO 8601 with the Lagos offset (Nigeria is UTC+1), at least 15 minutes ahead; say the date and time back and say it is SCHEDULED. Pass paused true only if the person wants a draft that stays switched off; never combine paused with start_time. Never say it is live: say 'created on TikTok, TikTok is reviewing it'. If a step fails nothing is left behind.",
     inputSchema: OBJ({
       name: str("Campaign name, up to 100 characters."),
       goal: { type: "string", enum: ["traffic", "sales", "leads", "video", "reach"], description: "traffic = website visits. sales and leads need a TikTok pixel. video = video views. reach = reach." },
@@ -845,7 +845,8 @@ const TOOLS = [
       country: str("Two-letter country code, for example NG. Default NG."),
       ages: { type: "array", items: { type: "string", enum: ["AGE_18_24", "AGE_25_34", "AGE_35_44", "AGE_45_54", "AGE_55_100"] }, description: "Age groups. Leave out for all adults." },
       gender: { type: "string", enum: ["MALE", "FEMALE"], description: "Leave out for everyone." },
-      paused: { type: "boolean", description: "Default true: created switched off. False only if the person clearly asks to start it live." },
+      start_time: str("Optional schedule, ISO 8601 with the Lagos offset, for example 2026-12-10T08:00:00+01:00. At least 15 minutes ahead. Leave out to start now."),
+      paused: { type: "boolean", description: "True only if the person wants it created switched OFF (a draft that spends nothing). Never combine with start_time. Default false." },
       ad_account_id: str("TikTok ad account id from list_tiktok_accounts. Optional: the default one is used."),
       tiktok_account_id: str("The TikTok account the ad runs as (from list_tiktok_accounts). Optional: the default one is used."),
       pixel_id: str("TikTok pixel id. Optional: the default one is used."),
@@ -857,8 +858,10 @@ const TOOLS = [
     run: async (a, c)=>{
       if (!["owner", "admin", "buyer"].includes(c.role)) return { error: "Your role cannot use ad platforms." };
       const approved = a?.person_approved === true;
+      if (a?.paused === true && a?.start_time) return { error: "Pick one: either schedule it (start_time) or create it paused. A paused campaign never starts by itself. Ask the person which they want." };
+      if (a?.start_time && !(Date.parse(a.start_time) > Date.now() + 15 * 60000)) return { error: "start_time must be a valid date at least 15 minutes from now (ISO 8601 with the Lagos offset). Ask the person for a later time, or leave it out to start now." };
       const body = {
-        name: a?.name, goal: a?.goal, budget_level: "campaign", budget: a?.daily_budget, paused: a?.paused !== false, ad_account_id: a?.ad_account_id, dry_run: !approved,
+        name: a?.name, goal: a?.goal, budget_level: "campaign", budget: a?.daily_budget, paused: a?.paused === true, start_time: a?.start_time, ad_account_id: a?.ad_account_id, dry_run: !approved,
         groups: [{ name: "Ad group 1", event: a?.event, pixel_id: a?.pixel_id, country: a?.country ?? "NG", ages: a?.ages, gender: a?.gender ? `GENDER_${a.gender}` : undefined,
           ads: (a?.ads ?? []).map((x, i)=>({ name: x.name ?? `Ad ${i + 1}`, video_url: x.video_url, text: x.text, cta: x.cta, url: a?.url, identity_id: a?.tiktok_account_id })) }]
       };
@@ -869,17 +872,17 @@ const TOOLS = [
         if (r.j.dry_run !== true || !k) return { launched: false, error: "The TikTok service did not return an approval card. Nothing was created. Try again in a moment." };
         const rows = [
           ["Platform", "TikTok"], ["Campaign", k.name], ["Goal", k.goal_label], ["Ad account", `${k.ad_account} (${k.currency})`],
-          ["Daily budget", `${money(k.daily_budget, k.currency)} (${k.budget_note})`], ["Status after creating", k.will_be],
+          ["Daily budget", `${money(k.daily_budget, k.currency)} (${k.budget_note})`], ["Status after launch", k.will_be], ...(k.starts ? [["Starts", lagos(k.starts)]] : []),
           ["Who sees it", `${k.countries.join(", ")} · ages ${k.ages} · ${k.gender}`], ["Runs as", k.tiktok_account], ...(k.pixel ? [["Pixel", `${k.pixel}${k.event ? " · " + k.event : ""}`]] : []),
           ["Ads", k.ad_groups.flatMap((g)=>g.ads).map((x, i)=>`${i + 1}. "${x.text}" (${x.button})`).join("; ")], ...(k.ad_groups[0]?.ads[0]?.link ? [["Link", k.ad_groups[0].ads[0].link]] : [])
         ];
         const card_markdown = "| | |\n|---|---|\n" + rows.map(([x, y])=>`| ${x} | ${String(y).replace(/\|/g, "/")} |`).join("\n");
-        return { launched: false, needs_approval: true, approval_card: k, card_markdown, next: `NOTHING has been created and no money is spent. Show card_markdown exactly as given. Say in one line that it will be ${k.will_be}. End with: Reply YES and I will create this now.` };
+        return { launched: false, needs_approval: true, approval_card: k, card_markdown, next: `NOTHING has been created and no money is spent. Show card_markdown exactly as given. Say in one line that it will be ${k.will_be}. End with: Reply YES and I will launch this now.` };
       }
       const j = r.j;
       return {
         launched: true, status: j.status, campaign_id: j.campaign_id, tiktok_ids: j.adgroups,
-        next: j.status === "off" ? "It is CREATED on TikTok but SWITCHED OFF: it spends nothing. Tell the person to switch it on in Ads Manager when they are ready. Never say it is live." : "It is created on TikTok and set to run. TikTok reviews every new ad first (usually under a day), then it starts delivering. Say that, not that it is already running."
+        next: j.status === "off" ? "It is CREATED on TikTok but SWITCHED OFF (a draft): it spends nothing. Tell the person to switch it on in Ads Manager when they are ready. Never say it is live." : j.status === "scheduled" ? "It is SCHEDULED on TikTok: it spends nothing until the start time. Say so, with the date and time. Never say it is live." : "It is created on TikTok and set to run. TikTok reviews every new ad first (usually under a day), then it starts delivering. Say that, not that it is already running."
       };
     }
   },
