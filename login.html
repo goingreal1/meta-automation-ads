@@ -631,6 +631,15 @@ if(document.readyState==="complete")ready();else window.addEventListener("load",
         if (!r.ok) throw new Error(r.error || 'Could not sign in.');
         pending = { email, password };
         statusMsg.className = "msg";
+        // Test accounts on the "no code needed" list: the server already checked the password, so sign in straight away.
+        if (r.mode === 'direct') {
+          const { error: dErr } = await supaClient.auth.signInWithPassword({ email, password });
+          if (dErr) throw new Error('Sign-in was refused. Please try again.');
+          pending = null;
+          statusMsg.textContent = 'Signed in. Redirecting...'; statusMsg.className = 'msg ok';
+          await proceed();
+          return;
+        }
         // Authenticator app set up: ask for that code only (no email is sent).
         showCodeStep(r.mode === 'totp' ? 'totp2' : 'email', email);
       } else {
