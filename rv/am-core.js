@@ -80,7 +80,7 @@
     const [m, sn, tk] = await Promise.all([
       sb.from("ad_accounts").select("id,nickname,status,meta_ad_account_id,fb_page_name,fb_page_id,ig_username,billing_mode,meta_pixel_id").eq("status", "active").order("nickname"),
       sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,capi_mode,capi_last_event_at,capi_sent_count").eq("platform", "snapchat").eq("status", "active"),
-      sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,last_synced_at").eq("platform", "tiktok").eq("status", "active"),
+      sb.from("platform_connections").select("id,platform,status,external_user_name,ad_accounts,profiles,default_ad_account_id,default_profile_id,default_pixel_id,last_synced_at").eq("platform", "tiktok").in("status", ["active", "error"]), // a login that hit a hiccup stays listed; opening Ads Manager retries it (rv/am-pages2.js)
     ]);
     const out = [];
     for (const x of m.data || []) out.push({ key: "m:" + x.id, p: "meta", letter: "f", plat: "Meta", id: x.id, name: x.nickname || x.meta_ad_account_id || "Meta ad account", ...AM.currencyInfo("NGN"), raw: x });
