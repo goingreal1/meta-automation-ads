@@ -30,7 +30,12 @@ Parameters:
     Description: Names the customer-sites address answers on once the certificate is set (sites.revoracrm.app, outreachhq.xyz ...).
 
 Conditions:
-  HasCert: !Not [!Equals [!Ref CertificateArn, ""]]
+  HasWebCert: !And
+    - !Not [!Equals [!Ref CertificateArn, ""]]
+    - !Not [!Equals [!Select [0, !Ref WebAliases], ""]]
+  HasSitesCert: !And
+    - !Not [!Equals [!Ref CertificateArn, ""]]
+    - !Not [!Equals [!Select [0, !Ref SitesAliases], ""]]
 
 Resources:
   # ------------------------------------------------------------------ pages bucket
@@ -295,9 +300,9 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_All
-        Aliases: !If [HasCert, !Ref WebAliases, !Ref "AWS::NoValue"]
+        Aliases: !If [HasWebCert, !Ref WebAliases, !Ref "AWS::NoValue"]
         ViewerCertificate: !If
-          - HasCert
+          - HasWebCert
           - { AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
           - { CloudFrontDefaultCertificate: true }
         Origins:
@@ -339,9 +344,9 @@ __WEB_BEHAVIORS__
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_All
-        Aliases: !If [HasCert, !Ref SitesAliases, !Ref "AWS::NoValue"]
+        Aliases: !If [HasSitesCert, !Ref SitesAliases, !Ref "AWS::NoValue"]
         ViewerCertificate: !If
-          - HasCert
+          - HasSitesCert
           - { AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
           - { CloudFrontDefaultCertificate: true }
         Origins:
