@@ -145,6 +145,8 @@ async function init() {
   const oauthResult = new URLSearchParams(window.location.search).get("meta_oauth");
   if (oauthResult) {
     const detail = new URLSearchParams(window.location.search).get("detail") || "";
+    // Connecting Facebook, TikTok or Snapchat is done in Ads Manager now: send the person back there with the outcome (it shows it as a pop-up).
+    location.replace("/ads-manager?am_note=" + encodeURIComponent(detail || (oauthResult === "connected" ? "Connected." : "It did not connect.")) + (oauthResult === "connected" ? "" : "&am_err=1") + "#/accounts");
     activeTab = "settings";
     window.oauthToast = { ok: oauthResult === "connected", detail };
     // The new Settings screens do not draw that message, so say it as a pop-up too. It must never be lost.
@@ -378,6 +380,9 @@ const BV_ADX_TITLES = { snap: "Snapchat", tiktok: "TikTok", list: "Ad accounts",
 const BV_ADX_BACK = { snap: "Snapchat", tiktok: "TikTok", list: "Accounts", acct: "Account", link: "Link", pages: "Pages", page: "Page", datasets: "Datasets", dataset: "Dataset", dsnew: "New", dslink: "Dataset", pgadd: "Add", pglink: "Page", auto: "Automation", autonotif: "Alerts", autowa: "Alerts", autoemail: "Alerts", autokill: "Rules", autoai: "AI agent", autosec: "Security", autopage: "Automation" };
 let bvAdx = { screen: "list", id: null, stack: [] };
 function bvAdxOpen(screen, id) {
+  // Ad accounts, Pages and Datasets live in Ads Manager now (one design for laptop and phone): these three entries go there.
+  const AM_SCREEN = { list: "accounts", pages: "pages", datasets: "pixels" };
+  if (!id && AM_SCREEN[screen || "list"]) { location.href = "/ads-manager#/" + AM_SCREEN[screen || "list"]; return; }
   document.getElementById("bvBuilderOverlay")?.remove();
   bvAdx = { screen: screen || "list", id: id || null, stack: [] };
   activeTab = "adx";

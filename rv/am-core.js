@@ -16,7 +16,7 @@
   const SYMBOL = { NGN: "₦", USD: "$", EUR: "€", GBP: "£", GHS: "GH₵", KES: "KSh ", ZAR: "R", CAD: "CA$", AUD: "A$" };
   const CUR_NAME = { NGN: "Naira", USD: "US dollar", EUR: "Euro", GBP: "Pound", GHS: "Cedi", KES: "Shilling", ZAR: "Rand", CAD: "Canadian dollar", AUD: "Australian dollar" };
 
-  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pixels", "pix", "Pages & datasets", "Datasets"], ["journeys", "path", "Journeys", "Journeys"], ["insights", "bars", "Page insights", "Insights"], ["rules", "stop", "Auto-pause rules", "Rules"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
+  const NAV = [["overview", "home", "Overview", "Home"], ["campaigns", "camp", "Campaigns", "Campaigns"], ["accounts", "acc", "Accounts", "Accounts"], ["creative", "img", "Creative", "Creative"], ["pages", "page", "Pages", "Pages"], ["pixels", "pix", "Datasets & pixels", "Datasets"], ["journeys", "path", "Journeys", "Journeys"], ["insights", "bars", "Page insights", "Insights"], ["rules", "stop", "Auto-pause rules", "Rules"], ["integrations", "plug", "Integrations", "Apps"], ["testing", "test", "Testing", "Testing"]];
   const TITLES = Object.fromEntries(NAV.map((n) => [n[0], n[2]]));
   const ICONS = {
     home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -163,7 +163,6 @@
   // Reads the address: which screen, and whether Create is open. Runs at start, on Back/Forward and on a pasted link.
   AM.route = () => {
     const parts = location.hash.replace(/^#[/]?/, "").split("/").filter(Boolean);
-    if (parts[0] === "pages") parts[0] = "pixels"; // Pages and datasets are one screen now
     const page = TITLES[parts[0]] ? parts[0] : null;
     if (page && page !== S.page) AM.go(page, true);
     else if (page) { /* same screen */ }
