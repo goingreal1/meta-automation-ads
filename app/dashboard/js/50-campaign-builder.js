@@ -622,7 +622,7 @@ async function bvOpenDraftsModal() {
   if (!body) return;
   // campaigns planned by an AI assistant wait here until you approve them
   let plans = [];
-  try { plans = await sbQuery("ai_plans", "select=id,created_at&status=eq.draft&order=created_at.desc&limit=5"); } catch (e) { console.error("ai plans", e); }
+  try { plans = await sbQuery("ai_plans", "select=id,created_at&status=eq.draft&plan-%3E%3Emulti_only=is.null&order=created_at.desc&limit=5"); } catch (e) { console.error("ai plans", e); }
   const assistant = document.createElement("div");
   if (Array.isArray(plans) && plans.length) {
     assistant.innerHTML = `<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 8px;">From your AI assistant (waiting for your approval)</div>`;
