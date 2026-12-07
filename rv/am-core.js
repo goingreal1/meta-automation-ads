@@ -177,7 +177,7 @@
     if (!fromRoute) setRoute(S.page + "/new");
     const box = document.createElement("div");
     box.id = "createFrame"; box.className = "create-frame";
-    box.innerHTML = '<div class="create-spin"><div class="skel" style="width:56px;height:56px;border-radius:50%"></div><p>Opening campaign setup…</p></div><button type="button" class="create-x" aria-label="Close">✕</button>';
+    box.innerHTML = '<div class="create-spin"><div class="cs-card">'+(window.RvArt?window.RvArt.rocket(260):'<div class="skel" style="width:56px;height:56px;border-radius:50%"></div>')+'<p>Opening campaign setup…</p><small>Getting your ad accounts, Pages and pixels ready</small></div></div><button type="button" class="create-x" aria-label="Close">✕</button>';
     document.body.appendChild(box);
     const close = (refresh) => { window.removeEventListener("message", onMsg); box.remove(); if (location.hash.endsWith("/new")) setRoute(S.page, true); if (refresh) AM.go(S.page, true); AM.loadDrafts(); };
     box.querySelector(".create-x").addEventListener("click", () => close(false));
