@@ -197,7 +197,7 @@
   }
   function chart(a, daily, k) {
     const arr = daily.map((x) => +x[k] || 0), w = 760, h = 240, pl = 52, pr = 12, pt = 14, pb = 26;
-    if (arr.length < 2) return `<p class="hint" style="padding:60px 0;text-align:center">Pick a longer date range to see the trend by day.</p>`;
+    if (arr.length < 2) return `<div style="padding:18px 0;text-align:center">${art("chart", 220)}<p class="hint" style="margin-top:4px">Pick a longer date range to see the trend by day.</p></div>`;
     const mx = Math.max(...arr) * 1.15 || 1, x = (i) => pl + i * (w - pl - pr) / (arr.length - 1), y = (v) => pt + (h - pt - pb) * (1 - v / mx);
     const fmt = (v) => k === "spend" ? a.cur.trim() + (v >= 1000 ? Math.round(v / 1000) + "k" : v.toFixed(a.dec ? 1 : 0)) : v >= 100 ? String(Math.round(v)) : v.toFixed(k === "roas" ? 1 : 0);
     let g = ""; for (let i = 0; i <= 4; i++) { const v = mx * i / 4; g += `<line x1="${pl}" x2="${w - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line2)"/><text x="${pl - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(v)}</text>`; }
@@ -207,9 +207,15 @@
     return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(k)} by day">${g}<polygon points="${area}" fill="var(--chart1)" opacity=".1"/><polyline points="${pts}" fill="none" stroke="var(--chart1)" stroke-width="2.4" stroke-linejoin="round"/>${arr.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--panel)" stroke="var(--chart1)" stroke-width="2"/>`).join("")}${daily.map((d, i) => i % step ? "" : `<text x="${x(i)}" y="${h - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(lab(d.day))}</text>`).join("")}</svg>`;
   }
 
+  // Small flat icons for Overview (same chips as Accounts): picture first, words second.
+  const OVI = { eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.7 3-5.5 6.5-5.5s5.9 1.8 6.5 5.5M16 5a3.5 3.5 0 0 1 0 7M18 14.8c2 .6 3.2 2.2 3.5 5.2"/>', cart: '<path d="M3 4h2.5l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 17h.01"/>', power: '<path d="M12 3v8M6.4 6.6a8 8 0 1 0 11.2 0"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/>', plus: '<path d="M12 5v14M5 12h14"/>', ok: '<path d="M5 12l5 5 9-10"/>' };
+  const ovi = (k, c) => `<span class="ax-ico ${c} sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OVI[k]}</svg></span>`;
+  const todoIco = (t) => /review/.test(t) ? ovi("clock", "o") : /attention/.test(t) ? ovi("alert", "o") : /switched off/.test(t) ? ovi("power", "p") : /scheduled/.test(t) ? ovi("cal", "b") : /Top up/.test(t) ? ovi("wallet", "o") : /^Add a/.test(t) ? ovi("plus", "b") : ovi("ok", "g");
+  const art = (n, w) => (window.RvArt && window.RvArt[n] ? window.RvArt[n](w) : "");
+
   // ---------- states ----------
   function emptyState() {
-    return `<section class="card artempty">${window.RvArt ? window.RvArt.plug(220) : ""}<h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here. Your ad accounts show up on their own.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
+    return `<section class="card artempty">${window.RvArt ? window.RvArt.plug(220) : ""}<h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook, TikTok or Snapchat under Accounts. Your ad accounts show up here on their own.</p><button class="btn pri" data-p="accounts">Connect an account</button></section>`;
   }
   function loadingState() { return `<div class="card pad"><div class="skel" style="width:40%;margin-bottom:12px"></div><div class="skel" style="width:70%;margin-bottom:12px"></div><div class="skel" style="width:55%"></div></div>`; }
   function errorState(c) { return `<section class="card artempty">${window.RvArt ? window.RvArt.bug(200) : ""}<h2 class="h3">That did not load</h2><p class="sub4">${esc(c.err)}</p><button class="btn pri" data-retry>Try again</button></section>`; }
@@ -222,7 +228,7 @@
     const d = c.d, rows = d.campaigns, t = totals(rows);
     const roas = t.spend && t.val ? (t.val / t.spend).toFixed(2) : null;
     const headline = t.spend > 0 ? `You spent <b>${money(t.spend, a)}</b> and got <b>${num(t.pur)} purchase${t.pur === 1 ? "" : "s"}</b> ${periodText()}.` : `You have not spent anything ${periodText()}.`;
-    const sub = t.pur ? `That is ${mval("cpp", t, a)} per purchase.${roas ? ` Every ${a.cur.trim()}1 you spent brought back ${a.cur.trim()}${roas}.` : ""}` : t.spend > 0 ? "No purchases came from these ads in this period yet." : "Switch a campaign on, or launch one from the Revora dashboard.";
+    const sub = t.pur ? `That is ${mval("cpp", t, a)} per purchase.${roas ? ` Every ${a.cur.trim()}1 you spent brought back ${a.cur.trim()}${roas}.` : ""}` : t.spend > 0 ? "No purchases came from these ads in this period yet." : "Switch a campaign on, or press Create to launch one.";
     const mk = ["spend", "results", "page_views"].includes(S.metric) ? S.metric : "spend";
     const series = (k) => (d.daily || []).map((x) => +x[k] || 0);
     // What to do next: only things that are true in the data.
@@ -247,12 +253,12 @@
     ${rows.length ? "" : `<section class="card artempty">${window.RvArt ? window.RvArt.chart(220) : ""}<h2 class="h3">Your numbers will show up here</h2><p class="sub4">Launch a campaign and this page fills in with what you spent, what you got back, and what to do next.</p><button class="btn pri" data-create>Create your first campaign</button></section>`}
     <section class="card hero4"><div>
       <p class="say">${headline}</p><p class="sub4">${sub}</p>
-      <div class="facts"><div><small>Page views</small><b>${t.pv ? num(t.pv) : "—"}</b></div><div><small>People reached</small><b>${t.reach ? num(t.reach) : "—"}</b></div><div><small>Added to cart</small><b>${t.atc ? num(t.atc) : "—"}</b></div></div>
+      <div class="facts"><div>${ovi("eye", "b")}<span><small>Page views</small><b>${t.pv ? num(t.pv) : "—"}</b></span></div><div>${ovi("people", "p")}<span><small>People reached</small><b>${t.reach ? num(t.reach) : "—"}</b></span></div><div>${ovi("cart", "o")}<span><small>Added to cart</small><b>${t.atc ? num(t.atc) : "—"}</b></span></div></div>
     </div><div><div class="seg4">${[["spend", "Spent"], ["results", "Results"], ["page_views", "Page views"]].map((m) => `<button class="${mk === m[0] ? "on" : ""}" data-m="${m[0]}">${m[1]}</button>`).join("")}</div>${chart(a, d.daily || [], mk)}</div></section>
     <div class="setup"><span class="lab">Setup ${ok} of ${setup.length} ready</span>${setup.map((h) => `<span class="sc ${h[0] ? "" : "w"}"><i></i>${h[1]}</span>`).join("")}<button class="btn sm" data-p="accounts">Open accounts</button></div>
     <div class="two4">
-     <section class="card" style="padding:22px"><h2 class="h3">What to do next</h2><div class="lst4" style="margin-top:6px">${todo.slice(0, 5).map((x) => `<div><span class="t"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></span>${x[2] ? `<button class="btn sm pri" data-p="${x[3]}">${x[2]}</button>` : ""}</div>`).join("")}</div></section>
-     <section class="card" style="padding:22px"><div style="display:flex;align-items:center"><h2 class="h3" style="flex:1">Your campaigns</h2><button class="btn sm" data-p="campaigns">See all</button></div><div class="lst4" style="margin-top:6px">${list.length ? list.map((r) => { const st = stText(r, a); return `<div><span class="t"><b>${esc(r.n)}</b><span><span class="stt ${st[1]}">${st[0]}</span> · ${esc(st[2])}</span></span><span class="num"><b>${mval("spend", r, a)}</b><span>${r.pur ? r.pur + " purchase" + (r.pur === 1 ? "" : "s") : "—"}</span></span></div>`; }).join("") : `<div><span class="t"><b>No campaigns yet</b><span>Launch one from the Revora dashboard.</span></span></div>`}</div></section>
+     <section class="card" style="padding:22px"><h2 class="h3">What to do next</h2>${todo.length === 1 && /^Nothing needs/.test(todo[0][0]) ? `<div style="text-align:center;margin-top:8px">${art("tick", 200)}</div>` : ""}<div class="lst4" style="margin-top:6px">${todo.slice(0, 5).map((x) => `<div>${todoIco(x[0])}<span class="t"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></span>${x[2] ? `<button class="btn sm pri" data-p="${x[3]}">${x[2]}</button>` : ""}</div>`).join("")}</div></section>
+     <section class="card" style="padding:22px"><div style="display:flex;align-items:center"><h2 class="h3" style="flex:1">Your campaigns</h2><button class="btn sm" data-p="campaigns">See all</button></div><div class="lst4" style="margin-top:6px">${list.length ? list.map((r) => { const st = stText(r, a); return `<div>${AM.logo(a.p, 34)}<span class="t"><b>${esc(r.n)}</b><span><span class="stt ${st[1]}">${st[0]}</span> · ${esc(st[2])}</span></span><span class="num"><b>${mval("spend", r, a)}</b><span>${r.pur ? r.pur + " purchase" + (r.pur === 1 ? "" : "s") : "—"}</span></span></div>`; }).join("") : `<div style="display:block;text-align:center;border:0">${art("megaphone", 200)}<b style="display:block">No campaigns yet</b><span class="sub4">Press Create to launch one.</span></div>`}</div></section>
     </div>${c.loading ? `<p class="hint">Refreshing…</p>` : ""}`;
   };
 
