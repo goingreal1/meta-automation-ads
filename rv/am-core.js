@@ -96,10 +96,23 @@
     const best = new Map();
     for (const a of out) { const o = best.get(a.key); if (!o || (!(o.raw.pixels || []).length && (a.raw.pixels || []).length)) best.set(a.key, a); }
     for (let i = out.length - 1; i >= 0; i--) if (best.get(out[i].key) !== out[i]) out.splice(i, 1);
+    const before = JSON.stringify(AM.accounts);
     AM.accounts = out;
     AM.connections = { snap: sn.data || [], tt: tk.data || [] };
-    try { const k = localStorage.getItem("am_acct"); if (k && out.some((a) => a.key === k)) S.acct = k; } catch (_) { /* ignore */ }
-    if (!out.some((a) => a.key === S.acct)) S.acct = out[0]?.key || null;
+    pickAcct();
+    saveAccounts();
+    return before !== JSON.stringify(out); // true when something differs from what was on screen
+  }
+  function pickAcct() {
+    try { const k = localStorage.getItem("am_acct"); if (k && AM.accounts.some((a) => a.key === k)) S.acct = k; } catch (_) { /* ignore */ }
+    if (!AM.accounts.some((a) => a.key === S.acct)) S.acct = AM.accounts[0]?.key || null;
+  }
+  // The ad account list is kept on this device (per person), so reloading opens at once and the database is asked behind the scenes.
+  const ACK = () => "am_accts|" + (AM.user ? AM.user.id : "");
+  function saveAccounts() { try { localStorage.setItem(ACK(), JSON.stringify({ at: Date.now(), a: AM.accounts, c: AM.connections })); } catch (_) { /* no storage */ } }
+  function savedAccounts() {
+    try { const h = JSON.parse(localStorage.getItem(ACK())); if (h && Array.isArray(h.a) && h.a.length && h.c) { AM.accounts = h.a; AM.connections = h.c; pickAcct(); return true; } } catch (_) { /* nothing saved */ }
+    return false;
   }
   AM.loadAccounts = loadAccounts;
   // How many unfinished campaigns this person has (shown on the Drafts button). Quiet on any error: the button still works.
@@ -240,6 +253,12 @@
     const u = session.user;
     AM.user = { id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || "" };
     $("#boot").style.display = "none"; $("#landing").hidden = true; $("#appRoot").style.display = "";
+    if (savedAccounts()) { // opens straight away from the saved list; the real list is read behind the scenes and redrawn only if it changed
+      drawNav(); drawTop(); AM.draw(); AM.loadDrafts();
+      loadAccounts().then((changed) => { if (changed) { drawTop(); AM.draw(); } }).catch(() => {});
+      if (AM.onPage) AM.onPage(S.page);
+      return;
+    }
     $("#page").innerHTML = `<p class="hint">Loading your ad accounts…</p>`;
     drawNav(); drawTop();
     try { await loadAccounts(); } catch (e) { AM.toast("Could not load your ad accounts. " + (e.message || "")); }
@@ -264,6 +283,6 @@
       try { const q = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (q.data && q.data.nextLevel === "aal2" && q.data.currentLevel !== "aal2" && Date.now() - Number(sessionStorage.getItem("am_mfa_at") || 0) > 120000) { sessionStorage.setItem("am_mfa_at", String(Date.now())); location.href = AM.loginUrl(false); return; } } catch (_) { /* carry on */ }
       enterApp(data.session);
     } else AM.showLanding(note);
-    sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" && AM.view === "app") AM.showLanding(); });
+    sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { try { localStorage.removeItem(ACK()); } catch (_) { /* ignore */ } if (AM.view === "app") AM.showLanding(); } });
   };
 })();
