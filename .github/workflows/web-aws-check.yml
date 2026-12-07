@@ -1,0 +1,22 @@
+name: Website on AWS - checks
+
+# Free checks (no AWS access): the CloudFront rules still match vercel.json and both Lambdas still answer like the Vercel functions did.
+on:
+  pull_request:
+    paths: ["web-aws/**", "vercel.json", "api/**", "rv/**", ".github/workflows/deploy-web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node web-aws/test/edge.test.js
+      - run: node web-aws/test/lambda.test.js
