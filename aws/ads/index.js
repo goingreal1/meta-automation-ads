@@ -660,10 +660,22 @@ const routes = {
     if (b.end_time && !(endAt > 0)) return reply(400, { error: "That end time is not a valid date." });
     if (endAt && endAt <= Date.parse(start)) return reply(400, { error: "The end time must be after the start time." });
     const end = endAt > Date.parse(start) ? new Date(endAt).toISOString() : null;
-    const cta = ["SHOP_NOW", "ORDER_NOW", "LEARN_MORE", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW";
+    // Snapchat website ads refuse LEARN_MORE ("invalid call to action"), so it is sent as MORE
+    const cta = (b.cta === "LEARN_MORE" ? "MORE" : ["SHOP_NOW", "ORDER_NOW", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW");
     const micro = Math.round(budget * 1e6);
+    // One ad squad per entry of b.squads (each with its own budget, countries, ages and gender); without b.squads, one squad from the request's own fields (as before).
+    const squads = [];
+    for (const [i, x] of (Array.isArray(b.squads) && b.squads.length ? b.squads.slice(0, 10) : [{}]).entries()) {
+      const sb = Number(x.daily_budget != null ? x.daily_budget : b.daily_budget);
+      if (!(sb >= 5) || sb > 100000) return reply(400, { error: `The daily budget${i || b.squads ? " of ad set " + (i + 1) : ""} must be at least 5 ${acct.currency}.` });
+      const sc = (Array.isArray(x.countries) && x.countries.length ? x.countries : countries).map((v) => String(v).toLowerCase()).filter((v) => /^[a-z]{2}$/.test(v)).slice(0, 25);
+      if (!sc.length) return reply(400, { error: "Choose at least one country." });
+      const lo = Math.max(13, Math.min(Number(x.min_age != null ? x.min_age : minAge) || 18, 50)), hi = Math.max(lo, Math.min(Number(x.max_age != null ? x.max_age : maxAge) || 50, 50));
+      const g = (x.gender !== undefined ? x.gender : gender);
+      squads.push({ name: String(x.name || "").trim().slice(0, 100) || name + " ad squad" + (i ? " " + (i + 1) : ""), micro: Math.round(sb * 1e6), countries: sc, minAge: lo, maxAge: hi, gender: g === "MALE" || g === "FEMALE" ? g : null });
+    }
 
-    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, status: "created", start_time: start, end_time: end };
+    const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: squads.reduce((n, x) => n + x.micro, 0), landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, status: "created", start_time: start, end_time: end };
     const made = { ads: [] };
     let token = null;
 
@@ -694,12 +706,8 @@ const routes = {
       made.campaign = (await snapSend("POST", `${ADS_API}/adaccounts/${acct.id}/campaigns`, token, "campaigns", { campaigns: [{
         ad_account_id: acct.id, name, status, start_time: start, ...(end ? { end_time: end } : {}), objective: "WEB_CONVERSION",
       }] })).id;
-      made.adsquad = (await snapSend("POST", `${ADS_API}/campaigns/${made.campaign}/adsquads`, token, "adsquads", { adsquads: [{
-        campaign_id: made.campaign, name: name + " ad squad", type: "SNAP_ADS", status, billing_event: "IMPRESSION", bid_strategy: "AUTO_BID",
-        daily_budget_micro: micro, start_time: start, ...(end ? { end_time: end } : {}), optimization_goal: pixelGoals[goal], ...(goal !== "traffic" ? { pixel_id: b.pixel_id } : {}),
-        placement_v2: { config: "AUTOMATIC" },
-        targeting: { regulated_content: false, geos: countries.map((country_code) => ({ country_code })), demographics: [{ min_age: String(minAge), max_age: String(maxAge), ...(gender ? { gender } : {}) }] },
-      }] })).id;
+      // the creatives are made once; every ad squad then gets its own ad for each creative
+      const creatives = [];
       for (let i = 0; i < ads.length; i++) {
         const x = ads[i];
         const mediaId = await uploadSnapMedia(token, acct.id, files[i], x.name + " media");
@@ -708,13 +716,27 @@ const routes = {
           call_to_action: cta, top_snap_media_id: mediaId, shareable: true, profile_properties: { profile_id: profile.id },
           web_view_properties: { url: url.href, allow_snap_javascript_sdk: false, use_immersive_mode: false, deep_link_urls: [], block_preload: true },
         }] })).id;
-        const adId = (await snapSend("POST", `${ADS_API}/adsquads/${made.adsquad}/ads`, token, "ads", { ads: [{
-          ad_squad_id: made.adsquad, creative_id: creativeId, name: x.name, type: "REMOTE_WEBPAGE", status,
+        creatives.push({ id: creativeId, name: x.name });
+      }
+      made.adsquads = [];
+      for (const sq of squads) {
+        const squadId = (await snapSend("POST", `${ADS_API}/campaigns/${made.campaign}/adsquads`, token, "adsquads", { adsquads: [{
+          campaign_id: made.campaign, name: sq.name, type: "SNAP_ADS", status, billing_event: "IMPRESSION", bid_strategy: "AUTO_BID",
+          daily_budget_micro: sq.micro, start_time: start, ...(end ? { end_time: end } : {}), optimization_goal: pixelGoals[goal], ...(goal !== "traffic" ? { pixel_id: b.pixel_id } : {}),
+          placement_v2: { config: "AUTOMATIC" },
+          targeting: { regulated_content: false, geos: sq.countries.map((country_code) => ({ country_code })), demographics: [{ min_age: String(sq.minAge), max_age: String(sq.maxAge), ...(sq.gender ? { gender: sq.gender } : {}) }] },
         }] })).id;
-        made.ads.push({ creative: creativeId, ad: adId });
+        made.adsquads.push(squadId);
+        if (!made.adsquad) made.adsquad = squadId;
+        for (const cr of creatives) {
+          const adId = (await snapSend("POST", `${ADS_API}/adsquads/${squadId}/ads`, token, "ads", { ads: [{
+            ad_squad_id: squadId, creative_id: cr.id, name: cr.name, type: "REMOTE_WEBPAGE", status,
+          }] })).id;
+          made.ads.push({ creative: cr.id, ad: adId });
+        }
       }
       const saved = (await rest("platform_campaigns", { method: "POST", prefer: "return=representation", body: { ...row, status: status === "ACTIVE" ? (scheduled ? "scheduled" : "active") : "paused", external_campaign_id: made.campaign, external_adsquad_id: made.adsquad, external_creative_id: made.ads[0]?.creative || null, external_ad_id: made.ads[0]?.ad || null } }))[0];
-      return reply(200, { ok: true, id: saved.id, status: saved.status, currency: acct.currency, ids: made });
+      return reply(200, { ok: true, id: saved.id, status: saved.status, currency: acct.currency, squads: made.adsquads.length, ids: made });
     } catch (e) {
       let msg = String(e.message || e).slice(0, 300);
       if (/ineligible for PIXEL_/.test(msg)) msg = "Snapchat will not optimise for this goal yet: the pixel has not recorded enough of that event. Launch a Traffic campaign first, or wait until the pixel has recorded real sales or sign-ups.";
