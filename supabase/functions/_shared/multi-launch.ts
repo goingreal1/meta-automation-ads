@@ -46,3 +46,16 @@ export async function runExtras(admin: any, planId: string, token: string): Prom
 export function resultLines(results: PlatformResult[]): string[] {
   return results.map((r) => `${r.ok ? "✅" : "⚠️"} ${PLATFORM_NAME[r.platform] ?? r.platform}: ${r.ok ? stateWord(r.status) : r.error}`);
 }
+
+// Money for the Launch card and the WhatsApp message: "₦2,000", or "5 USD" for other currencies.
+export const fmtMoney = (n: number, cur: string) => cur === "NGN" ? `₦${Math.round(n).toLocaleString("en-US")}` : `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${cur}`;
+// The total daily budget and each platform's own budget. Amounts in different currencies are never added together: they are listed side by side.
+export function budgetBreakdown(summary: any[]): { total: string; parts: string[]; text: string } | null {
+  const rows = (Array.isArray(summary) ? summary : []).filter((x) => Number(x?.amount) > 0 && x?.currency);
+  if (rows.length < 2) return null;
+  const by: Record<string, number> = {};
+  for (const x of rows) by[x.currency] = (by[x.currency] ?? 0) + Number(x.amount);
+  const total = Object.entries(by).map(([c, n]) => fmtMoney(n, c)).join(" + ");
+  const parts = rows.map((x) => `${PLATFORM_NAME[x.platform] ?? x.platform} ${fmtMoney(Number(x.amount), x.currency)}`);
+  return { total, parts, text: `${total}/day (${parts.join(" + ")})` };
+}

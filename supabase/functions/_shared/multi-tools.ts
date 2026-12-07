@@ -113,10 +113,10 @@ const TOOLS = [
       if (metaPlan) {
         const sets = Array.isArray(metaPlan.plan?.adsets) ? metaPlan.plan.adsets : [];
         const mb = sets.reduce((n, s)=>n + (Number(s?.budget_naira) || 0), 0) || Number(metaPlan.plan?.daily_budget) || 0;
-        summary.push({ platform: "meta", line: `Meta · ${mb ? money(mb, "NGN") + "/day" : "see plan"} · ${sets.length} ad set${sets.length === 1 ? "" : "s"} · ${metaPlan.plan?.launch_paused === true ? "starts paused" : "goes live on approval"}` });
+        summary.push({ platform: "meta", amount: mb, currency: "NGN", line: `Meta · ${mb ? money(mb, "NGN") + "/day" : "see plan"} · ${sets.length} ad set${sets.length === 1 ? "" : "s"} · ${metaPlan.plan?.launch_paused === true ? "starts paused" : "goes live on approval"}` });
       }
-      if (cards.tiktok) summary.push({ platform: "tiktok", line: `TikTok · ${money(cards.tiktok.daily_budget, cards.tiktok.currency)}/day · ${cards.tiktok.ad_groups?.flatMap((g)=>g.ads).length ?? videos.length} ad(s) · ${state(cards.tiktok.will_be)}` });
-      if (cards.snapchat) summary.push({ platform: "snapchat", line: `Snapchat · ${money(cards.snapchat.daily_budget, cards.snapchat.currency)}/day · ${cards.snapchat.ads?.length ?? media.length} ad(s) · ${state(cards.snapchat.will_be)}` });
+      if (cards.tiktok) summary.push({ platform: "tiktok", amount: Number(cards.tiktok.daily_budget), currency: cards.tiktok.currency, line: `TikTok · ${money(cards.tiktok.daily_budget, cards.tiktok.currency)}/day · ${cards.tiktok.ad_groups?.flatMap((g)=>g.ads).length ?? videos.length} ad(s) · ${state(cards.tiktok.will_be)}` });
+      if (cards.snapchat) summary.push({ platform: "snapchat", amount: Number(cards.snapchat.daily_budget), currency: cards.snapchat.currency, line: `Snapchat · ${money(cards.snapchat.daily_budget, cards.snapchat.currency)}/day · ${cards.snapchat.ads?.length ?? media.length} ad(s) · ${state(cards.snapchat.will_be)}` });
       let planId = metaPlan?.id;
       if (metaPlan) {
         const { error: ue } = await admin.from("ai_plans").update({ plan: { ...metaPlan.plan, extras, extras_summary: summary, extras_done: {} } }).eq("id", metaPlan.id).eq("company_id", c.companyId);
@@ -132,6 +132,7 @@ const TOOLS = [
       }
       const names = { meta: "Meta", tiktok: "TikTok", snapchat: "Snapchat" };
       const card_markdown = "| | |\n|---|---|\n" + [["Campaign", a?.name], ["Platforms", want.map((x)=>names[x]).join(" + ")], ...summary.map((s)=>[names[s.platform], s.line.replace(/^[A-Za-z]+ · /, "")]),
+        ...(summary.filter((x)=>x.amount > 0).length > 1 ? [["Total per day", (()=>{ const by = {}; for (const x of summary) if (x.amount > 0) by[x.currency] = (by[x.currency] ?? 0) + x.amount; return Object.entries(by).map(([c, n])=>money(n, c)).join(" + "); })()]] : []),
         ["Who sees it", `${country} · ages ${minAge}-${maxAge} · ${a?.gender ? a.gender.toLowerCase() : "everyone"} (TikTok and Snapchat)`]].map(([x, y])=>`| ${x} | ${String(y).replace(/\|/g, "/")} |`).join("\n");
       return {
         launched: false, combined: true, plan_id: planId, platforms: want, card_markdown,

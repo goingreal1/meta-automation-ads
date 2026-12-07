@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { runExtras, resultLines } from "../_shared/multi-launch.ts";
+import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // launch-wa: WhatsApp approval for ad launches that an AI assistant prepared through the Revora MCP.
 //   event "prepare"  { approval_id }      called by a DB trigger when launch_plan creates a launch approval:
@@ -144,6 +144,7 @@ async function describe(planId) {
   const endText = lagos(opt?.end_time);
   const platformLines: string[] = Array.isArray(plan.extras_summary) ? plan.extras_summary.map((x)=>String(x?.line ?? "")).filter(Boolean) : [];
   const multiOnly = plan.multi_only === true;
+  const bb = budgetBreakdown(plan.extras_summary);
   const perSet = sets.map((s, i)=>`• ${s?.label ?? "Ad set " + (i + 1)}: ${nums[i]?.length ?? 0} ad${(nums[i]?.length ?? 0) === 1 ? "" : "s"}${s?.budget_naira ? " (" + naira(s.budget_naira) + "/day)" : ""}`);
   const adBlocks = master.slice(0, 6).map((m, k)=>{
     const f = fileOf.get(m.asset_id);
@@ -161,7 +162,7 @@ async function describe(planId) {
     plan.objective ? `Objective: ${plan.objective}` : null,
     platformLines.length ? "Launches on all of these with one tap:" : null,
     ...platformLines.map((x)=>`• ${x}`),
-    multiOnly ? null : `Budget: ${budgetN ? naira(budgetN) + "/day" : "not set"} (${String(plan.budget_type ?? "abo").toUpperCase()})`,
+    bb ? `Total budget: ${bb.text}` : multiOnly ? null : `Budget: ${budgetN ? naira(budgetN) + "/day" : "not set"} (${String(plan.budget_type ?? "abo").toUpperCase()})`,
     multiOnly ? null : `Ad sets: ${sets.length} · Ads: ${totalAds}`,
     ...(multiOnly ? [] : perSet),
     `Starts: ${startText}${endText ? " · Ends: " + endText : ""}`,
@@ -170,10 +171,10 @@ async function describe(planId) {
     ...adBlocks,
     master.length > 6 ? `…and ${master.length - 6} more ad(s)` : null
   ].filter((x)=>x !== null).join("\n");
-  const question = multiOnly ? `Launch *${campaign}* on ${platformLines.map((x)=>x.split(" · ")[0]).join(" + ")} now? Only you can approve: your AI assistant cannot tap these buttons.` : `Launch *${campaign}*${platformLines.length ? " on " + ["Meta", ...platformLines.filter((x)=>!x.startsWith("Meta")).map((x)=>x.split(" · ")[0])].join(" + ") : ""}? ${budgetN ? naira(budgetN) + "/day, " : ""}${totalAds} ad${totalAds === 1 ? "" : "s"}, ${paused ? "starts paused" : "goes live on approval"}. Only you can approve: your AI assistant cannot tap these buttons.`;
+  const question = multiOnly ? `Launch *${campaign}* on ${platformLines.map((x)=>x.split(" · ")[0]).join(" + ")} now?${bb ? " Total " + bb.text + "." : ""} Only you can approve: your AI assistant cannot tap these buttons.` : `Launch *${campaign}*${platformLines.length ? " on " + ["Meta", ...platformLines.filter((x)=>!x.startsWith("Meta")).map((x)=>x.split(" · ")[0])].join(" + ") : ""}? ${bb ? "Total " + bb.text + ", " : budgetN ? naira(budgetN) + "/day, " : ""}${totalAds} ad${totalAds === 1 ? "" : "s"}, ${paused ? "starts paused" : "goes live on approval"}. Only you can approve: your AI assistant cannot tap these buttons.`;
   return {
     campaign,
-    budget: multiOnly ? platformLines.join(" · ") : budgetN ? naira(budgetN) + "/day" : "not set",
+    budget: bb ? "Total " + bb.text : multiOnly ? platformLines.join(" · ") : budgetN ? naira(budgetN) + "/day" : "not set",
     adsText: multiOnly ? "all platforms together" : `${totalAds} ad${totalAds === 1 ? "" : "s"} in ${sets.length} ad set${sets.length === 1 ? "" : "s"}`,
     multiOnly,
     startText,

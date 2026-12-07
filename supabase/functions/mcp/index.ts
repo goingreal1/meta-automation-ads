@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { runExtras, resultLines } from "../_shared/multi-launch.ts";
+import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch.ts";
 import { multiGroup } from "../_shared/multi-tools.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // Revora MCP server (Model Context Protocol, streamable HTTP, stateless JSON): the ROUTER.
@@ -624,7 +624,7 @@ a{color:var(--accent)}
   function drawLaunch() {
     if (W.state === "launched") { root.innerHTML = '<div class="brand">REVORA</div><div class="amt">Launched ✅</div><div class="note">' + esc(W.campaign) + ' is going live' + (W.paused ? ' (starts paused)' : '') + '. Check it in Ads Manager.</div>'; resize(); return; }
     root.innerHTML = '<div class="brand">REVORA · LAUNCH</div><div class="amt" style="font-size:20px">' + esc(W.campaign) + '</div>' +
-      lrow("Objective", W.objective) + (W.platforms ? W.platforms.map(function (x) { return lrow("Launches on", x); }).join("") : "") + lrow("Budget type", W.budget_type) + lrow("Daily budget", W.daily_budget) + lrow("Ad sets", W.ad_sets) + lrow("Ads", W.ads) + lrow("Starts", W.start) + lrow("Ends", W.ends) + lrow("Status", W.paused ? "Starts paused" : "Goes live now") +
+      lrow("Objective", W.objective) + (W.platforms ? W.platforms.map(function (x) { return lrow("Launches on", x); }).join("") : "") + lrow("Budget type", W.budget_type) + lrow(W.platforms ? "Total per day" : "Daily budget", W.daily_budget) + lrow("Ad sets", W.ad_sets) + lrow("Ads", W.ads) + lrow("Starts", W.start) + lrow("Ends", W.ends) + lrow("Status", W.paused ? "Starts paused" : "Goes live now") +
       (SECRET ? '<button id="go">Launch</button><div id="m"></div><div class="note">Tapping Launch is your approval. Your assistant cannot do this for you.</div>' : '<div class="note">This card cannot launch here. Ask your assistant to prepare the launch again.</div>');
     var go = document.getElementById("go");
     if (go) go.onclick = function () {
@@ -990,10 +990,12 @@ async function callTool(name, args, c, client) {
       ends: fmt(opt?.end_time),
       platforms: Array.isArray(pl2.extras_summary) && pl2.extras_summary.length ? pl2.extras_summary.map((x)=>String(x?.line ?? "")).filter(Boolean) : null
     };
+    const bb = budgetBreakdown(pl2.extras_summary);
+    if (bb) widget.daily_budget = bb.text;
     if (pl2.multi_only === true) {
       widget.objective = pl2.objective ?? null;
       widget.budget_type = null;
-      widget.daily_budget = null;
+      widget.daily_budget = bb ? bb.text : null;
       widget.ad_sets = null;
       widget.ads = null;
     }
