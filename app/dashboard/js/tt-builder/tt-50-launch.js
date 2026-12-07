@@ -13,7 +13,7 @@
         const ads = [];
         for (const a of g.ads) {
           // a video from this computer goes to Revora's storage once; a Library video is already there
-          if (!a.libUrl && !a.uploaded) a.uploaded = await window.rvUpload(supabaseClient, "tiktok-ads", a.file);
+          if (!a.libUrl && !a.uploaded) a.uploaded = await window.rvUpload(supabaseClient, "ad-fit", a.file);
           ads.push({ name: T.adName(g, a), identity_id: a.identity, video_url: a.libUrl || a.uploaded, text: a.text.trim(), cta: a.cta, url: a.url.trim() });
         }
         groups.push({ name: T.groupName(g), budget: shared ? undefined : num(g.gbudget), pixel_id: T.needsPixel() ? g.pixel : undefined, event: T.needsPixel() ? g.event : undefined,
