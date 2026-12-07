@@ -801,6 +801,56 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  McpMultiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-multi
+      RetentionInDays: 14
+
+  McpMultiFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpMultiLogs
+    Properties:
+      FunctionName: revora-mcp-multi
+      Description: "MCP multi-platform launch (one combined card for Meta, TikTok and Snapchat) tools (same code as the Supabase function mcp-multi). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpMultiLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-multi
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+
+  McpMultiUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpMultiFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpMultiUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpMultiFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpMultiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpMultiFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -832,3 +882,6 @@ Outputs:
   McpHousingFunctionUrl:
     Value: !GetAtt McpHousingUrl.FunctionUrl
     Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-housing". Until then nothing calls it.
+  McpMultiFunctionUrl:
+    Value: !GetAtt McpMultiUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS (or the app_secrets row mcp_group_urls) as "mcp-multi". Until then the mcp router runs the same code itself.
