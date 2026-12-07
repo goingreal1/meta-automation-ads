@@ -1,6 +1,6 @@
 // Revora dashboard: WHERE A CAMPAIGN RUNS. "+ New campaign" first asks where to launch (Meta, Snapchat, TikTok or all),
 // then the usual objective screen and the campaign builder (50-campaign-builder.js, 51-campaign-screens.js).
-// This file holds the platform screen, the Snapchat settings card, the checks for Snapchat, and the Snapchat launch itself.
+// This file holds the Snapchat settings card, the checks for Snapchat, and the Snapchat launch itself.
 // The launch goes to the AWS "revora-ads" Lambda (route snap/launch), which builds the ads in the ad account's own currency.
 (function () {
   const esc = (s) => (typeof escH === "function" ? escH(s) : String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
@@ -9,37 +9,7 @@
   const GOAL_NAME = { traffic: "Website visits", sales: "Sales (purchases)", leads: "Sign-ups" };
   const isActive = (a) => String(a.status || "").toUpperCase() === "ACTIVE";
 
-  // ── 1. "Where do you want to launch?" ──
-  window.bvOpenPlatformGate = async function () {
-    document.getElementById("bvObjectiveGateOverlay")?.remove();
-    const overlay = document.createElement("div");
-    overlay.id = "bvObjectiveGateOverlay";
-    overlay.className = "bv-overlay";
-    document.body.appendChild(overlay);
-    const draw = (snapOk, ttOk) => {
-      const card = (key, icon, title, note, on) => `<button type="button" class="bv-objective-opt${on ? "" : " disabled"}" style="width:100%;text-align:left;background:none;color:inherit;font:inherit" ${on ? `onclick="bvPickPlatforms('${key}')"` : "disabled"}><span class="bv-objective-ico">${icon}</span><span><div style="font-weight:600;font-size:13px;">${title}</div><div style="font-size:11px;color:var(--muted);">${note}</div></span></button>`;
-      overlay.innerHTML = `<div class="bv-modal" style="max-width:480px;">
-        <button class="bv-modal-close" onclick="this.closest('.bv-overlay').remove()">✕</button>
-        <div class="ph-title" style="margin-bottom:4px;">Where do you want to launch?</div>
-        <div style="font-size:11.5px;color:var(--muted);margin-bottom:12px;">Pick where this campaign should run. You choose the goal next.</div>
-        ${card("meta", "📘", "Meta", "Facebook and Instagram", true)}
-        ${card("snapchat", "👻", "Snapchat", snapOk === null ? "Checking…" : snapOk ? "Connected" : "Not connected yet. Connect it in Settings, then Ad accounts.", snapOk === true)}
-        ${card("tiktok", "🎵", "TikTok", ttOk === null ? "Checking…" : ttOk ? "Connected. Opens its own campaign builder." : "Not connected yet. Connect it in Settings, then Ad accounts.", ttOk === true)}
-        ${card("all", "🚀", "All of them", snapOk ? "Meta and Snapchat together" : "Every platform you have connected", true)}
-        <div style="display:flex;margin-top:16px;"><button type="button" class="btn btn-g" style="flex:1;" onclick="this.closest('.bv-overlay').remove()">Cancel</button></div></div>`;
-    };
-    draw(null, null);
-    const rows = await sbQuery("platform_connections", "select=id&platform=eq.snapchat&status=eq.active&limit=1").catch(() => []);
-    window.__bvSnapConnected = !!(rows && rows.length);
-    draw(window.__bvSnapConnected, null);
-    const tt = await sbQuery("platform_connections", "select=id&platform=eq.tiktok&status=eq.active&limit=1").catch(() => []);
-    draw(window.__bvSnapConnected, !!(tt && tt.length));
-  };
-  window.bvPickPlatforms = function (key) {
-    if (key === "tiktok" && window.TTB) return window.TTB.open(); // TikTok has its own builder (app/dashboard/js/tt-builder/)
-    const platforms = key === "all" ? ["meta", ...(window.__bvSnapConnected ? ["snapchat"] : [])] : [key];
-    bvOpenObjectiveGateModal(platforms);
-  };
+  // ── 1. "Where do you want to launch?" lives in 63-platform-gate.js ──
 
   // ── 2. what Snapchat has for this company ──
   window.bvSnapLoad = async function () {

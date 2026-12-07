@@ -1,0 +1,17 @@
+/* "Where do you want to launch?" (63-platform-gate.js): three large platform cards */
+.pg-ov{align-items:center;padding:24px}
+.pg-win{position:relative;background:#fff;border-radius:20px;width:min(1040px,100%);padding:36px 36px 32px;box-shadow:0 30px 80px -30px rgba(15,23,42,.45);color:#0f172a;font-family:Inter,system-ui,sans-serif}
+.pg-win h2{margin:0 0 6px;font:600 26px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.02em}
+.pg-win>p{margin:0 0 26px;color:#64748b;font-size:15px}
+.pg-x{position:absolute;top:18px;right:18px;border:0;background:none;font-size:17px;color:#64748b;width:36px;height:36px;border-radius:10px;cursor:pointer}.pg-x:hover{background:#f1f3f6}
+.pg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pg-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;min-height:300px;padding:24px;border:1.5px solid #e3e6ec;border-radius:16px;background:#fff;color:inherit;font:inherit;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .12s}
+.pg-card:hover:not(:disabled){border-color:#2563eb;box-shadow:0 14px 34px -18px rgba(37,99,235,.45);transform:translateY(-2px)}
+.pg-card:disabled{cursor:default;background:#fafbfc}.pg-card.off .pg-top .sx-logo{opacity:.55}
+.pg-top{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:14px}
+.pg-chip{font-size:12px;font-weight:600;border-radius:999px;padding:4px 11px}
+.pg-chip.ok{background:#dcfce7;color:#15803d}.pg-chip.no{background:#f1f3f6;color:#64748b}.pg-chip.wait{background:#f1f3f6;color:#94a3b8}
+.pg-card b{font:600 22px/1.2 Inter,system-ui,sans-serif}.pg-sub{color:#64748b;font-size:14px}
+.pg-card ul{margin:14px 0 0;padding:0 0 0 18px;color:#475569;font-size:13.5px;line-height:1.6;flex:1}
+.pg-go{margin-top:16px;font-weight:600;font-size:14px;color:#2563eb}.pg-card.off .pg-go{color:#94a3b8;font-weight:500}
+@media (max-width:900px){.pg-ov{padding:0;align-items:flex-end}.pg-win{border-radius:20px 20px 0 0;padding:26px 18px 22px;max-height:92vh;overflow-y:auto}.pg-grid{grid-template-columns:1fr}.pg-card{min-height:0}.pg-win h2{font-size:21px}}
