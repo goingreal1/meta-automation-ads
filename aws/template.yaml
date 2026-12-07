@@ -135,7 +135,7 @@ Parameters:
     Default: -1
   DashboardOrigins:
     Type: CommaDelimitedList
-    Default: "https://metaautomationads.vercel.app,https://revoracrm.app,https://dash.revoracrm.app,https://revoracrm.online,https://dash.revoracrm.online,https://hq.revoracrm.online"
+    Default: "https://revoracrm.app,https://dash.revoracrm.app,https://hq.revoracrm.app"
     Description: Browser origins allowed to call revora-transcode.
 
 Conditions:

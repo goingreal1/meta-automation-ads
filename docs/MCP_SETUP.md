@@ -25,7 +25,7 @@ Not exposed on purpose: anything that moves money (transfers, fund approvals).
 1. Authentication, OAuth Server: turn it **on**.
 2. Turn on **Allow dynamic OAuth apps** (Claude and ChatGPT register themselves).
 3. Set the **Authorization path** to `/oauth/consent` on the site URL that serves `oauth/consent.html`
-   (for example `https://metaautomationads.vercel.app/oauth/consent`). If the site has no clean URLs, use
+   (for example `https://revoracrm.app/oauth/consent`). If the site has no clean URLs, use
    `/oauth/consent.html`.
 4. Authentication, URL configuration: add that consent URL to the allowed redirect URLs, and make sure the Site URL is
    the production domain.
