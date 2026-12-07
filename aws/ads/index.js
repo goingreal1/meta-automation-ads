@@ -1330,12 +1330,12 @@ const routes = {
 };
 
 // Routes kept in their own small files (each gets the helpers it needs from here)
-Object.assign(routes, require("./tiktok-launch")({ ttCall, ttTokenFor, ownConnection, reply }));
+Object.assign(routes, require("./tiktok-launch")({ ttCall, ttTokenFor, ownConnection, reply, rest }));
 
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
-    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/snap/manager" || event.path === "/tiktok/manager" || event.path === "/tiktok/capi_test" || event.path === "/tiktok/event" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
+    if (event && event._internal === true && !event.requestContext && (event.path === "/snap/inspect" || event.path === "/snap/launch" || event.path === "/snap/cleanup" || event.path === "/snap/capi_test" || event.path === "/snap/refresh" || event.path === "/snap/stats" || event.path === "/snap/preview" || event.path === "/tiktok/inspect" || event.path === "/snap/manager" || event.path === "/tiktok/manager" || event.path === "/tiktok/capi_test" || event.path === "/tiktok/event" || event.path === "/tiktok/test_campaign" || event.path === "/tiktok/launch" || event.path === "/tiktok/refresh" || event.path === "/tiktok/sample")) {
       const c = (await rest(`platform_connections?id=eq.${String(event.body?.connection_id || "").replace(/[^0-9a-f-]/gi, "")}&select=company_id&limit=1`))[0];
       if (!c) return reply(404, { error: "Connection not found." });
       return await routes[event.path]({ companyId: c.company_id, internal: true }, event.body);

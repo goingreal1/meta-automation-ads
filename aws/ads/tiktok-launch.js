@@ -28,8 +28,12 @@ function plan(b, acct, profiles) {
   if (camp && !(campBudget >= 1)) return { error: "Enter a daily budget." };
   const groups = Array.isArray(b.groups) ? b.groups.slice(0, 20) : [];
   if (!groups.length) return { error: "Add an ad group." };
-  const off = b.paused !== false; // switched off unless the person said otherwise
-  const start = new Date(Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
+  // Launches live (TikTok reviews the ads first). Switched off only when the person asked for a draft. A start time schedules it.
+  const off = b.paused === true;
+  const at = b.start_time ? Date.parse(b.start_time) : NaN;
+  if (b.start_time && !(at > Date.now() + 10 * 60000)) return { error: "The start time must be at least 15 minutes from now." };
+  if (off && b.start_time) return { error: "Pick one: schedule it, or create it switched off. A switched-off campaign never starts by itself." };
+  const start = new Date(at > 0 ? at : Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
   const out = [];
   for (const [i, x] of groups.entries()) {
     const gname = String(x.name || "").trim().slice(0, 512) || "Ad group " + (i + 1);
@@ -56,7 +60,7 @@ function plan(b, acct, profiles) {
     out.push({ name: gname, budget, pixel, event, age, gender, country: String(x.country || "NG").toUpperCase(), ads: cleanAds });
   }
   return {
-    g, name, off, groups: out,
+    g, name, off, start: b.start_time ? new Date(at).toISOString() : null, groups: out,
     campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget: campBudget } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
     adgroup: (x, campaign_id, locations) => ({
       advertiser_id: acct.id, campaign_id, adgroup_name: x.name, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
@@ -76,18 +80,50 @@ function plan(b, acct, profiles) {
   };
 }
 
-module.exports = function tiktokLaunch({ ttCall, ttTokenFor, ownConnection, reply }) {
+const GOAL_LABEL = { traffic: "Traffic (website visits)", sales: "Sales (purchases)", leads: "Leads", video: "Video views", reach: "Reach" };
+
+// The approval card the AI shows before anything is created. Nothing here costs money.
+function card(p, acct, b) {
+  const first = p.groups[0];
+  return {
+    name: p.name, goal_label: GOAL_LABEL[b.goal], ad_account: acct.name, currency: acct.currency || "",
+    daily_budget: b.budget_level === "campaign" ? Number(b.budget) : p.groups.reduce((n, g) => n + g.budget, 0),
+    budget_note: b.budget_level === "campaign" ? "one campaign budget shared by the ad groups" : "added up over the ad groups",
+    will_be: p.off ? "created switched off (spends nothing until switched on)" : p.start ? "scheduled (spends nothing until the start time)" : "live (starts after TikTok reviews the ads)",
+    starts: p.start || null,
+    countries: [...new Set(p.groups.map((g) => g.country))], ages: first.age ? first.age.map((x) => x.replace("AGE_", "").replace("_", "-")).join(", ") : "all adult ages",
+    gender: { GENDER_MALE: "men", GENDER_FEMALE: "women" }[first.gender] || "everyone",
+    tiktok_account: first.ads[0].identity.name || first.ads[0].identity.id, pixel: first.pixel ? first.pixel.name : null, event: first.event || null,
+    ad_groups: p.groups.map((g) => ({ name: g.name, ads: g.ads.map((y) => ({ name: y.name, text: y.text, button: y.cta, link: y.url || null })) })),
+  };
+}
+
+// When the caller (an AI app) leaves out the ids, use what Settings saved for the company: the connection, the ad account, the TikTok account and the pixel.
+async function withDefaults(who, b, rest) {
+  let c = null;
+  if (b.connection_id) c = null; // the caller named it: ownConnection (below) checks it belongs to the company
+  else if (who && who.companyId) c = (await rest(`platform_connections?company_id=eq.${who.companyId}&platform=eq.tiktok&status=eq.active&select=id,default_ad_account_id,default_profile_id,default_pixel_id,ad_accounts,profiles&order=connected_at.desc&limit=1`))[0] || null;
+  if (!b.connection_id && c) b = { ...b, connection_id: c.id, ad_account_id: b.ad_account_id || c.default_ad_account_id };
+  return { b, c };
+}
+
+module.exports = function tiktokLaunch({ ttCall, ttTokenFor, ownConnection, reply, rest }) {
   return {
     async "/tiktok/launch"(who, b) {
+      const d = await withDefaults(who, b, rest); b = d.b;
       const c = await ownConnection(who, b.connection_id, "tiktok");
-      if (!c) return reply(404, { error: "Connection not found." });
-      const acct = (c.ad_accounts || []).find((a) => a.id === String(b.ad_account_id || ""));
+      if (!c) return reply(404, { error: "No TikTok login is connected. Connect TikTok in Revora, Settings, Ad accounts." });
+      const acct = (c.ad_accounts || []).find((a) => a.id === String(b.ad_account_id || c.default_ad_account_id || ""));
       if (!acct) return reply(404, { error: "That ad account is not on this connection." });
+      // anything left out falls back to what Settings saved for this login
+      const defId = (c.profiles || []).find((x) => x.id === c.default_profile_id && String(x.org_id) === acct.id) || (c.profiles || []).find((x) => String(x.org_id) === acct.id);
+      const defPx = (acct.pixels || []).find((x) => x.id === c.default_pixel_id) || (acct.pixels || [])[0];
+      b = { ...b, ad_account_id: acct.id, groups: (Array.isArray(b.groups) ? b.groups : []).map((x) => ({ ...x, pixel_id: x.pixel_id || (defPx && defPx.id), ads: (Array.isArray(x.ads) ? x.ads : []).map((y) => ({ ...y, identity_id: y.identity_id || (defId && defId.id) })) })) };
       const p = plan(b, acct, c.profiles);
       if (p.error) return reply(400, { error: p.error });
       if (b.dry_run) {
         const fake = Object.fromEntries(p.groups.flatMap((x) => x.ads).map((y) => [y.video_url, { video_id: "<video>", cover_id: "<cover>" }]));
-        return reply(200, { dry_run: true, campaign: p.campaign, adgroups: p.groups.map((x) => ({ adgroup: p.adgroup(x, "<campaign>", [NIGERIA]), ads: p.ads(x, "<adgroup>", fake) })) });
+        return reply(200, { dry_run: true, card: card(p, acct, b), campaign: p.campaign, adgroups: p.groups.map((x) => ({ adgroup: p.adgroup(x, "<campaign>", [NIGERIA]), ads: p.ads(x, "<adgroup>", fake) })) });
       }
       const token = await ttTokenFor(c.id), adv = acct.id;
       const made = { campaign_id: null };
@@ -127,7 +163,7 @@ module.exports = function tiktokLaunch({ ttCall, ttTokenFor, ownConnection, repl
           const ad = await stage(`Ads in "${x.name}"`, () => ttCall("POST", "/ad/create/", token, { body: p.ads(x, adgroup_id, media) }));
           ids.push({ adgroup_id, ad_ids: ad.ad_ids || [] });
         }
-        return reply(200, { ok: true, status: p.off ? "off" : "on", campaign_id: made.campaign_id, adgroups: ids });
+        return reply(200, { ok: true, status: p.off ? "off" : p.start ? "scheduled" : "on", campaign_id: made.campaign_id, adgroups: ids });
       } catch (e) {
         return reply(e.stage ? 422 : 500, { error: String(e.message || e).slice(0, 250), stage: e.stage || null });
       }
