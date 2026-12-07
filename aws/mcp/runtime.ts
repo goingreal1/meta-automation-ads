@@ -2,6 +2,7 @@
 // How: the function calls Deno.serve(handler). We catch that handler here, then feed it every Lambda Function URL request
 // through the Lambda runtime API and send the Response back. EdgeRuntime.waitUntil (a Supabase feature) is answered by
 // finishing the extra work before the reply, because Lambda freezes the moment the reply is sent.
+import { readSettings, saveSettings } from "./aws-settings.ts";
 const api = Deno.env.get("AWS_LAMBDA_RUNTIME_API")!;
 const entry = Deno.env.get("MCP_ENTRY") ?? "mcp-ads";
 
@@ -28,18 +29,10 @@ function apply(env: Record<string, unknown>) { for (const [k, v] of Object.entri
 try {
   let loaded = false;
   try {
-    const { SecretsManagerClient, GetSecretValueCommand, PutSecretValueCommand, CreateSecretCommand } = await import("npm:@aws-sdk/client-secrets-manager@3.709.0");
-    const sm = new SecretsManagerClient({});
-    let stored: Record<string, string> = {};
-    try { stored = JSON.parse((await sm.send(new GetSecretValueCommand({ SecretId: SECRET_ID }))).SecretString ?? "{}"); }
-    catch (e) { if ((e as Error).name !== "ResourceNotFoundException") throw e; }   // no value saved yet
+    let stored = await readSettings(SECRET_ID);
     if (Object.keys(stored).length === 0 && Deno.env.get("MCP_ENV_SEED") !== "off") {
       stored = await fromSupabase(true);
-      if (Object.keys(stored).length > 0) {
-        const body = JSON.stringify(stored);
-        try { await sm.send(new PutSecretValueCommand({ SecretId: SECRET_ID, SecretString: body })); }
-        catch (e) { if ((e as Error).name !== "ResourceNotFoundException") throw e; await sm.send(new CreateSecretCommand({ Name: SECRET_ID, SecretString: body, Description: "Settings and keys for the Revora Lambdas (one JSON object). Never printed." })); } console.log("one-time copy saved to AWS:", Object.keys(stored).length, "settings");
-      }
+      if (Object.keys(stored).length > 0) { await saveSettings(SECRET_ID, stored); console.log("one-time copy saved to AWS:", Object.keys(stored).length, "settings"); }
     }
     apply(stored); loaded = Object.keys(stored).length > 0;
     console.log("settings from AWS:", Object.keys(stored).length);
