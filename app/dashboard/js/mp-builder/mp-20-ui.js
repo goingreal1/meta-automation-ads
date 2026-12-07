@@ -9,6 +9,9 @@
   M.select = (key, rows, o = {}) => `<select data-pick="${key}"${o.empty ? " disabled" : ""}>${rows.length ? rows.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(M.get(key)) ? " selected" : ""}>${esc(l)}</option>`).join("") : `<option value="">${esc(o.empty || "None")}</option>`}</select>`;
   // a row of tiles, one chosen. rows: [value, title, note, disabled?]
   M.tiles = (key, rows, cls = "") => `<div class="ttb-tiles ${cls}">${rows.map(([v, t, n, off]) => `<button type="button" class="ttb-tile${String(M.get(key)) === String(v) ? " on" : ""}"${off ? " disabled" : ` data-pick="${key}" data-v="${esc(v)}"`}><b>${esc(t)}</b>${n ? `<small>${esc(n)}</small>` : ""}</button>`).join("")}</div>`;
+  M.area = (key, o = {}) => `<textarea data-set="${key}" rows="${o.rows || 4}"${o.max ? ` maxlength="${o.max}"` : ""}${o.ph ? ` placeholder="${esc(o.ph)}"` : ""}>${esc(M.get(key))}</textarea>`;
+  // a live "12 / 100" counter beside a label; the shell updates it as the person types
+  M.cnt = (key, max) => `<span class="mp-cnt" data-cnt="${key}" data-max="${max}">${String(M.get(key) || "").length} / ${max}</span>`;
   M.warn = (html) => `<p class="ttb-warn">${html}</p>`;
   M.acc = (title, body, open) => `<details class="mp-acc"${open ? " open" : ""}><summary>${esc(title)}</summary><div>${body}</div></details>`;
 })();

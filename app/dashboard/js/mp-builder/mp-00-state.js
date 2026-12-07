@@ -6,7 +6,7 @@
   M.esc = (s) => (typeof escH === "function" ? escH(s) : String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
   M.P = {}; // the platforms, filled by mp-51 / mp-52: { key, name, plat, goals, min(currency), problem(D), launch(D, media) }
   M.ORDER = ["m", "t", "s"]; // Meta, TikTok, Snapchat 
-  M.STEPS = [["Platforms", "Pick where to run"], ["Goal & audience", "One goal, one audience"], ["Budget", "Per platform, per day"], ["Creative", "Videos, text, link"], ["Platform settings", "Optional extras"], ["Review", "Check and launch"]];
+  M.STEPS = [["Platforms & campaign", "Where, goal, link"], ["Ad sets", "Audience and budget"], ["Ads", "Videos and words"], ["Review & launch", "Check and launch"]];
   // key, title, note, needs a pixel
   M.GOALS = [["sales", "Sales", "Purchases on your site", true], ["leads", "Leads", "Sign-ups, enquiries", true], ["traffic", "Traffic", "Visits to your site", false], ["video", "Video views", "Get it watched", false], ["reach", "Reach", "As many people as possible", false]];
   M.CTAS = [["SHOP_NOW", "Shop now"], ["LEARN_MORE", "Learn more"], ["ORDER_NOW", "Order now"], ["SIGN_UP", "Sign up"], ["BOOK_NOW", "Book now"], ["CONTACT_US", "Contact us"], ["GET_QUOTE", "Get quote"], ["WATCH_NOW", "Watch now"]];
@@ -19,11 +19,19 @@
   M.GENDERS = [["", "Everyone"], ["FEMALE", "Women"], ["MALE", "Men"]];
 
   let n = 0; const uid = (k) => k + Date.now().toString(36) + (n++).toString(36);
-  M.newVid = (o) => ({ id: uid("v"), file: null, fileUrl: "", fileName: "", libUrl: "", uploaded: "", ...o });
+  // TikTok only takes these age bands; Meta takes any age 18 to 65; Snapchat 13 to 50.
+  M.BANDS = [["AGE_18_24", "18–24"], ["AGE_25_34", "25–34"], ["AGE_35_44", "35–44"], ["AGE_45_54", "45–54"], ["AGE_55_100", "55+"]];
+  M.ageOpts = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => [String(lo + i), String(lo + i) + (lo + i === 65 ? "+" : "")]);
+  // An ad: one video, its name, and the words each platform needs (Meta long, TikTok up to 100, Snapchat a headline).
+  M.newVid = (o) => ({ id: uid("v"), file: null, fileUrl: "", fileName: "", libUrl: "", uploaded: "", name: "", m: { text: "", head: "", desc: "" }, t: "", s: "", ...o });
+  // An ad set: ONE audience and budget set that stands for every ticked platform (each keeps its own age and money).
+  M.newSet = (o) => ({ id: uid("s"), name: "", country: "NG", gender: "", age: { m: ["18", "65"], t: M.BANDS.map((b) => b[0]), s: ["18", "50"] }, bud: { m: "", t: "", s: "" }, pm: "auto", pl: [], ...o });
+  M.setName = (s, i) => s.name.trim() || "Ad set " + (i + 1);
+  M.adName = (v, i) => v.name.trim() || "Ad " + (i + 1);
   M.fresh = () => ({
-    step: 0, seen: 0, plats: { m: false, t: false, s: false }, acct: { m: "", t: "", s: "" }, goal: "sales", productId: "", name: "", url: "", country: "NG", ageFrom: "18", ageTo: "65", gender: "",
-    bud: { m: "", t: "", s: "" }, total: "", startMode: "now", startAt: "", vids: [], text: "", headline: "", cta: "SHOP_NOW", tab: "t",
-    ov: { m: { page: "", pixel: "", text: "" }, t: { identity: "", pixel: "", event: "", text: "" }, s: { profile: "", pixel: "", headline: "" } }, busy: false, error: "", done: null, savedAt: 0,
+    step: 0, seen: 0, plats: { m: false, t: false, s: false }, acct: { m: "", t: "", s: "" }, goal: "sales", productId: "", name: "", url: "", cta: "SHOP_NOW",
+    startMode: "now", startAt: "", vids: [], sets: [M.newSet()], si: 0, ai: 0, tab: "m",
+    ov: { m: { page: "", pixel: "" }, t: { identity: "", pixel: "", event: "" }, s: { profile: "", pixel: "" } }, busy: false, error: "", done: null, savedAt: 0,
   });
   M.D = M.fresh();
   // "bud.t" reads and writes D.bud.t, so one data-set attribute works for flat and nested fields
@@ -38,9 +46,9 @@
   M.hasVid = () => M.D.vids.some((v) => v.file || v.libUrl);
 
   // The draft stays in this browser (not the video files) so closing by accident loses nothing.
-  const KEY = "rv_mp_draft1";
+  const KEY = "rv_mp_draft2";
   const strip = (D) => ({ ...D, busy: false, error: "", done: null, vids: D.vids.filter((v) => v.libUrl).map(({ file, ...v }) => v) });
   M.saveDraft = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...strip(M.D), at: Date.now() })); M.D.savedAt = Date.now(); } catch (_) { /* private mode: no draft */ } };
-  M.loadDraft = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && j.plats && Date.now() - j.at < 7 * 864e5) { const f = M.fresh(); M.D = { ...f, ...j, step: 0, plats: { ...f.plats, ...j.plats }, acct: { ...f.acct, ...j.acct }, bud: { ...f.bud, ...j.bud }, ov: { m: { ...f.ov.m, ...(j.ov || {}).m }, t: { ...f.ov.t, ...(j.ov || {}).t }, s: { ...f.ov.s, ...(j.ov || {}).s } } }; return true; } } catch (_) { /* ignore */ } return false; };
+  M.loadDraft = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && j.plats && Date.now() - j.at < 7 * 864e5) { const f = M.fresh(); M.D = { ...f, ...j, step: 0, plats: { ...f.plats, ...j.plats }, acct: { ...f.acct, ...j.acct }, sets: (j.sets && j.sets.length ? j.sets : f.sets).map((x) => M.newSet({ ...x, age: { ...M.newSet().age, ...(x.age || {}) }, bud: { ...M.newSet().bud, ...(x.bud || {}) } })), vids: (j.vids || []).map((v) => M.newVid({ ...v, m: { ...M.newVid().m, ...(v.m || {}) } })), ov: { m: { ...f.ov.m, ...(j.ov || {}).m }, t: { ...f.ov.t, ...(j.ov || {}).t }, s: { ...f.ov.s, ...(j.ov || {}).s } } }; M.D.si = Math.min(M.D.si || 0, M.D.sets.length - 1); M.D.ai = Math.min(M.D.ai || 0, Math.max(0, M.D.vids.length - 1)); return true; } } catch (_) { /* ignore */ } return false; };
   M.clearDraft = () => { try { localStorage.removeItem(KEY); } catch (_) { /* ignore */ } };
 })();

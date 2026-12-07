@@ -29,8 +29,9 @@
     const w = $(".ttb-win"); if (!w) return;
     if (M.D.done) { w.innerHTML = header() + `<div class="ttb-body" style="display:flex;justify-content:center;overflow:auto;padding:40px 20px">${M.doneHtml()}</div>`; return; }
     w.innerHTML = header() + `<div class="ttb-body">${rail()}<main class="ttb-main" id="mpbMain">${M.steps[M.D.step].html()}</main><aside class="ttb-side" id="mpbSide">${M.sideHtml()}</aside></div>` + foot();
+    if (M.afterDraw) M.afterDraw();
   };
-  const redrawMain = () => { const m = $("#mpbMain"); if (m) { const y = m.scrollTop; m.innerHTML = M.steps[M.D.step].html(); m.scrollTop = y; } M.drawSide(); };
+  const redrawMain = () => { const m = $("#mpbMain"); if (m) { const y = m.scrollTop; m.innerHTML = M.steps[M.D.step].html(); m.scrollTop = y; } M.drawSide(); if (M.afterDraw) M.afterDraw(); };
   let saveT = null;
   const touch = () => { if (M.D.error) { M.D.error = ""; const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); } M.drawSide(); if (M.live) M.live(); clearTimeout(saveT); saveT = setTimeout(() => { M.saveDraft(); const s = $(".ttb-saved"); if (s) s.textContent = "Draft saved"; }, 500); };
   M.go = function (i) { const D = M.D; D.step = Math.max(0, Math.min(M.STEPS.length - 1, i)); D.seen = Math.max(D.seen, D.step); D.error = ""; M.draw(); M.saveDraft(); };
@@ -38,7 +39,7 @@
     const D = M.D, p = M.steps[D.step].problem();
     if (p) { D.error = p; const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); return; }
     if (D.step < M.STEPS.length - 1) return M.go(D.step + 1);
-    for (let i = 0; i < 4; i++) { const q = M.steps[i].problem(); if (q) { M.go(i); D.error = q; M.draw(); return; } }
+    for (let i = 0; i < M.STEPS.length - 1; i++) { const q = M.steps[i].problem(); if (q) { M.go(i); D.error = q; M.draw(); return; } }
     M.launch();
   };
   M.afterPick = function (key) {
@@ -53,6 +54,7 @@
       if (tick && !t.closest("select")) { const k = tick.dataset.tick; M.D.plats[k] = !M.D.plats[k]; M.D.error = ""; M.draw(); M.saveDraft(); return; }
       const pick = t.closest("button[data-pick]"); if (pick) { M.put(pick.dataset.pick, pick.dataset.v); M.afterPick(pick.dataset.pick); return; }
       const go = t.closest("[data-go]"); if (go) return M.go(Number(go.dataset.go));
+      const fn = t.closest("[data-fn]"); if (fn && M.fn[fn.dataset.fn]) { M.fn[fn.dataset.fn](fn.dataset); M.D.error = ""; redrawMain(); touch(); return; }
       const rm = t.closest("[data-rmv]"); if (rm) { M.removeVid(rm.dataset.rmv); redrawMain(); touch(); return; }
       const act = t.closest("[data-act]"); if (!act) return;
       const a = act.dataset.act;
@@ -65,9 +67,10 @@
       if (a === "meta" || a === "snapb") { M.close(); return bvOpenObjectiveGateModal([a === "meta" ? "meta" : "snapchat"]); }
       if (a === "tt") { M.close(); return window.TTB && window.TTB.open(); }
     });
-    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; M.put(k, e.target.value); if (k === "text" || k === "headline") { const s = e.target.closest("label")?.querySelector("span"); if (s) s.textContent = s.textContent.replace(/\(\d+ \/ (\d+)\)/, `(${e.target.value.length} / $1)`); } touch(); });
+    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; M.put(k, e.target.value); document.querySelectorAll('#mpbOverlay [data-cnt="' + k + '"]').forEach((c) => { c.textContent = e.target.value.length + " / " + c.dataset.max; }); touch(); });
     el.addEventListener("change", (e) => {
       const t = e.target;
+      if (t.dataset && t.dataset.set && /\.name$/.test(t.dataset.set)) { setTimeout(redrawMain, 0); return; }
       if (t.matches("select[data-pick]")) { M.put(t.dataset.pick, t.value); return M.afterPick(t.dataset.pick); }
       if (t.id === "mpbFile") { let err = ""; for (const f of t.files || []) err = M.addFile(f) || err; M.D.error = err; redrawMain(); const ft = $(".ttb-ft"); if (ft) ft.outerHTML = foot(); touch(); t.value = ""; }
     });

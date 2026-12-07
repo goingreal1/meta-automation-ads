@@ -20,7 +20,7 @@
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest("[data-libclose]")) return el.remove();
       if (e.target.closest("[data-libadd]")) {
-        for (const a of assets.filter((x) => chosen.has(x.id))) if (M.D.vids.length < 20 && !M.D.vids.some((v) => v.libUrl === a.public_url)) { M.D.vids.push(M.newVid({ libUrl: a.public_url, fileUrl: a.public_url, fileName: name(a) })); if (!M.D.text.trim() && a.primary_text) M.D.text = String(a.primary_text).slice(0, 100); }
+        for (const a of assets.filter((x) => chosen.has(x.id))) if (M.D.vids.length < 20 && !M.D.vids.some((v) => v.libUrl === a.public_url)) { { const v = M.newVid({ libUrl: a.public_url, fileUrl: a.public_url, fileName: name(a) }); M.fillCopy(v, { text: a.primary_text, head: a.headline }); if (!v.m.text.trim()) M.fillCopy(v, M.productCopy()); M.D.vids.push(v); M.D.ai = M.D.vids.length - 1; } }
         el.remove(); M.afterPick(""); return;
       }
       const u = e.target.closest("[data-use]"); if (!u) return;

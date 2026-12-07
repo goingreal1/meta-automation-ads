@@ -13,20 +13,22 @@
       if (at === "goal" && !M.profiles("s").length) return "Snapchat needs a Public Profile for the ad. Connect one in Settings, then Ad accounts.";
       return "";
     },
-    settings() {
+    setup() {
       const o = "ov.s.", pr = M.profiles("s").map((p) => [p.id, p.name || p.username]), px = M.pixels("s").map((p) => [p.id, p.name]);
-      return M.acc("Profile and pixel", `<div class="mp-two">${M.field("Public Profile (shown on the ad)", M.select(o + "profile", pr, { empty: "No Public Profile" }))}${M.field("Snap Pixel", M.select(o + "pixel", px, { empty: "No pixel" }), M.needsPixel() ? "Used for " + M.goal()[1] + "." : "Only needed for Sales and Leads.")}</div>`, true)
-        + M.acc("Headline for Snapchat only", M.field("Headline (leave empty to use the shared one)", M.input(o + "headline", { max: 34 })))
-        + `<p class="ttb-note"><button type="button" class="ttb-link" data-act="snapb">Open the Snapchat builder</button> for placements, end time and more.</p>`;
+      return M.field("Public Profile (shown on the ad)", M.select(o + "profile", pr, { empty: "No Public Profile" })) + M.field("Snap Pixel", M.select(o + "pixel", px, { empty: "No pixel" }), M.needsPixel() ? "Used for " + M.goal()[1] + "." : "Only needed for Sales and Leads.");
     },
     async launch(D, media) {
-      const r = M.row("s"), o = D.ov.s, head = (o.headline.trim() || D.headline).trim();
+      const r = M.row("s"), o = D.ov.s;
       for (const m of media) if (m.size > 32 * 1048576) throw new Error(`"${m.name || "A video"}" is over 32 MB. Snapchat needs a smaller file: compress it, then try again.`);
       for (const m of media) { const v = await shape(m.local || m.url); if (!v || Math.abs(v.w / v.h - 9 / 16) > 0.03 || v.d < 3) throw new Error(`"${m.name || "A video"}" must be a tall 9:16 video of at least 3 seconds for Snapchat. Use a video shot tall.`); }
+      // one ad squad per ad set (each with its own budget, country, age and gender); the ads are made once and shared by every squad
+      const squads = D.sets.map((c, i) => ({ name: M.setName(c, i), daily_budget: M.num(c.bud.s), countries: [c.country], min_age: Number(c.age.s[0]), max_age: Math.min(50, Number(c.age.s[1])), gender: c.gender || null }));
+      const f = squads[0];
       const j = await window.bvPlatformCall("snap/launch", {
-        connection_id: r.c.id, ad_account_id: r.a.id, profile_id: o.profile, name: M.campaignName(), url: D.url.trim(), ads: media.map((m, i) => ({ media_url: m.url, headline: head, name: "Ad " + (i + 1) })),
-        cta: CTA[D.cta] || "SHOP_NOW", daily_budget: M.num(D.bud.s), goal: D.goal, pixel_id: D.goal !== "traffic" ? o.pixel : undefined, countries: [D.country], min_age: Number(D.ageFrom), max_age: Math.min(50, Number(D.ageTo)), gender: D.gender || null, ...M.timing(D),
+        connection_id: r.c.id, ad_account_id: r.a.id, profile_id: o.profile, name: M.campaignName(), url: D.url.trim(), ads: media.map((m, i) => ({ media_url: m.url, headline: D.vids[i].s.trim(), name: M.adName(D.vids[i], i) })),
+        cta: CTA[D.cta] || "SHOP_NOW", goal: D.goal, pixel_id: D.goal !== "traffic" ? o.pixel : undefined, squads, daily_budget: f.daily_budget, countries: f.countries, min_age: f.min_age, max_age: f.max_age, gender: f.gender, ...M.timing(D),
       });
+      if (squads.length > 1 && !(Number(j.squads) >= squads.length)) throw new Error("Snapchat made " + (Number(j.squads) || 1) + " of " + squads.length + " ad squads. Check Snapchat Ads Manager before trying again.");
       return { status: j.status === "scheduled" ? "scheduled" : j.status === "active" ? "on" : "off" };
     },
   };

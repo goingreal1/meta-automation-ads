@@ -41,8 +41,7 @@
   M.setProduct = function (id) {
     const D = M.D, p = (M.products || []).find((x) => x.id === id); D.productId = id || ""; if (!p) return;
     if (!D.url && p.landing_page_url) D.url = p.landing_page_url;
-    if (!D.text.trim() && (p.ad_primary_text || p.ad_headline)) D.text = String(p.ad_primary_text || p.ad_headline).slice(0, 100);
-    if (!D.headline.trim() && p.ad_headline) D.headline = String(p.ad_headline).slice(0, 34);
     if (p.ad_cta_type && M.CTAS.some((c) => c[0] === p.ad_cta_type) && D.cta === "SHOP_NOW") D.cta = p.ad_cta_type;
+    for (const v of D.vids) M.fillCopy(v, M.productCopy());
   };
 })();

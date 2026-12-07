@@ -8,10 +8,11 @@
   M.timing = (D) => (D.startMode === "off" ? { paused: true } : D.startMode === "schedule" ? { paused: false, start_time: new Date(D.startAt).toISOString() } : { paused: false });
   const busy = (on, text) => { M.D.busy = on; if (text !== undefined) M.D.error = text; const f = document.querySelector("#mpbOverlay .ttb-ft"); if (f) f.outerHTML = M.footHtml(); };
 
+  // one entry per ad, in the same order as D.vids; a file used by a duplicated ad is uploaded once
   async function mediaFor(D) {
-    const out = [];
+    const out = [], sent = new Map();
     for (const v of D.vids) {
-      if (!v.libUrl && !v.uploaded) v.uploaded = await window.rvUpload(supabaseClient, "ad-fit", v.file);
+      if (!v.libUrl && !v.uploaded) { if (!sent.has(v.file)) sent.set(v.file, await window.rvUpload(supabaseClient, "ad-fit", v.file)); v.uploaded = sent.get(v.file); }
       out.push({ id: v.id, url: v.libUrl || v.uploaded, local: v.fileUrl, name: v.fileName, size: v.file ? v.file.size : 0 });
     }
     return out;
