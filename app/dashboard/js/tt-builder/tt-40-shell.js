@@ -75,7 +75,7 @@
       if (act.dataset.act === "drop") { T.setFile(null); redrawMain(); touch(); }
       if (act.dataset.act === "library") T.openLibrary();
     });
-    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
+    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "startAt") { const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); const h = e.target.closest("label")?.querySelector("small"); if (h) h.textContent = e.target.value ? "Scheduled: it spends nothing until this time." : "Leave empty to start as soon as TikTok has reviewed the ads."; } if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
     el.addEventListener("change", (e) => {
       const t = e.target;
       if (t.matches("select[data-pick]")) { T.put(t.dataset.pick, t.value); return T.afterPick(t.dataset.pick); }
