@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch.ts";
 import { multiGroup } from "../_shared/multi-tools.ts";
+import { callFn } from "../_shared/endpoints.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // Revora MCP server (Model Context Protocol, streamable HTTP, stateless JSON): the ROUTER.
 // Lets the Claude app and ChatGPT use Revora: the person signs in with their own Revora account (Supabase OAuth),
@@ -307,7 +308,8 @@ async function launchWidgetApprove(req) {
     const multiOnly = prow?.plan?.multi_only === true;
     const hasExtras = Object.keys(prow?.plan?.extras ?? {}).length > 0;
     const [j, xr]: [any, any[]] = await Promise.all([
-      multiOnly ? Promise.resolve({}) : fetch(`${SUPABASE_URL}/functions/v1/ai-chat`, {
+      // ai-chat on AWS when app_secrets ai_chat_url is set, otherwise on Supabase. One call, one place: a launch is never repeated on the other side.
+      multiOnly ? Promise.resolve({}) : callFn("ai-chat", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${vj.access_token}`,
@@ -740,14 +742,20 @@ const known = new Map();
 let awsUrls = {};
 let awsUrlsAt = 0;
 try { awsUrls = JSON.parse(Deno.env.get("MCP_GROUP_URLS") || "{}"); } catch  { awsUrls = {}; }
-async function groupUrls() {
-  if (Date.now() - awsUrlsAt < 20_000) return awsUrls;
+let awsUrlsLoad: Promise<Record<string, string>> | null = null;
+function groupUrls() {
+  // Everyone who asks while the addresses are being read waits for that same read. (Before, only the first caller waited and the others
+  // used the empty starting list, so a fresh worker sent most groups to Supabase.)
+  if (awsUrlsLoad && Date.now() - awsUrlsAt < 20_000) return awsUrlsLoad;
   awsUrlsAt = Date.now();
-  try {
-    const { data } = await admin.from("app_secrets").select("value").eq("key", "mcp_group_urls").maybeSingle();
-    if (data?.value) awsUrls = JSON.parse(data.value);
-  } catch  { /* keep what we had */ }
-  return awsUrls;
+  awsUrlsLoad = (async ()=>{
+    try {
+      const { data } = await admin.from("app_secrets").select("value").eq("key", "mcp_group_urls").maybeSingle();
+      if (data?.value) awsUrls = JSON.parse(data.value);
+    } catch  { /* keep what we had */ }
+    return awsUrls;
+  })();
+  return awsUrlsLoad;
 }
 async function groupCall(group, payload) {
   // mcp-multi runs inside this function: the project has no room for another function.

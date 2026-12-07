@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { withR2 } from "../_shared/r2storage.ts";
+import { callFn } from "../_shared/endpoints.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const META_ACCESS_TOKEN = Deno.env.get("META_ACCESS_TOKEN") ?? "";
@@ -617,7 +618,8 @@ Deno.serve(async (req)=>{
     // inside launch-wa (one-time secret in the button id + the requester's own number); this only hands it over.
     const launchPayload = String(message.button?.payload ?? message.interactive?.button_reply?.id ?? "");
     if (/^LAUNCH_(OK|NO):/i.test(launchPayload)) {
-      const lp = fetch(`${SUPABASE_URL}/functions/v1/launch-wa`, {
+      // launch-wa on AWS when app_secrets launch_wa_url is set, otherwise on Supabase (the same address the database triggers use)
+      const lp = callFn("launch-wa", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

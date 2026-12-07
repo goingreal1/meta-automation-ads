@@ -13,6 +13,7 @@
 // Tokens are stored only as hashes (tables upload_links, edit_links, plan_edit_links), expire, and are limited to one product / one site / one plan.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { callFn } from "../_shared/endpoints.ts";
 import { withR2 } from "../_shared/r2storage.ts";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -125,7 +126,7 @@ async function codeCall(tool, args, userId, companyId, role) {
     displayName: "Zip import"
   };
   try {
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/mcp-code`, {
+    const r = await callFn("mcp-code", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -137,7 +138,7 @@ async function codeCall(tool, args, userId, companyId, role) {
         args,
         ctx
       })
-    });
+    }, { fallback: true });
     const j = await r.json().catch(()=>null);
     return j?.out ?? {
       error: "The website importer did not answer. Try again."
@@ -621,7 +622,7 @@ async function publicEdit(b) {
       displayName: "Live editor"
     };
     try {
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/mcp-code`, {
+      const r = await callFn("mcp-code", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -633,7 +634,7 @@ async function publicEdit(b) {
           args,
           ctx
         })
-      });
+      }, { fallback: true });
       const j = await r.json().catch(()=>null);
       return j?.out ?? {
         error: "The page builder did not answer. Try again."
