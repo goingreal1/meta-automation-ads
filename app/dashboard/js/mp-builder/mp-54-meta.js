@@ -37,7 +37,6 @@
       if (M.needsPixel() && !o.pixel) throw new Error("Choose the dataset that counts your results.");
       if (!D.url.trim()) throw new Error("Meta needs the website link to send people to.");
       if (!OBJ[D.goal]) throw new Error("Meta cannot run the " + M.goal()[1] + " goal.");
-      if (r.a.currency !== "NGN") throw new Error("This Meta account bills in " + r.a.currency + ". Use the full Meta builder for it.");
       if (typeof bvWalletGate === "function") { const prev = window.activeAccountId; try { window.activeAccountId = acct; await bvWalletGate(); } finally { window.activeAccountId = prev; } }
       const text = (o.text.trim() || D.text).trim(), head = (D.headline || "").trim();
       const ids = [], batch = media.length > 1 ? crypto.randomUUID() : null;
@@ -62,7 +61,7 @@
         gender: D.gender === "FEMALE" ? "female" : D.gender === "MALE" ? "male" : "all", geo_type: D.country === "NG" ? "nationwide" : "countries", ...(D.country === "NG" ? {} : { countries: [D.country] }), sort_order: 0, advantage_audience: true,
       });
       if (e3) throw new Error("Could not save the ad set: " + e3.message);
-      const res = await sbFn("ai-auto-launch-tests", { creative_ids: ids });
+      const res = await sbFn("ai-auto-launch-tests", { creative_ids: ids, budget_currency: r.a.currency });
       if (res && res.error) throw new Error(res.error);
       return { status: t.paused ? "off" : t.start_time ? "scheduled" : "active" };
     },

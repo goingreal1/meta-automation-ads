@@ -1175,7 +1175,7 @@ function buildAdSetPayload(opts) {
   if (opts.endTime) payload.end_time = opts.endTime;
   return payload;
 }
-async function launchAdSetGroup(supabase, creativeGroup) {
+async function launchAdSetGroup(supabase, creativeGroup, declaredCurrency = "") {
   const launchStartedAt = Date.now(); // the whole launch must finish inside the platform's ~150 s limit: see the media step below
   const creative = creativeGroup[0];
   try {
@@ -1293,7 +1293,9 @@ async function launchAdSetGroup(supabase, creativeGroup) {
       };
     }
     if (currency !== "NGN") {
-      if (planCurrency !== currency) {
+      // The multi-platform builder states the currency its budgets are written in; it counts only when it is exactly the account's own currency from Meta.
+      const declaredOk = !planCurrency && declaredCurrency === currency;
+      if (planCurrency !== currency && !declaredOk) {
         return {
           error: `This ad account bills in ${currency}, but this plan does not state its budgets in ${currency} (plans made in the dashboard count in naira), so nothing was launched. Plan it again from the assistant so the budgets are in ${currency}.`
         };
@@ -1392,7 +1394,7 @@ async function launchAdSetGroup(supabase, creativeGroup) {
         lifecycle: planSet?.lifecycle === "none" ? "none" : cfg0.lifecycle === "new_customers" ? "new_customers" : "broad"
       };
       if (currency !== "NGN") {
-        const amt = Number(planSet?.budget_naira);
+        const amt = Number(planSet ? planSet.budget_naira : declaredCurrency === currency ? cfg0.budget_naira : undefined);
         if (!(amt >= 1 && amt <= 1e4)) budgetProblems.push(`"${cfg0.label}": ${Number.isFinite(amt) ? amt : "no"} ${currency}/day is not a usable daily budget (1 to 10,000 ${currency}).`);
         cfg.budget_naira = amt;
       }
@@ -1776,9 +1778,11 @@ Deno.serve(async (req)=>{
     }
     let requestedProductId = null;
     let requestedCreativeIds = null;
+    let declaredCurrency = "";
     try {
       const body = await req.json();
       requestedProductId = body?.product_id || null;
+      declaredCurrency = String(body?.budget_currency || "").trim().toUpperCase();
       requestedCreativeIds = Array.isArray(body?.creative_ids) && body.creative_ids.length ? body.creative_ids : null;
     } catch  {}
     let pendingQuery;
@@ -1847,7 +1851,7 @@ Deno.serve(async (req)=>{
           }
         }
       }
-      const result = await launchAdSetGroup(supabase, group);
+      const result = await launchAdSetGroup(supabase, group, declaredCurrency);
       if ("error" in result) {
         launchErrors.push(`"${anchor.file_name}"${group.length > 1 ? ` +${group.length - 1} more copies` : ""}: ${result.error}`);
         continue;
