@@ -1,13 +1,11 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-// mcp-multi: ONE launch on two or three platforms (Meta, TikTok, Snapchat) with ONE combined Launch card.
-// A tool group of the Revora MCP router (see GROUPS in the mcp function). It only checks and saves a combined plan;
+// multi-tools: ONE launch on two or three platforms (Meta, TikTok, Snapchat) with ONE combined Launch card.
+// A tool group of the Revora MCP router that runs inside the mcp function itself (see groupCall there). It only checks and saves a combined plan;
 // the person's tap on the card (or the WhatsApp button) launches it (see _shared/multi-launch.ts, used by mcp and launch-wa).
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 const ADS_LAMBDA = (Deno.env.get("ADS_LAMBDA_URL") ?? "https://4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws").replace(/\/+$/, "");
-const jres = (obj, status = 200)=>new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 const str = (d)=>({ type: "string", description: d });
 const OBJ = (properties, required = [])=>({ type: "object", properties, required, additionalProperties: false });
 async function snapCall(route, body, c) {
@@ -143,26 +141,18 @@ const TOOLS = [
   }
 ];
 const BY_NAME = new Map(TOOLS.map((t)=>[t.name, t]));
-const safeEqKey = (a, b)=>{
-  if (!b || a.length !== b.length) return false;
-  let d = 0;
-  for(let i = 0; i < a.length; i++)d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-};
-Deno.serve(async (req)=>{
-  if (!safeEqKey(req.headers.get("x-internal-key") ?? "", SERVICE_KEY)) return jres({ error: "forbidden" }, 403);
-  let b = {};
-  try { b = await req.json(); } catch { return jres({ error: "bad_request" }, 400); }
-  if (b?.action === "list") return jres({
+// The router calls this instead of fetching a separate function (the project is at its function limit).
+export async function multiGroup(b: any) {
+  if (b?.action === "list") return {
     group: "mcp-multi",
     tools: TOOLS.map((t)=>({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations, meta: t.meta, write: t.write, heavy: t.heavy }))
-  });
+  };
   if (b?.action === "call") {
     const t = BY_NAME.get(String(b?.tool ?? ""));
-    if (!t) return jres({ error: "unknown_tool" }, 404);
+    if (!t) return { error: "unknown_tool" };
     let out;
     try { out = await t.run(b?.args && typeof b.args === "object" ? b.args : {}, b.ctx); } catch (e) { out = { error: e.message }; }
-    return jres({ out });
+    return { out };
   }
-  return jres({ error: "bad_action" }, 400);
-});
+  return { error: "bad_action" };
+}

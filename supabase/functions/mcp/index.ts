@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { runExtras, resultLines } from "../_shared/multi-launch.ts";
+import { multiGroup } from "../_shared/multi-tools.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // Revora MCP server (Model Context Protocol, streamable HTTP, stateless JSON): the ROUTER.
 // Lets the Claude app and ChatGPT use Revora: the person signs in with their own Revora account (Supabase OAuth),
@@ -7,7 +8,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 //
 // This function only does what rarely changes: sign-in, the JSON-RPC protocol, the inline PIN form, receipts, the transfer-PIN
 // endpoints, and the audit log and daily limits. The tools themselves live in small functions it calls internally:
-//   mcp-ads (ads, products, kill rules, playbook), mcp-multi (one launch on two or three platforms with one combined card), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
+//   mcp-ads (ads, products, kill rules, playbook), mcp-multi (one launch on two or three platforms with one combined card; runs inside this function, see _shared/multi-tools.ts), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
 //   mcp-social (Revora's own Facebook and Instagram posts, HQ admins only), mcp-plan (ads per ad set in plan_campaign and update_plan),
 //   mcp-code (sites as real files: read, search, patch, history and rollback).
 // To change a tool, redeploy only the function that holds it. Each group answers { action: "list" } and { action: "call", tool, args, ctx }.
@@ -747,6 +748,8 @@ async function groupUrls() {
   return awsUrls;
 }
 async function groupCall(group, payload) {
+  // mcp-multi runs inside this function: the project has no room for another function.
+  if (group === "mcp-multi") return await multiGroup(payload);
   const post = (url)=>fetch(url, {
       method: "POST",
       headers: {
