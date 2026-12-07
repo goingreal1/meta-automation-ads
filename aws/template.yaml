@@ -130,6 +130,47 @@ Parameters:
     Type: String
     Default: ""
     Description: "Same as the Supabase secret RESEND_FROM_EMAIL (mcp-housing)."
+  WhatsappAccessToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret WHATSAPP_ACCESS_TOKEN (handle-whatsapp-reply)."
+  WhatsappPhoneNumberId:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret WHATSAPP_PHONE_NUMBER_ID."
+  BeolivWhatsappAccessToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret BEOLIV_WHATSAPP_ACCESS_TOKEN (launch-wa, handle-whatsapp-reply)."
+  BeolivWhatsappPhoneNumberId:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret BEOLIV_WHATSAPP_PHONE_NUMBER_ID."
+  MetaAppSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret META_APP_SECRET (checks the signature of WhatsApp messages Meta sends)."
+  WebhookVerifyToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret WEBHOOK_VERIFY_TOKEN (Meta's webhook set-up handshake)."
+  WhatsappTplLaunchApproval:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret WHATSAPP_TPL_LAUNCH_APPROVAL. Empty = the code's own default."
+  WhatsappTplLaunchApprovalV2:
+    Type: String
+    Default: ""
+    Description: "Same as the Supabase secret WHATSAPP_TPL_LAUNCH_APPROVAL_V2. Empty = the code's own default."
+  CloudflareApiToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: "Same as the Supabase secret CLOUDFLARE_API_TOKEN (ai-chat clears the site cache)."
   McpReservedConcurrency:
     Type: Number
     Default: -1
@@ -902,6 +943,184 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  AiChatLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-ai-chat
+      RetentionInDays: 14
+
+  AiChatFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: AiChatLogs
+    Properties:
+      FunctionName: revora-ai-chat
+      Description: "ai-chat (chat brain, approve_plan, Meta launch): same code as the Supabase function. Switched off until callers point at it; Supabase keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref AiChatLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: ai-chat
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+          OPENAI_API_KEY: !Ref McpOpenAiKey
+          PAYSTACK_SECRET_KEY: !Ref McpPaystackKey
+          CLOUDFLARE_API_TOKEN: !Ref CloudflareApiToken
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+
+  AiChatUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt AiChatFunction.Arn
+      AuthType: NONE   # public address; the function checks its own callers (user login, Meta signature, or the internal key).
+
+  AiChatUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AiChatFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  AiChatInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AiChatFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  HandleWhatsappReplyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-handle-whatsapp-reply
+      RetentionInDays: 14
+
+  HandleWhatsappReplyFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: HandleWhatsappReplyLogs
+    Properties:
+      FunctionName: revora-handle-whatsapp-reply
+      Description: "handle-whatsapp-reply (WhatsApp inbound, buttons, pushes): same code as the Supabase function. Switched off until Meta's webhook and the callers point at it; Supabase keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref HandleWhatsappReplyLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: handle-whatsapp-reply
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+          META_APP_SECRET: !Ref MetaAppSecret
+          WEBHOOK_VERIFY_TOKEN: !Ref WebhookVerifyToken
+          WHATSAPP_ACCESS_TOKEN: !Ref WhatsappAccessToken
+          WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsappPhoneNumberId
+          BEOLIV_WHATSAPP_ACCESS_TOKEN: !Ref BeolivWhatsappAccessToken
+          BEOLIV_WHATSAPP_PHONE_NUMBER_ID: !Ref BeolivWhatsappPhoneNumberId
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+
+  HandleWhatsappReplyUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt HandleWhatsappReplyFunction.Arn
+      AuthType: NONE   # public address; the function checks its own callers (user login, Meta signature, or the internal key).
+
+  HandleWhatsappReplyUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref HandleWhatsappReplyFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  HandleWhatsappReplyInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref HandleWhatsappReplyFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  LaunchWaLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-launch-wa
+      RetentionInDays: 14
+
+  LaunchWaFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: LaunchWaLogs
+    Properties:
+      FunctionName: revora-launch-wa
+      Description: "launch-wa (WhatsApp Launch / Cancel approval for AI-prepared launches): same code as the Supabase function. Switched off until the database trigger and callers point at it; Supabase keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref LaunchWaLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: launch-wa
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+          BEOLIV_WHATSAPP_ACCESS_TOKEN: !Ref BeolivWhatsappAccessToken
+          BEOLIV_WHATSAPP_PHONE_NUMBER_ID: !Ref BeolivWhatsappPhoneNumberId
+          WHATSAPP_TPL_LAUNCH_APPROVAL: !Ref WhatsappTplLaunchApproval
+          WHATSAPP_TPL_LAUNCH_APPROVAL_V2: !Ref WhatsappTplLaunchApprovalV2
+
+  LaunchWaUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt LaunchWaFunction.Arn
+      AuthType: NONE   # public address; the function checks its own callers (user login, Meta signature, or the internal key).
+
+  LaunchWaUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LaunchWaFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  LaunchWaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LaunchWaFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -939,3 +1158,12 @@ Outputs:
   McpRouterFunctionUrl:
     Value: !GetAtt McpRouterUrl.FunctionUrl
     Description: The MCP router on AWS. To switch over, point the Vercel /mcp rewrites (vercel.json) at this address plus /mcp/_site. Undo by pointing them back at Supabase.
+  AiChatFunctionUrl:
+    Value: !GetAtt AiChatUrl.FunctionUrl
+    Description: The ai-chat function on AWS (switched off until callers point at it).
+  HandleWhatsappReplyFunctionUrl:
+    Value: !GetAtt HandleWhatsappReplyUrl.FunctionUrl
+    Description: The handle-whatsapp-reply function on AWS (switched off until callers point at it).
+  LaunchWaFunctionUrl:
+    Value: !GetAtt LaunchWaUrl.FunctionUrl
+    Description: The launch-wa function on AWS (switched off until callers point at it).
