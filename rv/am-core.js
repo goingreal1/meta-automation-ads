@@ -185,7 +185,7 @@
       else if (e.data.type === "closed") close(true);
     };
     window.addEventListener("message", onMsg);
-    let hash = "go=new&embed=1";
+    let hash = "go=new&embed=1" + (AM.acct() && AM.acct().p === "tt" ? "&p=tt" : "");
     if (location.origin !== origin) { // another address has its own login: pass a one-time code so the frame opens signed in
       try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) hash = "h=" + encodeURIComponent(j.token_hash) + "&" + hash; } catch (_) { /* the frame shows the dashboard sign-in */ }
     }

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 export npm_config_platform=linux npm_config_arch=x64 npm_config_libc=glibc   # ffmpeg-static downloads the matching binary
 for fn in screenshot transcode ads; do
   rm -rf "$fn-build"; mkdir "$fn-build"
-  cp "$fn/package.json" "$fn/index.js" "$fn-build/"
+  cp "$fn/package.json" "$fn"/*.js "$fn-build/"
   [ -f "$fn/package-lock.json" ] && cp "$fn/package-lock.json" "$fn-build/"
   (cd "$fn-build" && if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi)
   du -sh "$fn-build"
