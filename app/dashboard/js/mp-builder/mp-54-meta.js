@@ -21,7 +21,6 @@
     problem(D, at) {
       if (at !== "goal") return "";
       const o = D.ov.m, r = M.row("m");
-      if (D.country !== "NG") return "Meta in this builder targets Nigeria only for now. Pick Nigeria, untick Meta, or use the full Meta builder.";
       if (r && !o.page) return "Meta needs a Facebook Page on this ad account. Pick one in Platform settings or connect it in Settings.";
       return "";
     },
@@ -60,7 +59,7 @@
       if (e2) throw new Error("Could not save the campaign settings: " + e2.message);
       const { error: e3 } = await supabaseClient.from("ad_set_configs").insert({
         creative_id: ids[0], label: "Ad Set 1", budget_naira: M.num(D.bud.m), age_min: Number(D.ageFrom), age_max: Number(D.ageTo),
-        gender: D.gender === "FEMALE" ? "female" : D.gender === "MALE" ? "male" : "all", geo_type: "nationwide", sort_order: 0, advantage_audience: true,
+        gender: D.gender === "FEMALE" ? "female" : D.gender === "MALE" ? "male" : "all", geo_type: D.country === "NG" ? "nationwide" : "countries", ...(D.country === "NG" ? {} : { countries: [D.country] }), sort_order: 0, advantage_audience: true,
       });
       if (e3) throw new Error("Could not save the ad set: " + e3.message);
       const res = await sbFn("ai-auto-launch-tests", { creative_ids: ids });

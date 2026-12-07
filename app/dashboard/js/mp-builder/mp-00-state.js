@@ -10,7 +10,10 @@
   // key, title, note, needs a pixel
   M.GOALS = [["sales", "Sales", "Purchases on your site", true], ["leads", "Leads", "Sign-ups, enquiries", true], ["traffic", "Traffic", "Visits to your site", false], ["video", "Video views", "Get it watched", false], ["reach", "Reach", "As many people as possible", false]];
   M.CTAS = [["SHOP_NOW", "Shop now"], ["LEARN_MORE", "Learn more"], ["ORDER_NOW", "Order now"], ["SIGN_UP", "Sign up"], ["BOOK_NOW", "Book now"], ["CONTACT_US", "Contact us"], ["GET_QUOTE", "Get quote"], ["WATCH_NOW", "Watch now"]];
-  M.COUNTRIES = [["NG", "Nigeria"], ["GH", "Ghana"], ["KE", "Kenya"], ["ZA", "South Africa"], ["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"], ["AE", "United Arab Emirates"]];
+  // Any country Meta, TikTok and Snapchat all take (ISO codes). Names come from the browser; Nigeria first, then A to Z.
+  const CC = "AE AL AM AO AR AT AU AZ BA BD BE BF BG BH BJ BO BR BW BY CA CD CH CI CL CM CN CO CR CY CZ DE DK DO DZ EC EE EG ES ET FI FR GA GB GE GH GR GT HK HN HR HU ID IE IL IN IQ IS IT JM JO JP KE KR KW KZ LB LK LT LU LV MA MD MG MK ML MU MW MX MY MZ NA NE NL NO NP NZ OM PA PE PH PK PL PT PY QA RO RS RU RW SA SE SG SI SK SN SV TH TN TR TT TW TZ UA UG US UY UZ VE VN ZA ZM ZW".split(" ");
+  const nm = (() => { try { const d = new Intl.DisplayNames(["en"], { type: "region" }); return (c) => d.of(c) || c; } catch (_) { return (c) => c; } })();
+  M.COUNTRIES = [["NG", "Nigeria"], ...CC.map((c) => [c, nm(c)]).sort((a, b) => a[1].localeCompare(b[1]))];
   M.AGE_FROM = [["18", "18"], ["25", "25"], ["35", "35"], ["45", "45"], ["55", "55"]];
   M.AGE_TO = [["24", "24"], ["34", "34"], ["44", "44"], ["54", "54"], ["65", "55+"]];
   M.GENDERS = [["", "Everyone"], ["FEMALE", "Women"], ["MALE", "Men"]];
