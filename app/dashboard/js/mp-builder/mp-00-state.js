@@ -5,7 +5,7 @@
   const M = (window.MPB = window.MPB || {});
   M.esc = (s) => (typeof escH === "function" ? escH(s) : String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
   M.P = {}; // the platforms, filled by mp-51 / mp-52: { key, name, plat, goals, min(currency), problem(D), launch(D, media) }
-  M.ORDER = ["m", "t", "s"]; // Meta, TikTok, Snapchat (Meta still uses its own builder)
+  M.ORDER = ["m", "t", "s"]; // Meta, TikTok, Snapchat 
   M.STEPS = [["Platforms", "Pick where to run"], ["Goal & audience", "One goal, one audience"], ["Budget", "Per platform, per day"], ["Creative", "Videos, text, link"], ["Platform settings", "Optional extras"], ["Review", "Check and launch"]];
   // key, title, note, needs a pixel
   M.GOALS = [["sales", "Sales", "Purchases on your site", true], ["leads", "Leads", "Sign-ups, enquiries", true], ["traffic", "Traffic", "Visits to your site", false], ["video", "Video views", "Get it watched", false], ["reach", "Reach", "As many people as possible", false]];
@@ -18,9 +18,9 @@
   let n = 0; const uid = (k) => k + Date.now().toString(36) + (n++).toString(36);
   M.newVid = (o) => ({ id: uid("v"), file: null, fileUrl: "", fileName: "", libUrl: "", uploaded: "", ...o });
   M.fresh = () => ({
-    step: 0, seen: 0, plats: { t: false, s: false }, acct: { t: "", s: "" }, goal: "sales", productId: "", name: "", url: "", country: "NG", ageFrom: "18", ageTo: "65", gender: "",
-    bud: { t: "", s: "" }, total: "", startMode: "now", startAt: "", vids: [], text: "", headline: "", cta: "SHOP_NOW", tab: "t",
-    ov: { t: { identity: "", pixel: "", event: "", text: "" }, s: { profile: "", pixel: "", headline: "" } }, busy: false, error: "", done: null, savedAt: 0,
+    step: 0, seen: 0, plats: { m: false, t: false, s: false }, acct: { m: "", t: "", s: "" }, goal: "sales", productId: "", name: "", url: "", country: "NG", ageFrom: "18", ageTo: "65", gender: "",
+    bud: { m: "", t: "", s: "" }, total: "", startMode: "now", startAt: "", vids: [], text: "", headline: "", cta: "SHOP_NOW", tab: "t",
+    ov: { m: { page: "", pixel: "", text: "" }, t: { identity: "", pixel: "", event: "", text: "" }, s: { profile: "", pixel: "", headline: "" } }, busy: false, error: "", done: null, savedAt: 0,
   });
   M.D = M.fresh();
   // "bud.t" reads and writes D.bud.t, so one data-set attribute works for flat and nested fields
@@ -38,6 +38,6 @@
   const KEY = "rv_mp_draft1";
   const strip = (D) => ({ ...D, busy: false, error: "", done: null, vids: D.vids.filter((v) => v.libUrl).map(({ file, ...v }) => v) });
   M.saveDraft = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...strip(M.D), at: Date.now() })); M.D.savedAt = Date.now(); } catch (_) { /* private mode: no draft */ } };
-  M.loadDraft = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && j.plats && Date.now() - j.at < 7 * 864e5) { M.D = { ...M.fresh(), ...j, step: 0 }; return true; } } catch (_) { /* ignore */ } return false; };
+  M.loadDraft = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && j.plats && Date.now() - j.at < 7 * 864e5) { const f = M.fresh(); M.D = { ...f, ...j, step: 0, plats: { ...f.plats, ...j.plats }, acct: { ...f.acct, ...j.acct }, bud: { ...f.bud, ...j.bud }, ov: { m: { ...f.ov.m, ...(j.ov || {}).m }, t: { ...f.ov.t, ...(j.ov || {}).t }, s: { ...f.ov.s, ...(j.ov || {}).s } } }; return true; } } catch (_) { /* ignore */ } return false; };
   M.clearDraft = () => { try { localStorage.removeItem(KEY); } catch (_) { /* ignore */ } };
 })();
