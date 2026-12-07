@@ -181,6 +181,7 @@
     const origin = new URL(DASH).origin;
     const onMsg = (e) => {
       if (e.origin !== origin || !e.data || e.data.revora !== "embed") return;
+      if (e.data.type === "login") { location.href = AM.loginUrl(false); return; }
       if (e.data.type === "ready") { const f = box.querySelector("iframe"); if (f) f.classList.add("on"); box.querySelector(".create-spin")?.remove(); box.querySelector(".create-x")?.remove(); }
       else if (e.data.type === "closed") close(true);
     };
@@ -250,7 +251,10 @@
       if (r.error) note = "That link has expired. Log in to continue.";
     }
     const { data } = await sb.auth.getSession();
-    if (data.session) enterApp(data.session); else AM.showLanding(note);
+    if (data.session) { // people with an authenticator app must have entered the code: do it on the real sign-in page, never inside a frame
+      try { const q = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (q.data && q.data.nextLevel === "aal2" && q.data.currentLevel !== "aal2" && Date.now() - Number(sessionStorage.getItem("am_mfa_at") || 0) > 120000) { sessionStorage.setItem("am_mfa_at", String(Date.now())); location.href = AM.loginUrl(false); return; } } catch (_) { /* carry on */ }
+      enterApp(data.session);
+    } else AM.showLanding(note);
     sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" && AM.view === "app") AM.showLanding(); });
   };
 })();
