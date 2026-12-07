@@ -55,7 +55,7 @@
   AM.money = (v, a, dec) => { a = a || AM.acct(); const d = dec ?? a.dec; return a.cur + (+v || 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
   AM.num = (v) => (+v || 0).toLocaleString("en-US");
   AM.acct = () => AM.accounts.find((a) => a.key === S.acct) || AM.accounts[0] || null;
-  AM.toast = (m) => { const t = $("#toast"); if (!t) return; t.textContent = m; t.style.display = "block"; clearTimeout(AM._tt); AM._tt = setTimeout(() => { t.style.display = "none"; }, 3800); };
+  AM.toast = (m) => { const t = $("#toast"); if (!t) return; t.textContent = m; t.style.display = "block"; clearTimeout(AM._tt); AM._tt = setTimeout(() => { t.style.display = "none"; }, Math.min(12000, Math.max(3800, String(m).length * 70))); };
 
   // ---------- calls ----------
   AM.token = async () => (await sb.auth.getSession()).data.session?.access_token || "";
@@ -183,10 +183,11 @@
       if (e.origin !== origin || !e.data || e.data.revora !== "embed") return;
       if (e.data.type === "login") { location.href = AM.loginUrl(false); return; }
       if (e.data.type === "ready") { const f = box.querySelector("iframe"); if (f) f.classList.add("on"); box.querySelector(".create-spin")?.remove(); box.querySelector(".create-x")?.remove(); }
+      else if (e.data.type === "toast") AM.toast(String(e.data.message || "").slice(0, 300)); // launch result from the frame, which closes right after
       else if (e.data.type === "closed") close(true);
     };
     window.addEventListener("message", onMsg);
-    let hash = "go=new&embed=1" + (AM.acct() && AM.acct().p === "tt" ? "&p=tt" : "");
+    let hash = "go=new&embed=1" + (AM.acct() && AM.acct().p === "tt" ? "&p=tt" : "") + (AM.acct() && AM.acct().p === "meta" ? "&a=" + encodeURIComponent(AM.acct().id) : ""); // the ad account picked here is the one the setup must use
     if (location.origin !== origin) { // another address has its own login: pass a one-time code so the frame opens signed in
       try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) hash = "h=" + encodeURIComponent(j.token_hash) + "&" + hash; } catch (_) { /* the frame shows the dashboard sign-in */ }
     }
