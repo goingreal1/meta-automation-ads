@@ -61,7 +61,7 @@ function plan(b, acct, profiles) {
   }
   return {
     g, name, off, start: b.start_time ? new Date(at).toISOString() : null, groups: out,
-    campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget: campBudget } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
+    campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget: campBudget, budget_optimize_on: true } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
     adgroup: (x, campaign_id, locations) => ({
       advertiser_id: acct.id, campaign_id, adgroup_name: x.name, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
       ...(g.promo ? { promotion_type: g.promo } : {}), location_ids: locations, ...(x.age ? { age_groups: x.age } : {}), gender: x.gender,
