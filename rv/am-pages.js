@@ -43,6 +43,10 @@
     tt: { spend: "Cost", res: "Conversions", cpr: "Cost per conversion", vp: "Video plays", vth: "6-second views", cpvth: "Cost per 6-second view", react: "Likes" },
   };
   const label = (k, a) => (SHAPE[a.p] && SHAPE[a.p][k]) || COL[k];
+  // Each number belongs to a group, and each group has a soft colour (header and cells), so the wide table is easier to scan.
+  const GROUPS = { a: "bud spend res", b: "reach imp freq out", c: "clk ctr eng react cmt shr sav vp vth v25 v50 v75 v100 vavg cvr", d: "pv vc atc co pur val roas conv leads regs signups", e: "cpr cpm cpc cpv cpvc cpa cpco cpp cpl cpreg cpsu cpconv cpvth" };
+  const GROUP_OF = {}; for (const g in GROUPS) for (const k of GROUPS[g].split(" ")) GROUP_OF[k] = g;
+  const gcls = (k) => (GROUP_OF[k] ? "g-" + GROUP_OF[k] : "");
 
   // ---------- turn a Meta or Snapchat row into one shape ----------
   function norm(r, kind, byId) {
@@ -279,7 +283,7 @@
      <label class="pre"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><select id="pre" aria-label="Numbers to show">${PRESET_NAMES.map((p) => `<option value="${p[0]}"${p[0] === S.preset ? " selected" : ""}>${p[1]}</option>`).join("")}</select><svg class="chv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label></div>
     <div class="cp-card" aria-busy="true"><div class="cp-load"></div>
      <div class="mbar"><button type="button" class="mb-btn" disabled aria-label="Scroll left"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><span class="mb-l">Metrics</span><div class="mb-track"><div class="mb-thumb"><i></i></div></div><button type="button" class="mb-btn" data-sc="1" aria-label="Scroll right"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
-     <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh"><i class="ck"></i><span>${(LEVELS.find((l) => l[1] === levelKey()) || LEVELS[0])[2].replace(/^./, (c) => c.toUpperCase())}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : ""}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>${rows}<tr class="fill"><td colspan="${cols.length + 1}"></td></tr></tbody></table></div>
+     <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh"><i class="ck"></i><span>${(LEVELS.find((l) => l[1] === levelKey()) || LEVELS[0])[2].replace(/^./, (c) => c.toUpperCase())}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : gcls(k)}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>${rows}<tr class="fill"><td colspan="${cols.length + 1}"></td></tr></tbody></table></div>
      <div class="cp-foot"><span>Getting your ${esc(a.plat)} numbers…</span><span></span></div></div>`;
   }
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "a moment ago" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
@@ -300,7 +304,7 @@
     const fbar = nSel || lim ? `<div class="fbar"><span class="fb-t">${said.length ? said.join(" · ") : `<b>${picked}</b> ticked`}</span>
       ${sc.selC.size && lv !== "adsets" ? `<button type="button" class="btn sm" data-view="adsets">View ad sets</button>` : ""}${(sc.selC.size || sc.selS.size) && lv !== "ads" ? `<button type="button" class="btn sm" data-view="ads">View ads</button>` : ""}${nSel ? `<button type="button" class="btn sm ghost" data-clr>Clear</button>` : ""}</div>` : "";
     const rowName = (r) => { const st = stText(r, a); return `<div class="nm4">${ck(S.sel.has(r.id), `data-s="${esc(r.id)}" aria-label="Tick ${esc(r.n)}"`)}<button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)} ${r.on ? "off" : "on"}"${S.busy && S.busy.has(r.id) ? " disabled" : ""}></button><div class="nmt"><b title="${esc(r.n)}">${esc(r.n)}</b><span class="s">${esc(subOf(r, a))}</span></div></div>`; };
-    const cell = (k, r) => k === "st" ? `<td class="l">${pill(r, a)}</td>` : `<td>${mval(k, r, a)}</td>`;
+    const cell = (k, r) => k === "st" ? `<td class="l">${pill(r, a)}</td>` : `<td${gcls(k) ? ` class="${gcls(k)}"` : ""}>${mval(k, r, a)}</td>`;
     const empty = `<div class="card pad"><p class="hint" style="margin:0">${q ? "Nothing matches that search." : lim ? `No ${L[3]} ${lim}.` : `No ${L[3]} in this ad account yet.`}</p></div>`;
     const allOn = rows.length && here.length === rows.length, someOn = here.length && !allOn;
     const body = !rows.length ? empty : narrow
@@ -308,7 +312,7 @@
       : `<div class="cp-card">${c.loading ? `<div class="cp-load"></div>` : ""}
         <div class="mbar"><button type="button" class="mb-btn" data-sc="-1" aria-label="Scroll the numbers left"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><span class="mb-l">Metrics</span>
           <div class="mb-track" aria-hidden="true"><div class="mb-thumb"><i></i></div></div><button type="button" class="mb-btn" data-sc="1" aria-label="Scroll the numbers right"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
-        <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh">${ck(allOn, "data-sall", someOn)}<span>${L[2][0].toUpperCase() + L[2].slice(1)}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : ""}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>
+        <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh">${ck(allOn, "data-sall", someOn)}<span>${L[2][0].toUpperCase() + L[2].slice(1)}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : gcls(k)}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>
         ${rows.map((r) => `<tr class="row${S.sel.has(r.id) ? " sel" : ""}" data-open="${esc(r.id)}"><td class="n">${rowName(r)}</td>${cols.map((k) => cell(k, r)).join("")}</tr>`).join("")}<tr class="fill"><td colspan="${cols.length + 1}"></td></tr></tbody>
         <tfoot><tr><td class="n">Total · ${here.length ? plural(here.length, "selected", "selected") : plural(rows.length, L[2], L[3])}</td>${cols.map((k) => k === "st" ? "<td></td>" : k === "bud" ? `<td>${budSum(sumRows) ? money(budSum(sumRows), a) + "<small>/day</small>" : "—"}</td>` : `<td>${mval(k, t, a)}</td>`).join("")}</tr></tfoot></table></div>
         <div class="cp-foot"><span>${esc(a.plat)} metrics · ${cols.length} columns</span><span>Money in the account's own currency (${esc(a.cur.trim())})</span></div></div>`;

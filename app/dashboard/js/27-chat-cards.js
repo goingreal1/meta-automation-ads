@@ -388,6 +388,7 @@ init().then(() => {
     bvGoToTab("settings");
     try { parent.postMessage({ revora: "embed", type: "ready" }, location.origin); } catch (_) { /* parent is on another site */ }
   }
+  if (window.bvAmGo === "drafts" && typeof bvOpenDraftsModal === "function") { window.bvAmGo = ""; setTimeout(() => bvOpenDraftsModal(), 400); }
   if (window.bvAmGo === "new" && typeof bvGoToTab === "function") { window.bvAmGo = ""; if (!window.bvEmbed) bvGoToTab("campaigns"); setTimeout(() => { if (window.bvAmPlat === "tt" && window.TTB) window.TTB.open(); else if (window.bvOpenPlatformGate) window.bvOpenPlatformGate(); }, 400); }
   if (window.bvPendingAi || location.hash === "#ai") { window.bvPendingAi = false; history.replaceState(null, "", location.pathname + location.search); toggleChat(true); }
 });
