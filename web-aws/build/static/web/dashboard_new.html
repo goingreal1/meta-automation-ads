@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1877F2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Revora">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-640x1136.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1080x2340.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1320x2868.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<title>Revora</title>
+<meta name="description" content="Revora — track orders, creatives, campaigns, deliveries, and earnings in real time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="/rv/upload.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/rv/config.js"></script>
+<script src="/rv/ai-apps.js" defer></script>
+<link rel="stylesheet" href="/app/dashboard/css/01-theme-tokens-base.css">
+<link rel="stylesheet" href="/app/dashboard/css/02-components-forms-buttons.css">
+<link rel="stylesheet" href="/app/dashboard/css/03-phone-tabbar-campaign-builder.css">
+<link rel="stylesheet" href="/app/dashboard/css/04-overlays-modals-campaigns.css">
+<link rel="stylesheet" href="/app/dashboard/css/05-phone-app-look.css">
+<link rel="stylesheet" href="/app/dashboard/css/06-campaign-setup.css">
+<link rel="stylesheet" href="/app/dashboard/css/07-ui-kit.css">
+<link rel="stylesheet" href="/app/dashboard/css/08-laptop-look.css">
+<link rel="stylesheet" href="/app/dashboard/css/09-settings-redesign.css">
+<link rel="stylesheet" href="/app/dashboard/css/10-campaign-builder.css">
+<link rel="stylesheet" href="/app/dashboard/css/11-tt-builder.css">
+<link rel="stylesheet" href="/app/dashboard/css/12-platform-gate.css">
+<link rel="stylesheet" href="/rv/settings-ui.css?v=2">
+<script src="/rv/season.js"></script>
+<style id="rvSplashCss">#rvSplash{position:fixed;inset:0;z-index:99999;background:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s ease}
+#rvSplash img{width:28vw;max-width:150px;height:auto;display:block}
+#rvSplash .rvm{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom));text-align:center;color:#8c887c;font:500 max(12px,3.4vw)/1.35 Inter,-apple-system,system-ui,sans-serif;padding:0 10vw}
+#rvSplash.out{opacity:0;pointer-events:none}html{background:#fff}</style>
+</head>
+<body>
+<div id="rvSplash"><img alt="Revora" width="150" height="150"><div class="rvm">The operating system for performance commerce</div></div>
+<script>(function(){try{var d=document.getElementById("rvSplash");var st=window.navigator.standalone||window.matchMedia("(display-mode: standalone)").matches;
+if(!st||sessionStorage.getItem("rv_splash")){d.remove();return}sessionStorage.setItem("rv_splash","1");
+var md=new Date(Date.now()+3600000).toISOString().slice(5,10),xm=md>="12-01"||md<="01-02";
+d.querySelector("img").src="/images/brands/revora-logo-"+(xm?"xmas-":"")+"192.png";d.style.display="flex";
+var t0=Date.now(),MIN=5000;function hide(){d.classList.add("out");setTimeout(function(){d.remove()},450)}
+function ready(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))}
+if(document.readyState==="complete")ready();else window.addEventListener("load",ready);setTimeout(hide,9000)}catch(e){}})();</script>
+
+<div class="bv-toast-wrap" id="bvToastWrap"></div>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-left">
+    <button class="sidebar-toggle" id="sidebarToggle" title="Toggle menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="live-dot" id="liveDot"></div>
+    <img src="/images/brands/revora-logo-64.png" alt="" width="28" height="28" style="width:28px;height:28px;border-radius:8px;flex:none;display:block"><div class="hdr-brand-wrap">
+      <div class="brand" id="hdrBrand">Revora</div>
+      <div class="brand-sub" id="lastSync">connecting…</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <select class="acct-selector" id="acctSelector" title="Switch Ad Account">
+      <option value="">Loading accounts...</option>
+    </select>
+    <div class="hdr-user" id="hdrUser" style="display:none;font-size:13px;color:var(--text2);margin-right:8px;text-align:right;line-height:1.3;"></div>
+    <button class="logout-btn" id="logoutBtn">Log out</button>
+    <button class="theme-btn" id="themeBtn" title="Toggle theme"></button>
+  </div>
+  <!-- Mobile-only: the four controls above get crowded on a phone header, so
+       below 760px they move into this dropdown behind a single avatar button. -->
+  <button class="hdr-menu-btn" id="hdrMenuBtn" title="Account menu">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+  </button>
+  <div class="hdr-menu-panel" id="hdrMenuPanel">
+    <div class="hdr-menu-lbl">Ad account</div>
+    <select class="acct-selector" id="acctSelectorMobile" title="Switch Ad Account"><option value="">Loading accounts...</option></select>
+    <div class="hdr-menu-lbl">Signed in as</div>
+    <div class="hdr-user" id="hdrUserMobile" style="color:var(--text2);line-height:1.4;"></div>
+    <div class="hdr-menu-row">
+      <button class="btn btn-g" id="themeBtnMobile" style="flex:1;justify-content:center;">Toggle theme</button>
+      <button class="btn btn-d" id="logoutBtnMobile" style="flex:1;justify-content:center;">Log out</button>
+    </div>
+  </div>
+</div>
+<div class="m-appbar" id="mAppBar">
+  <button type="button" class="m-back" id="mBack" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg><span id="mBackLbl">Settings</span></button>
+  <div class="m-title" id="mTitle"></div>
+</div>
+<div class="app-banner" id="appBanner"></div>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+<div class="app-shell">
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="tabsBar">
+    <button class="sidebar-close" id="sidebarClose" title="Close menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="sidebar-group-lbl">Overview</div>
+    <div class="tab-btn active" data-tab="overview"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="tab-label">Overview</span></div>
+    <div class="tab-btn" data-tab="reports"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span><span class="tab-label">Reports</span></div>
+    <div class="tab-btn" data-tab="o2c"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M17 7.5C17 6 15 5 12.5 5S8 6 8 8s2 3 4.5 3.5S17 13 17 15s-2 4-4.5 4S8 18 8 16.5"/></svg></span><span class="tab-label">Order to cash</span></div>
+    <div class="tab-btn" data-tab="orders"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg></span><span class="tab-label">Orders</span> <span class="tab-badge" id="callFlagBadge" style="display:none">0</span></div>
+    <div class="tab-btn" data-tab="calllogs"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16.92z"/></svg></span><span class="tab-label">AI Call Logs</span></div>
+    <div class="tab-btn" data-tab="support"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0118 0v6"/><path d="M21 19a2 2 0 01-2 2h-1a2 2 0 01-2-2v-3a2 2 0 012-2h3zM3 19a2 2 0 002 2h1a2 2 0 002-2v-3a2 2 0 00-2-2H3z"/></svg></span><span class="tab-label">Support Queue</span> <span class="tab-badge" id="supportFlagBadge" style="display:none">0</span></div>
+    <div class="tab-btn" data-tab="riders"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span><span class="tab-label">Delivery</span></div>
+    <div class="tab-btn" data-tab="caredesk"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><span class="tab-label">Care desk</span></div>
+    <div class="tab-btn" data-tab="forms"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span><span class="tab-label">Order Forms</span></div>
+
+    <div class="sidebar-group-lbl">Ads &amp; Growth</div>
+    <div class="tab-btn" data-tab="campaigns"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 001 1h1l5 4V6l-5 4H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a4 4 0 010 7"/><path d="M18.5 5.5a8 8 0 010 13"/></svg></span><span class="tab-label">Ads Manager</span></div>
+    <div class="tab-btn" data-tab="performance"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg></span><span class="tab-label">Ad Spend &amp; ROAS</span></div>
+    <div class="tab-btn" data-tab="assistant"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z"/><path d="M19 15l.7 1.8L21.5 17.5l-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7L19 15z"/></svg></span><span class="tab-label">Assistant</span></div>
+    <div class="tab-btn" data-link="/ai-team.html"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></span><span class="tab-label">AI Team</span></div>
+    <div class="tab-btn" data-tab="leaderboard"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4z"/><path d="M5 4H3v2a4 4 0 004 4M19 4h2v2a4 4 0 01-4 4"/></svg></span><span class="tab-label">Leaderboard</span></div>
+    <div class="tab-btn" style="display:none" data-tab="vault"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span><span class="tab-label">Creative Vault</span></div>
+
+    <div class="sidebar-group-lbl">Business</div>
+    <div class="tab-btn" data-tab="bookings"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="tab-label">Bookings</span></div>
+    <div class="tab-btn" data-tab="housing"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span class="tab-label">Housing</span></div>
+    <div class="tab-btn" data-tab="wallet"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 010-4h14v4"/><path d="M3 5v14a2 2 0 002 2h16v-5"/><path d="M18 12a2 2 0 000 4h4v-4z"/></svg></span><span class="tab-label">Wallet</span></div>
+    <div class="tab-btn" data-tab="catalog"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><span class="tab-label">Catalog</span></div>
+    <div class="tab-btn" style="display:none" data-tab="products"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><span class="tab-label">Products</span></div>
+    <div class="tab-btn" style="display:none" data-tab="shop"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7L4 7z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg></span><span class="tab-label">Shop</span></div>
+    <div class="tab-btn" data-tab="conversations"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg></span><span class="tab-label">Conversations</span></div>
+    <div class="tab-btn" data-tab="websites"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg></span><span class="tab-label">Websites</span></div>
+    <div class="tab-btn" data-tab="website-leads"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg></span><span class="tab-label">Website Leads</span></div>
+    <div class="tab-btn" data-tab="approvals"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span><span class="tab-label">Approvals</span> <span class="tab-badge" id="approvalBadge">0</span></div>
+    <div class="tab-btn" data-tab="earnings"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span><span class="tab-label">Earnings</span></div>
+
+    <div class="sidebar-group-lbl">Account</div>
+    <div class="tab-btn" data-tab="settings"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span><span class="tab-label">Settings</span></div>
+    <div class="tab-btn" data-tab="hq" style="display:none"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span><span class="tab-label">Revora HQ</span></div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="content" id="mainContent">
+    <div class="empty"><div class="spin" style="width:18px;height:18px;border-width:2px;"></div></div>
+  </div>
+</div>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="Main navigation"></nav>
+
+<!-- AI CHAT -->
+<div class="chat-panel" id="chatPanel" role="dialog" aria-label="AI Assistant">
+  <div class="ch-head">
+    <button class="ch-back" onclick="toggleChat(false)" aria-label="Close chat">‹</button>
+    <div class="ch-avatar">✦</div>
+    <div class="ch-hmid">
+      <div class="ch-name" id="chName">AI Assistant</div>
+      <div class="ch-status" id="chStatus">Grounded in your live data</div>
+    </div>
+    <button class="ch-new" onclick="chNew()" title="Start a new chat">＋ New chat</button>
+    <button class="ch-x" onclick="toggleChat(false)" aria-label="Close chat">✕</button>
+  </div>
+  <div class="ch-acct" id="chAcct"></div>
+  <div class="ch-msgs" id="chMsgs">
+    <div class="ch-hello" id="chHello"></div>
+    <div class="ch-msg bot tail" id="chWelcomeMsg">Hey 👋 Ask me anything about your live data. What do you want to know?</div>
+  </div>
+  <div class="ch-suggs" id="chSuggs"></div>
+  <div class="ch-inp">
+    <textarea id="chInput" rows="1" placeholder="Message" enterkeyhint="send"></textarea>
+    <button id="chSend" onclick="sendChat()" aria-label="Send">↑</button>
+  </div>
+</div>
+<button class="chat-toggle" id="chatToggle" title="AI Assistant"></button>
+
+<script src="/app/dashboard/js/01-core-auth-phone-screens.js"></script>
+<script src="/app/dashboard/js/02-billing-pwa-api-helpers.js"></script>
+<script src="/app/dashboard/js/03-shell-router-overview.js"></script>
+<script src="/app/dashboard/js/04-admin-overview-vault-builder.js"></script>
+<script src="/app/dashboard/js/07-audience-placements.js"></script>
+<script src="/app/dashboard/js/08-ad-detail-previews-ads-manager.js"></script>
+<script src="/app/dashboard/js/09-live-ad-edits-settings-tools.js"></script>
+<script src="/app/dashboard/js/10-campaign-lists-performance.js"></script>
+<script src="/app/dashboard/js/11-catalog-products.js"></script>
+<script src="/app/dashboard/js/12-product-vault-shop.js"></script>
+<script src="/app/dashboard/js/13-orders-calls-support.js"></script>
+<script src="/app/dashboard/js/14-delivery-care-desk.js"></script>
+<script src="/app/dashboard/js/15-forms-leads-websites.js"></script>
+<script src="/app/dashboard/js/16-conversations.js"></script>
+<script src="/app/dashboard/js/17-media-voice-notes.js"></script>
+<script src="/app/dashboard/js/18-approvals-earnings-leaderboard-wallet.js"></script>
+<script src="/app/dashboard/js/19-wallet-continued.js"></script>
+<script src="/app/dashboard/js/20-settings-core.js"></script>
+<script src="/app/dashboard/js/21-settings-whatsapp-hq.js"></script>
+<script src="/app/dashboard/js/22-ai-chat.js"></script>
+<script src="/app/dashboard/js/23-overview.js"></script>
+<script src="/app/dashboard/js/24-campaigns.js"></script>
+<script src="/app/dashboard/js/25-orders.js"></script>
+<script src="/app/dashboard/js/26-wallet.js"></script>
+<script src="/app/dashboard/js/27-chat-cards.js"></script>
+<script src="/app/dashboard/js/28-chat-app.js"></script>
+<script src="/app/dashboard/js/29-chat-tabs.js"></script>
+<script src="/app/dashboard/js/28-carousel.js"></script>
+<script src="/app/dashboard/js/30-journeys.js"></script>
+<script src="/app/dashboard/js/31-nav.js"></script>
+<script src="/app/dashboard/js/32-bookings.js"></script>
+<script src="/app/dashboard/js/33-housing.js"></script>
+<script src="/app/dashboard/js/34-adaptive.js"></script>
+<script src="/app/dashboard/js/35-comments.js"></script>
+<script src="/app/dashboard/js/36-saved-replies.js"></script>
+<script src="/app/dashboard/js/37-chat.js"></script>
+<script src="/app/dashboard/js/38-messenger.js"></script>
+<script src="/app/dashboard/js/39-campaigns-clean.js"></script>
+<script src="/app/dashboard/js/40-home-clean.js"></script>
+<script src="/app/dashboard/js/41-journey-summary.js"></script>
+<script src="/app/dashboard/js/42-prefetch.js"></script>
+<script src="/app/dashboard/js/43-header-title.js"></script>
+<script src="/app/dashboard/js/44-chat-attach.js"></script>
+<script src="/app/dashboard/js/45-chat-redesign.js"></script>
+<script src="/app/dashboard/js/46-catalog-clean.js"></script>
+<script src="/app/dashboard/js/47-chat-live.js"></script>
+<script src="/app/dashboard/js/48-page-automations.js"></script>
+<script src="/app/dashboard/js/29-bank-picker-statement.js"></script>
+<script src="/app/dashboard/js/50-campaign-builder.js"></script>
+<script src="/app/dashboard/js/51-campaign-screens.js"></script>
+<script src="/app/dashboard/js/52-campaign-creative.js"></script>
+<script src="/app/dashboard/js/53-order-to-cash.js"></script>
+<script src="/app/dashboard/js/54-page-insights.js"></script>
+<script src="/app/dashboard/js/55-reports.js"></script>
+<script src="/app/dashboard/js/56-leaderboard.js"></script>
+<script src="/app/dashboard/js/57-ad-spend.js"></script>
+<script src="/app/dashboard/js/58-recap.js"></script>
+<script src="/app/dashboard/js/59-integrations.js"></script>
+<script src="/rv/ads-url.js"></script>
+<script src="/app/dashboard/js/60-platforms.js"></script>
+<script src="/app/dashboard/js/61-campaign-platforms.js"></script>
+<script src="/app/dashboard/js/63-platform-gate.js"></script>
+<script src="/app/dashboard/js/49-settings-redesign.js"></script>
+<script src="/rv/settings-ui.js?v=2"></script>
+<script src="/rv/notifications.js"></script>
+<script src="/rv/chat-smart.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-00-state.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-10-data.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-12-product.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-20-preview.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-25-ui.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-35-rail.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-30-campaign.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-31-adgroup.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-32-ad.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-33-review.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-40-shell.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-50-launch.js"></script>
+<script src="/app/dashboard/js/tt-builder/tt-60-library.js"></script>
+<script src="/app/dashboard/js/62-embed.js"></script>
+</body>
+</html>

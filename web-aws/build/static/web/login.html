@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1877F2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Revora">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-640x1136.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1242x2208.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/splash/splash-828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 360px) and (device-height: 780px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1080x2340.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/icons/splash/splash-1320x2868.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<title>Revora — Run ads that bring orders</title>
+<meta name="description" content="Run Meta and TikTok ads together from your phone, track every order, and see what you really earn. Log in or create your Revora account.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff;--panel:#fff;--panel2:#f5f5f2;--border:#e7e3da;--text:#14130f;--text2:#55524a;--muted:#8c887c;
+  --accent:#1877F2;--accentDk:#0c5dc7;--accentBg:#e7f0fe;--accentBdr:#c5dbfc;--dark:#0f0f0d;--dark2:#1b1b18;--pop:#1877F2;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
+a{color:inherit;text-decoration:none;}
+img{display:block;max-width:100%;}
+.serif{font-family:'Fraunces',Georgia,serif;}
+.container{width:100%;max-width:1120px;margin:0 auto;padding:0 20px;}
+/* header */
+.hdr{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);}
+.hdr .container{display:flex;align-items:center;justify-content:space-between;height:62px;}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;letter-spacing:-.01em;}
+.brand img{width:30px;height:30px;border-radius:8px;}
+.hdr-nav{display:none;gap:26px;font-size:15px;font-weight:500;color:var(--text2);}
+.hdr-nav a:hover{color:var(--text);}
+.hdr-act{display:flex;align-items:center;gap:8px;}
+.pill-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;height:44px;border-radius:99px;font:600 15px 'Inter',sans-serif;border:1.5px solid transparent;cursor:pointer;white-space:nowrap;}
+.pill-btn.red{background:var(--pop);color:#fff;}.pill-btn.red:hover{filter:brightness(.93);}
+.pill-btn.blue{background:var(--accent);color:#fff;}.pill-btn.blue:hover{background:var(--accentDk);}
+.pill-btn.ghost{background:transparent;border-color:var(--border);color:var(--text);}
+.pill-btn.dark{background:#fff;color:var(--dark);}
+.burger{width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.menu{display:none;position:absolute;left:0;right:0;top:62px;background:#fff;border-bottom:1px solid var(--border);padding:8px 20px 18px;}
+.menu.open{display:block;}.menu a{display:block;padding:14px 4px;font-weight:600;border-bottom:1px solid var(--border);}
+/* hero */
+.hero{padding:16px 0 8px;}
+.hero-grid{display:grid;gap:18px;}
+.hero-card{position:relative;border-radius:26px;overflow:hidden;min-height:470px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:26px 22px;background:#222;isolation:isolate;}
+.hero-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;}
+.hero-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.05) 25%,rgba(0,0,0,.72) 100%);}
+.hero-tag{display:inline-block;align-self:flex-start;background:rgba(255,255,255,.2);backdrop-filter:blur(6px);padding:5px 12px;border-radius:99px;font-size:13px;font-weight:600;margin-bottom:12px;}
+.hero h1{font-size:clamp(34px,9vw,54px);line-height:1.04;letter-spacing:-.03em;font-weight:700;}
+.hero p.sub{font-size:17px;margin-top:12px;color:rgba(255,255,255,.9);max-width:520px;}
+.hero-facts{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:16px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,.88);}
+.hero-facts span::before{content:"✓ ";font-weight:700;}
+/* auth card */
+.auth{background:var(--panel);border:1px solid var(--border);border-radius:26px;padding:26px 22px;box-shadow:0 18px 50px -22px rgba(20,19,15,.25);}
+.auth h2{font-size:26px;letter-spacing:-.02em;line-height:1.15;}
+.auth .sub2{color:var(--text2);margin:6px 0 18px;font-size:15px;}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.field label{font-size:13px;color:var(--text2);font-weight:600;}
+input{background:var(--panel2);border:1.5px solid transparent;color:var(--text);border-radius:14px;padding:0 16px;height:52px;font-size:16px;font-family:inherit;width:100%;transition:border-color .14s,background .14s;}
+input:focus{outline:none;border-color:var(--accent);background:#fff;}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border-radius:99px;font-size:16px;font-weight:700;cursor:pointer;border:0;font-family:inherit;}
+.btn-a{background:var(--pop);color:#fff;}.btn-a:hover{filter:brightness(.93);}
+.btn:disabled{opacity:.55;cursor:not-allowed;}
+.or{display:flex;align-items:center;gap:12px;color:#8c887c;font-size:13px;margin:0 0 14px}.or:before,.or:after{content:"";flex:1;height:1px;background:#e7e3da}
+.socbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:99px;border:1px solid #d6d1c4;background:#fff;color:#14130f;font:600 15.5px inherit;cursor:pointer;margin-bottom:10px}
+.socbtn:hover{background:#faf9f7}.socbtn:disabled{opacity:.55;cursor:not-allowed}.socbtn svg{width:20px;height:20px;flex:none}
+.switch{text-align:center;margin-top:16px;font-size:14.5px;color:var(--text2);}
+.switch a{color:var(--accent);font-weight:600;}
+.fine{font-size:12.5px;color:var(--muted);text-align:center;margin-top:12px;}
+.fine a{text-decoration:underline;}
+.msg{font-size:13px;padding:11px 12px;border-radius:12px;margin-bottom:14px;display:none;}
+.msg.err{display:block;background:rgba(224,85,85,.10);color:#c43d3d;border:1px solid rgba(224,85,85,.22);}
+.msg.ok{display:block;background:var(--accentBg);color:var(--accentDk);border:1px solid var(--accentBdr);}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:rot .65s linear infinite;}
+@keyframes rot{to{transform:rotate(360deg);}}
+/* sections */
+section.s{padding:56px 0;}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;}
+h2.big{font-size:clamp(28px,6.5vw,44px);line-height:1.08;letter-spacing:-.028em;font-weight:700;}
+.lead{color:var(--text2);font-size:17px;margin-top:12px;max-width:640px;}
+.platforms{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;}
+.chip{padding:8px 14px;border-radius:99px;background:var(--panel2);font-size:14px;font-weight:600;}
+.chip.soon{background:transparent;border:1.5px dashed var(--borderStrong,#d6d1c4);color:var(--muted);}
+/* goal list */
+.goals{margin-top:24px;border-top:1px solid var(--border);}
+.goal{display:flex;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid var(--border);}
+.goal.more{display:none;}.goals.open .goal.more{display:flex;}
+.goal .ic{flex:none;width:76px;height:76px;border-radius:18px;background:var(--dark);display:flex;align-items:center;justify-content:center;}
+.goal .ic svg{width:38px;height:38px;stroke:#5ac8fa;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.goal b{display:block;font-size:18px;letter-spacing:-.01em;}
+.goal span.t{display:block;color:var(--text2);font-size:15px;margin-top:3px;line-height:1.4;}
+.showmore{width:100%;margin-top:18px;height:52px;border-radius:99px;border:0;background:var(--panel2);font:600 16px 'Inter';cursor:pointer;}
+/* steps / offer */
+.steps{display:grid;gap:12px;margin-top:24px;}
+.step{display:flex;gap:14px;padding:18px;border-radius:20px;background:var(--panel2);}
+.step .n{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;}
+.step b{display:block;font-size:17px;}.step span.t{color:var(--text2);font-size:15px;display:block;margin-top:3px;}
+.offer{margin-top:18px;border-radius:26px;background:#5ee3d6;color:var(--dark);padding:26px 22px;}
+.offer h3{font-size:34px;letter-spacing:-.03em;line-height:1.05;}.offer p{margin-top:10px;font-size:16px;max-width:430px;}
+.offer .pill-btn{margin-top:18px;background:var(--dark);color:#fff;}
+/* dark product tour */
+.dark{background:var(--dark);color:#fff;}
+.dark .eyebrow{color:#5ac8fa;}.dark .lead{color:#b9b6ac;}
+.tour{display:grid;gap:22px;margin-top:24px;}
+.acc{border-top:1px solid #2c2b27;}
+.acc-item{border-bottom:1px solid #2c2b27;}
+.acc-q{width:100%;background:none;border:0;color:#fff;font:600 19px 'Inter';text-align:left;padding:20px 0;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+.acc-q::after{content:"+";font-size:26px;font-weight:400;color:#8c887c;}.acc-item.on .acc-q::after{content:"–";}
+.acc-a{display:none;padding:0 0 20px;color:#b9b6ac;font-size:15.5px;}.acc-item.on .acc-a{display:block;}
+.phone{justify-self:center;width:min(300px,78vw);border-radius:38px;border:9px solid #2a2a26;background:#000;overflow:hidden;box-shadow:0 30px 80px -30px rgba(0,0,0,.8);}
+.phone img{width:100%;height:auto;}
+.phone-cap{text-align:center;font-size:12.5px;color:#8c887c;margin-top:10px;}
+/* learn */
+.cards{display:grid;gap:14px;margin-top:24px;}
+.card{border-radius:22px;overflow:hidden;background:var(--panel2);display:block;}
+.card .art{aspect-ratio:16/8;background:linear-gradient(135deg,#1877F2,#0c3f91);display:flex;align-items:center;justify-content:center;padding:0;}
+.card .art svg{width:64px;height:64px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.card div{padding:16px 18px 20px;}.card b{display:block;font-size:18px;letter-spacing:-.01em;line-height:1.25;}.card span{display:block;color:var(--text2);font-size:14.5px;margin-top:6px;}
+/* agencies */
+.pink{background:#f3c7ee;border-radius:26px;padding:28px 22px;color:var(--dark);}
+.pink h3{font-size:30px;letter-spacing:-.025em;line-height:1.08;}.pink p{margin-top:10px;font-size:16px;max-width:520px;}.pink .pill-btn{margin-top:18px;background:var(--dark);color:#fff;}
+/* faq */
+.faq{margin-top:22px;border-top:1px solid #2c2b27;}
+/* footer */
+.foot{background:#f3f1ec;padding:44px 0 30px;font-size:14.5px;}
+.foot-grid{display:grid;gap:26px;grid-template-columns:1fr 1fr;}
+.foot h4{font-size:15px;margin-bottom:10px;}.foot a{display:block;padding:5px 0;color:var(--text2);}.foot a:hover{color:var(--text);}
+.foot .legal{margin-top:30px;padding-top:20px;border-top:1px solid #dcd8cc;color:var(--muted);font-size:12.5px;line-height:1.6;}
+/* invite mode: just the card */
+body.invite .market,body.invite .hero-card,body.invite .hdr-nav,body.invite .burger{display:none!important;}
+body.invite .hero{padding-top:34px;}
+@media(min-width:900px){
+  .hdr-nav{display:flex;}.burger{display:none;}
+  .hero-grid{grid-template-columns:1.25fr 1fr;align-items:stretch;gap:24px;}
+  .hero-card{min-height:620px;padding:44px;}
+  .auth{align-self:center;padding:34px 30px;}
+  .steps{grid-template-columns:repeat(3,1fr);}
+  .tour{grid-template-columns:1fr 340px;align-items:center;gap:60px;}
+  .cards{grid-template-columns:repeat(4,1fr);}
+  .foot-grid{grid-template-columns:repeat(4,1fr);}
+  .goals{display:grid;grid-template-columns:1fr 1fr;column-gap:40px;}
+  body.invite .hero-grid{grid-template-columns:minmax(0,440px);justify-content:center;}
+}
+</style>
+<script src="/rv/season.js"></script>
+<style id="rvSplashCss">#rvSplash{position:fixed;inset:0;z-index:99999;background:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s ease}
+#rvSplash img{width:28vw;max-width:150px;height:auto;display:block}
+#rvSplash .rvm{position:absolute;left:0;right:0;bottom:calc(9vh + env(safe-area-inset-bottom));text-align:center;color:#8c887c;font:500 max(12px,3.4vw)/1.35 Inter,-apple-system,system-ui,sans-serif;padding:0 10vw}
+#rvSplash.out{opacity:0;pointer-events:none}html{background:#fff}</style>
+<script async src="https://revoracrm.app/rv/rec.js" data-project="rp_757809e5a7514a"></script>
+</head>
+<body>
+<div id="rvSplash"><img alt="Revora" width="150" height="150"><div class="rvm">The operating system for performance commerce</div></div>
+<script>(function(){try{var d=document.getElementById("rvSplash");var st=window.navigator.standalone||window.matchMedia("(display-mode: standalone)").matches;
+if(!st||sessionStorage.getItem("rv_splash")){d.remove();return}sessionStorage.setItem("rv_splash","1");
+var md=new Date(Date.now()+3600000).toISOString().slice(5,10),xm=md>="12-01"||md<="01-02";
+d.querySelector("img").src="/images/brands/revora-logo-"+(xm?"xmas-":"")+"192.png";d.style.display="flex";
+var t0=Date.now(),MIN=5000;function hide(){d.classList.add("out");setTimeout(function(){d.remove()},450)}
+function ready(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))}
+if(document.readyState==="complete")ready();else window.addEventListener("load",ready);setTimeout(hide,9000)}catch(e){}})();</script>
+
+<header class="hdr">
+  <div class="container">
+    <a href="/login.html" class="brand"><img src="/images/brands/revora-logo-64.png" alt="" width="30" height="30">Revora</a>
+    <nav class="hdr-nav"><a href="#goals">What you can do</a><a href="#how">How it works</a><a href="#inside">Inside Revora</a><a href="#learn">Learn</a><a href="#faq">FAQ</a></nav>
+    <div class="hdr-act"><a href="#auth" class="pill-btn red" data-mode="signup" style="height:42px;padding:0 18px">Get started</a><button class="burger" id="burger" aria-label="Menu" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="7" x2="21" y2="7"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="17" x2="21" y2="17"/></svg></button></div>
+  </div>
+  <div class="menu" id="menu"><a href="#goals">What you can do</a><a href="#how">How it works</a><a href="#inside">Inside Revora</a><a href="#learn">Learn</a><a href="#faq">FAQ</a><a href="#auth" data-mode="login">Log in</a></div>
+</header>
+
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-card">
+      <img src="/images/landing/lp-hero-1.jpg" alt="A shop owner checking her phone" fetchpriority="high">
+      <span class="hero-tag">Revora Ads</span>
+      <h1 class="serif">Run ads that bring orders.</h1>
+      <p class="sub">Run Meta and TikTok ads together from one place. Reach more people, win more sales, and see every order and what you really earn.</p>
+      <div class="hero-facts"><span>7-day free trial</span><span>Priced in naira</span><span>Made for Nigerian sellers</span></div>
+    </div>
+
+    <div class="auth" id="auth">
+      <h2 id="authTitle">Log in to Revora</h2>
+      <p class="sub2" id="authSub">Welcome back. Pick up where you left off.</p>
+
+      <div id="inviteBanner" style="display:none;background:var(--accentBg);border:1px solid var(--accentBdr);color:var(--accentDk);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:16px;">
+        You've been invited to join a team. Set a password below to create your account.
+      </div>
+
+      <div id="statusMsg" class="msg"></div>
+
+      <form id="authForm">
+        <div class="field">
+          <label>Email address</label>
+          <input type="email" id="f_email" required placeholder="you@company.com" autocomplete="email">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="f_pass" required placeholder="••••••••" autocomplete="current-password">
+        </div>
+        <div class="field" id="confirmField" style="display:none;">
+          <label>Confirm password</label>
+          <input type="password" id="f_pass2" placeholder="••••••••" autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-a" id="authBtn">Log In</button>
+      </form>
+
+      <div id="socialBox" style="display:none;margin-top:18px;"><div class="or"><span>or continue with</span></div><div id="socialBtns"></div></div>
+
+      <form id="codeForm" style="display:none;" autocomplete="off">
+        <div class="field">
+          <label id="codeLabel">6-digit code</label>
+          <input type="text" id="f_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="letter-spacing:.35em;text-align:center;font-size:22px;">
+        </div>
+        <button type="submit" class="btn btn-a" id="codeBtn">Verify</button>
+        <div class="switch" id="codeLinks" style="margin-top:14px;"><a href="#" id="codeResend">Send a new code</a> &nbsp;·&nbsp; <a href="#" id="codeSms">Text me the code</a><br><a href="#" id="codeOut" style="display:inline-block;margin-top:8px;">Use a different account</a></div>
+      </form>
+
+      <div id="checkEmail" style="display:none;text-align:center;">
+        <div style="width:64px;height:64px;border-radius:50%;background:var(--accentBg);border:1px solid var(--accentBdr);display:flex;align-items:center;justify-content:center;margin:4px auto 14px;" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accentDk)"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
+        <div id="ceAddr" style="font-weight:700;font-size:16px;word-break:break-all;margin-bottom:6px;"></div>
+        <p style="color:var(--text2);font-size:14.5px;line-height:1.5;margin:0 0 16px;">Open the email we sent and <b>tap the button inside</b>. That finishes your sign-up. It can take a minute to arrive. If you don't see it, check <b>Spam</b> or <b>Promotions</b>.</p>
+        <a class="btn btn-a" id="ceOpen" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;text-align:center;align-items:center;justify-content:center;">Open Gmail</a>
+        <button type="button" class="btn" id="ceResend" style="margin-top:10px;background:transparent;border:1px solid var(--accentBdr);color:var(--accentDk);">Send the email again</button>
+        <div id="ceNote" style="font-size:13px;margin-top:10px;min-height:18px;color:var(--text2);"></div>
+        <div class="switch" style="margin-top:8px;"><a href="#" id="ceBack">Wrong email? Use a different one</a></div>
+      </div>
+
+      <div class="switch" id="mainSwitch">
+        <span id="switchText">Don't have an account? <a href="#" id="switchMode">Sign up</a></span>
+      </div>
+      <div class="switch" id="forgotWrap" style="margin-top:8px;">
+        <a href="#" id="forgotLink">Forgot password?</a>
+      </div>
+      <p class="fine">By continuing you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+    </div>
+  </div>
+</section>
+
+<main class="market">
+<section class="s" id="goals"><div class="container">
+  <div class="eyebrow">What you can do</div>
+  <h2 class="big serif">Turn attention into orders.</h2>
+  <p class="lead">Pick what you want from your ads. Revora sets it up the right way and shows you the results in plain words.</p>
+  <div class="goals" id="goalList"><div class="goal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8z"/></svg></div><div><b>Get WhatsApp orders</b><span class="t">Ads that open a chat with you. Reply, confirm and deliver.</span></div></div><div class="goal"><div class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg></div><div><b>Run on Meta and TikTok together</b><span class="t">Launch once and reach people on both. Use a video for TikTok.</span></div></div><div class="goal"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L23 6H6"/></svg></div><div><b>Grow website sales</b><span class="t">Send people to your sales page or online store and track every order.</span></div></div><div class="goal more"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="3"/><path d="M8 21l4-4 4 4"/></svg></div><div><b>Chat on Messenger and Instagram</b><span class="t">Ads that open a message from customers on Messenger or Instagram.</span></div></div><div class="goal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div><div><b>Collect leads</b><span class="t">Instant forms that people fill in without leaving the app they are scrolling.</span></div></div><div class="goal more"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 3l14 9-6 1.5L10 20z"/></svg></div><div><b>Get more visitors</b><span class="t">Bring people to your page or link at a low cost per click.</span></div></div><div class="goal more"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/></svg></div><div><b>Reach more people</b><span class="t">Put your brand in front of thousands of people near you.</span></div></div><div class="goal more"><div class="ic"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 000-7.8z"/></svg></div><div><b>Build engagement</b><span class="t">Get likes, comments and shares on the posts that matter.</span></div></div><div class="goal more"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></div><div><b>Run it from a chat</b><span class="t">Connect ChatGPT or Claude and launch, pause and scale ads by asking.</span></div></div></div>
+  <button class="showmore" id="showMore" type="button">Show more</button>
+  <div class="platforms"><span class="chip">Meta</span><span class="chip">Instagram</span><span class="chip">Messenger</span><span class="chip">WhatsApp</span><span class="chip">TikTok</span></div>
+</div></section>
+
+<section class="s" id="how" style="background:var(--panel2)"><div class="container">
+  <div class="eyebrow">How it works</div>
+  <h2 class="big serif">From sign-up to your first ad in one sitting.</h2>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><div><b>Create your account</b><span class="t">Start your 7-day free trial and add your products.</span></div></div>
+    <div class="step"><div class="n">2</div><div><b>Get your ad accounts</b><span class="t">Buy ready Meta and TikTok ad accounts from Revora, paid from your wallet, or link the ones you already have.</span></div></div>
+    <div class="step"><div class="n">3</div><div><b>Launch on Meta and TikTok</b><span class="t">Choose your goal, add a photo or video, write the ad or let AI help. One launch goes to both platforms. Review it, then tap Launch and it goes live. You can also save it as a paused draft.</span></div></div>
+  </div>
+  <div class="offer"><h3 class="serif">Try it free for 7 days.</h3><p>Set everything up and see how it works before you pay. Plans are priced in naira.</p><a class="pill-btn" href="#auth" data-mode="signup">Start free trial</a></div>
+</div></section>
+
+<section class="s dark" id="inside"><div class="container">
+  <div class="eyebrow">Inside Revora</div>
+  <h2 class="big serif">Everything for your ads, in one app.</h2>
+  <p class="lead">Built for a phone first, so you can run your ads from anywhere.</p>
+  <div class="tour">
+    <div class="acc" id="tourAcc">
+      <div class="acc-item on" data-img="launch"><button class="acc-q" type="button">Launch in minutes</button><div class="acc-a">One question per screen: where people should go, who should see it, your budget, your photo or video, and your words. Pick Meta, TikTok or both, review, then launch.</div></div>
+      <div class="acc-item" data-img="accounts"><button class="acc-q" type="button">Your ad accounts, clear</button><div class="acc-a">See every ad account with what it still needs, buy one or link your own, and set up your Page and dataset step by step.</div></div>
+      <div class="acc-item" data-img="orders"><button class="acc-q" type="button">Every order in one list</button><div class="acc-a">Orders from your ads land here. Call or message the customer and update the status with one tap.</div></div>
+      <div class="acc-item" data-img="home"><button class="acc-q" type="button">Know what you really earn</button><div class="acc-a">See orders, delivery and money next to what you spent, so you know which ads are worth keeping.</div></div>
+    </div>
+    <div><div class="phone"><img id="tourImg" src="/images/landing/app/launch.jpg" alt="Revora app screen" width="520" height="1125" loading="lazy"></div><p class="phone-cap">Sample data shown</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="learn"><div class="container">
+  <div class="eyebrow">Learn</div>
+  <h2 class="big serif">Learn to run ads that sell.</h2>
+  <p class="lead">Short guides written for Nigerian sellers. Free to read.</p>
+  <div class="cards">
+    <a class="card" href="blog/first-facebook-ad-nigeria.html"><div class="art"><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z"/></svg></div><div><b>Run your first ad without wasting money</b><span>Start small and learn fast.</span></div></a>
+    <a class="card" href="blog/what-is-real-roas.html"><div class="art"><svg viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5M11 16V7M16 16v-8M21 4l-5 5-4-3-5 5"/></svg></div><div><b>What is real ROAS?</b><span>Why Ads Manager can mislead you.</span></div></a>
+    <a class="card" href="blog/whatsapp-or-website.html"><div class="art"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8z"/></svg></div><div><b>WhatsApp or website?</b><span>Where should your ad send people?</span></div></a>
+    <a class="card" href="blog/why-ad-accounts-get-restricted.html"><div class="art"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg></div><div><b>Why ad accounts get restricted</b><span>How to protect yours.</span></div></a>
+  </div>
+  <p style="margin-top:20px"><a class="pill-btn ghost" href="academy.html">Visit the Academy</a></p>
+</div></section>
+
+<section class="s" style="padding-top:0"><div class="container">
+  <div class="pink"><h3 class="serif">Run ads for clients or a team?</h3><p>Invite your media buyers. Each sees their own ads and results, you see the whole picture, and money requests need your approval.</p><a class="pill-btn" href="#auth" data-mode="signup">Get started</a></div>
+</div></section>
+
+<section class="s dark" id="faq"><div class="container">
+  <div class="eyebrow">FAQ</div>
+  <h2 class="big serif">Your questions, answered.</h2>
+  <div class="faq acc" id="faqAcc">
+    <div class="acc-item"><button class="acc-q" type="button">Can one ad run on Meta and TikTok at the same time?</button><div class="acc-a">Yes. Choose both when you launch and Revora sets up the ad on each platform. You see the results together in one place.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">What do I need for TikTok?</button><div class="acc-a">A video. TikTok ads are video only. If you only have a photo, you can still run it on Meta.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">Do I need my own ad account?</button><div class="acc-a">No. You can buy ready Meta and TikTok ad accounts from Revora, or link ones you already own.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">Which platforms can I run ads on?</button><div class="acc-a">Meta (Facebook, Instagram, Messenger and WhatsApp) and TikTok. Launch once and Revora puts your ad on both, so you reach more people. TikTok ads use video.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">Will my ads spend money without my say?</button><div class="acc-a">Nothing spends until you review the ad and tap Launch. You can save it as a paused draft first. Sending money needs your own PIN.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">How do I pay?</button><div class="acc-a">Plans are priced in naira. You fund your ads from your wallet by bank transfer or card.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">Can I use it from ChatGPT or Claude?</button><div class="acc-a">Yes. Connect Revora to ChatGPT or Claude and ask, for example, how your ads are doing today.</div></div>
+    <div class="acc-item"><button class="acc-q" type="button">Is there a free trial?</button><div class="acc-a">Yes, 7 days. You can set everything up and see how it works before you pay.</div></div>
+  </div>
+  <p style="margin-top:22px"><a class="pill-btn dark" href="help.html">Visit the Help Center</a></p>
+</div></section>
+</main>
+
+<footer class="foot"><div class="container">
+  <div class="foot-grid">
+    <div><h4>Learn</h4><a href="academy.html">Academy</a><a href="blog.html">Blog</a><a href="ad-creation.html">Ad creation</a><a href="ad-improvement.html">Ad improvement</a></div>
+    <div><h4>Support</h4><a href="help.html">Help Center</a><a href="contact.html">Contact us</a><a href="security.html">Security</a><a href="data-deletion.html">Delete your data</a></div>
+    <div><h4>Company</h4><a href="about.html">About</a><a href="pricing.html">Pricing</a><a href="index.html">Revora overview</a></div>
+    <div><h4>Legal</h4><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="refund.html">Refunds</a></div>
+  </div>
+  <p class="legal">© <span id="yr"></span> Revora, a product of Pip install -AI Technologies (RC 8553896), Ibadan, Nigeria. Revora is not affiliated with or endorsed by Meta or TikTok. Facebook, Instagram, Messenger and WhatsApp are trademarks of Meta Platforms, Inc. TikTok is a trademark of TikTok Ltd.</p>
+</div></footer>
+<!-- SUPABASE CLIENT JS SDK -->
+<script src="/rv/attr.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // Supabase Initialization
+  const SUPA_URL = "https://oicqtpjjwmgsiluvkmpu.supabase.co";
+  const ANON     = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9pY3F0cGpqd21nc2lsdXZrbXB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDQyOTUsImV4cCI6MjExMDUyMDI5NX0.2Psx3_IHVSTL0wY0G6Y8M7IjNCtQi2RDKM0GG4WtMto";
+  const supaClient = window.supabase.createClient(SUPA_URL, ANON);
+
+  // Form State
+  // A ?invite=<token> in the URL (from an "Invite team member" link) rides
+  // along through every redirect below so setup-company.html still has it
+  // after login/signup, however the person got here. Someone who clicked an
+  // invite link has exactly one sensible action -- create an account -- so
+  // the generic Login/Signup toggle (which defaulted to Log In and said
+  // nothing about an invite) was genuinely confusing here: skip straight to
+  // signup, with no toggle to second-guess, plus a confirm-password field
+  // since this is the one-and-only account-creation moment for them.
+  const inviteToken = new URLSearchParams(window.location.search).get('invite');
+  // The landing page's "Get Started" button links here with ?mode=signup so
+  // it opens straight on account creation instead of Log In (the default a
+  // brand-new visitor would otherwise have to notice and switch away from).
+  const wantsSignup = new URLSearchParams(window.location.search).get('mode') === 'signup';
+  let isLogin = !inviteToken && !wantsSignup;
+  // The home page sign-up box passes the email it collected.
+  try { const pe = new URLSearchParams(window.location.search).get('email'); const fe = document.getElementById('f_email'); if (pe && fe && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(pe)) fe.value = pe.slice(0, 200); } catch (_) {}
+  const form = document.getElementById('authForm');
+  const authBtn = document.getElementById('authBtn');
+  const switchMode = document.getElementById('switchMode');
+  const statusMsg = document.getElementById('statusMsg');
+  const confirmField = document.getElementById('confirmField');
+  const setupUrl = 'setup-company' + (inviteToken ? '?invite=' + encodeURIComponent(inviteToken) : '');
+  // After logging in, go back to a transfer approval page if that is where the person came from (this one exact page shape only).
+  const nextUrl = (() => { const n = new URLSearchParams(window.location.search).get('next') || ''; return /^(approve\.html\?a=[0-9a-f-]{36}|ads-manager)$/i.test(n) ? n : ''; })();
+  // Supabase's own confirmation email (sent automatically on signUp, separate
+  // from our invite email) redirects the browser back here on click -- by
+  // default to a generic Site URL with no idea an invite was in progress.
+  // Passing emailRedirectTo keeps the ?invite= token alive across that hop,
+  // so clicking "confirm your email" lands on the Join flow, not a blank
+  // "Set up your company" screen. Must be an absolute URL, and this exact
+  // origin+path must be allow-listed in Supabase Auth -> URL Configuration
+  // -> Redirect URLs, or Supabase silently ignores it.
+  const absoluteSetupUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '') + setupUrl;
+
+  const authTitle = document.getElementById('authTitle'), authSub = document.getElementById('authSub');
+  function paintMode() {
+    if (inviteToken) { authTitle.textContent = 'Join your team'; authSub.textContent = 'Create your account to continue.'; return; }
+    authTitle.textContent = isLogin ? 'Log in to Revora' : 'Create your free account';
+    authSub.textContent = isLogin ? 'Welcome back. Pick up where you left off.' : 'Start your 7-day free trial. It takes a minute.';
+  }
+  if (inviteToken) document.body.classList.add('invite');
+  if (inviteToken) {
+    document.getElementById('inviteBanner').style.display = 'block';
+    document.querySelector('.switch').style.display = 'none';
+    document.getElementById('forgotWrap').style.display = 'none';
+    confirmField.style.display = 'block';
+    authBtn.textContent = 'Sign Up';
+  } else if (wantsSignup) {
+    confirmField.style.display = 'block';
+    authBtn.textContent = 'Sign Up';
+    document.getElementById('switchText').innerHTML = `Already have an account? <a href="#" id="switchMode">Log in</a>`;
+    document.getElementById('switchMode').addEventListener('click', toggleMode);
+  }
+
+  paintMode();
+  const absoluteResetUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '') + 'reset-password';
+  document.getElementById('forgotLink').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('f_email').value.trim();
+    if (!email) { statusMsg.textContent = 'Enter your email above first, then click "Forgot password?".'; statusMsg.className = 'msg err'; return; }
+    statusMsg.className = 'msg';
+    try {
+      const { error } = await supaClient.auth.resetPasswordForEmail(email, { redirectTo: absoluteResetUrl });
+      if (error) throw error;
+      statusMsg.textContent = 'If an account exists for that email, a password reset link is on its way.';
+      statusMsg.className = 'msg ok';
+    } catch (err) {
+      statusMsg.textContent = err.message;
+      statusMsg.className = 'msg err';
+    }
+  });
+
+  // Check if already logged in
+  // Lockdown: the password alone never opens a session. The password is checked first, a 6-digit code is emailed, and only after the
+  // right code does the database issue a one-time pass that lets the sign-in go through. If an authenticator app is set up, its code is asked for too.
+  let codeMode = "email";
+  let pending = null; // { email, password } kept only in memory for this one sign-in
+  const codeForm = document.getElementById('codeForm');
+  const fnCall = async (type, body) => {
+    try {
+      const r = await fetch(SUPA_URL + "/functions/v1/send-internal-email", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ type, ...(body || {}) }) });
+      return await r.json();
+    } catch (e) { return { ok: false, error: "Network problem. Try again." }; }
+  };
+  function goOn() { window.location.href = (nextUrl || setupUrl); }
+  function showCodeStep(mode, email) {
+    codeMode = mode;
+    const isT = mode === 'totp' || mode === 'totp2';
+    statusMsg.textContent = ''; statusMsg.className = 'msg';
+    form.style.display = 'none';
+    document.getElementById('socialBox').style.display = 'none';
+    document.getElementById('mainSwitch').style.display = 'none';
+    document.getElementById('forgotWrap').style.display = 'none';
+    codeForm.style.display = 'block';
+    document.getElementById('authTitle').textContent = isT ? 'Enter your authenticator code' : 'Check your email';
+    document.getElementById('authSub').textContent = isT ? 'Open your authenticator app and type the 6-digit code for Revora.' : 'We sent a 6-digit code' + (email ? ' to ' + email : '') + '. It expires in 10 minutes.';
+    document.getElementById('codeResend').style.display = isT ? 'none' : '';
+    document.getElementById('codeSms').style.display = isT ? 'none' : '';
+    document.getElementById('f_code').value = '';
+    document.getElementById('f_code').focus();
+  }
+  // After "Sign Up" the account exists but must be confirmed from the email. Show one clear screen (not a small note above the form),
+  // a button that opens the person's mailbox, and a resend button, so nobody presses Sign Up twice and wonders what happened.
+  const MAIL_APPS = [[/^(gmail|googlemail)\.com$/i, 'Gmail', 'https://mail.google.com/mail/u/0/#inbox'], [/^(yahoo|ymail|rocketmail)\./i, 'Yahoo Mail', 'https://mail.yahoo.com/'], [/^(outlook|hotmail|live|msn)\./i, 'Outlook', 'https://outlook.live.com/mail/'], [/^(icloud|me|mac)\.com$/i, 'iCloud Mail', 'https://www.icloud.com/mail']];
+  let ceEmail = '', ceTimer = null;
+  function showCheckEmail(email) {
+    ceEmail = email;
+    statusMsg.textContent = ''; statusMsg.className = 'msg';
+    form.style.display = 'none';
+    ['socialBox', 'mainSwitch', 'forgotWrap'].forEach((id) => { const el = document.getElementById(id); if (el) { el.dataset.was = el.style.display; el.style.display = 'none'; } });
+    const box = document.getElementById('checkEmail');
+    box.style.display = 'block';
+    authTitle.textContent = 'Check your email';
+    authSub.textContent = 'We sent a confirmation link to:';
+    document.getElementById('ceAddr').textContent = email;
+    const dom = String(email.split('@')[1] || ''), app = MAIL_APPS.find((m) => m[0].test(dom)), open = document.getElementById('ceOpen');
+    if (app) { open.textContent = 'Open ' + app[1]; open.href = app[2]; open.style.display = 'flex'; } else { open.style.display = 'none'; }
+    document.getElementById('ceNote').textContent = '';
+    ceCooldown(30);
+    try { const a = document.getElementById('auth'); window.scrollTo({ top: Math.max(0, a.getBoundingClientRect().top + window.scrollY - 84), behavior: 'smooth' }); } catch (_) {}
+  }
+  function ceCooldown(sec) {
+    const b = document.getElementById('ceResend'); clearInterval(ceTimer); let left = sec;
+    const tick = () => { if (left > 0) { b.disabled = true; b.textContent = 'Send the email again (' + left + 's)'; left--; } else { clearInterval(ceTimer); b.disabled = false; b.textContent = 'Send the email again'; } };
+    tick(); ceTimer = setInterval(tick, 1000);
+  }
+  document.getElementById('ceResend').addEventListener('click', async () => {
+    const note = document.getElementById('ceNote'); note.style.color = ''; note.textContent = 'Sending...';
+    const { error } = await supaClient.auth.resend({ type: 'signup', email: ceEmail, options: { emailRedirectTo: absoluteSetupUrl } });
+    if (error) { note.style.color = '#c43d3d'; note.textContent = /rate|seconds|too many/i.test(error.message) ? 'Please wait a minute, then try again.' : error.message; ceCooldown(30); return; }
+    note.style.color = 'var(--accentDk)'; note.textContent = 'Sent again. Check your inbox and Spam.'; ceCooldown(60);
+  });
+  document.getElementById('ceBack').addEventListener('click', (e) => {
+    e.preventDefault(); clearInterval(ceTimer);
+    document.getElementById('checkEmail').style.display = 'none';
+    form.style.display = ''; ['socialBox', 'mainSwitch', 'forgotWrap'].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = el.dataset.was || ''; });
+    paintMode(); document.getElementById('f_email').focus();
+  });
+  async function proceed() {
+    const { data: { session } } = await supaClient.auth.getSession();
+    if (!session) return;
+    try {
+      const aal = await supaClient.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') { showCodeStep('totp'); return; }
+    } catch (e) { /* no authenticator check available: carry on */ }
+    goOn();
+  }
+  codeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('f_code').value.replace(/\D/g, '');
+    const btn = document.getElementById('codeBtn');
+    if (code.length !== 6) { statusMsg.textContent = 'Enter the 6-digit code.'; statusMsg.className = 'msg err'; return; }
+    btn.disabled = true; btn.innerHTML = '<div class="spin"></div> Checking...'; statusMsg.className = 'msg';
+    try {
+      if (codeMode === 'totp2') {
+        if (!pending) throw new Error('Please start the sign-in again.');
+        const r = await fnCall('login_totp', { ...pending, code });
+        if (!r.ok) throw new Error(r.error || "That code isn't right.");
+        const { error } = await supaClient.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
+        if (error) throw new Error('Could not finish signing in. Please try again.');
+        pending = null;
+        statusMsg.textContent = 'Signed in. Redirecting...'; statusMsg.className = 'msg ok';
+        goOn();
+        return;
+      }
+      if (codeMode === 'totp') {
+        const f = await supaClient.auth.mfa.listFactors();
+        const factor = (f.data && f.data.totp || []).find(x => x.status === 'verified');
+        if (!factor) throw new Error('No authenticator is set up on this account.');
+        const { error } = await supaClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+        if (error) throw new Error("That code isn't right.");
+        statusMsg.textContent = 'Verified. Redirecting...'; statusMsg.className = 'msg ok';
+        goOn();
+        return;
+      }
+      if (!pending) throw new Error('Please start the sign-in again.');
+      const r = await fnCall('login_verify', { ...pending, code });
+      if (!r.ok) throw new Error(r.error || "That code isn't right.");
+      const { error } = await supaClient.auth.signInWithPassword(pending);
+      if (error) throw new Error('Sign-in was refused. Please start again.');
+      pending = null;
+      statusMsg.textContent = 'Verified. Redirecting...'; statusMsg.className = 'msg ok';
+      await proceed();
+    } catch (err) {
+      statusMsg.textContent = err.message; statusMsg.className = 'msg err';
+      btn.disabled = false; btn.textContent = 'Verify';
+    }
+  });
+  document.getElementById('codeResend').addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!pending) { window.location.reload(); return; }
+    const r = await fnCall('login_start', pending);
+    statusMsg.textContent = r.wait ? 'A code was just sent. Give it a moment.' : (r.sent ? 'A new code is on its way.' : (r.error || 'Could not send a code. Try again.'));
+    statusMsg.className = (r.sent || r.wait) ? 'msg ok' : 'msg err';
+  });
+  document.getElementById('codeSms').addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!pending) { window.location.reload(); return; }
+    const r = await fnCall('login_start', { ...pending, via: 'sms' });
+    statusMsg.textContent = r.wait ? 'A code was just sent. Wait a few seconds, then tap Text me the code.' : (r.ok ? 'We texted you a code.' : (r.error || 'Could not send a text.'));
+    statusMsg.className = r.ok ? 'msg ok' : 'msg err';
+  });
+  document.getElementById('codeOut').addEventListener('click', async (e) => { e.preventDefault(); pending = null; await supaClient.auth.signOut(); window.location.reload(); });
+  async function checkSession() {
+    const { data: { session } } = await supaClient.auth.getSession();
+    if (session) proceed();
+  }
+  checkSession();
+
+  // Sign in / sign up with Google, Apple or Facebook. A button only appears once that provider is switched on in Supabase (Authentication, Providers),
+  // so nothing broken is ever shown. The person comes back to this page with a session, and the normal steps (authenticator, company setup) follow.
+  (async function () {
+    const PROV = {
+      google: ['Google', '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.7 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>'],
+      apple: ['Apple', '<svg viewBox="0 0 24 24" fill="#000"><path d="M16.4 12.7c0-2.5 2-3.7 2.1-3.8-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.8zM14 5.3c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.2-.6 2.8-1.4z"/></svg>'],
+      facebook: ['Facebook', '<svg viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12a12 12 0 10-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0024 12z"/></svg>']
+    };
+    try {
+      const r = await fetch(SUPA_URL + '/auth/v1/settings', { headers: { apikey: ANON } });
+      const j = await r.json();
+      const on = Object.keys(PROV).filter((k) => j && j.external && j.external[k]);
+      if (!on.length) return;
+      const box = document.getElementById('socialBtns');
+      on.forEach((k) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'socbtn';
+        b.innerHTML = PROV[k][1] + '<span>Continue with ' + PROV[k][0] + '</span>';
+        b.onclick = async () => {
+          b.disabled = true;
+          const { error } = await supaClient.auth.signInWithOAuth({ provider: k, options: { redirectTo: window.location.origin + window.location.pathname + window.location.search } });
+          if (error) { b.disabled = false; statusMsg.textContent = error.message; statusMsg.className = 'msg err'; }
+        };
+        box.appendChild(b);
+      });
+      document.getElementById('socialBox').style.display = 'block';
+    } catch (e) { /* no social buttons: email sign-in still works */ }
+  })();
+
+  // Toggle Login/Signup
+  function toggleMode(e) {
+    if(e) e.preventDefault();
+    isLogin = !isLogin;
+    authBtn.textContent = isLogin ? "Log In" : "Sign Up";
+    confirmField.style.display = isLogin ? "none" : "block";
+    document.getElementById('switchText').innerHTML = isLogin
+      ? `Don't have an account? <a href="#" id="switchMode">Sign up</a>`
+      : `Already have an account? <a href="#" id="switchMode">Log in</a>`;
+
+    // re-bind because we replaced the HTML
+    document.getElementById('switchMode').addEventListener('click', toggleMode);
+    statusMsg.className = "msg";
+    paintMode();
+  }
+  // "Get started" / "Log in" buttons around the page pick the mode, then scroll to the card.
+  document.querySelectorAll('[data-mode]').forEach(a => a.addEventListener('click', () => {
+    const wantLogin = a.dataset.mode === 'login';
+    if (wantLogin !== isLogin) toggleMode();
+    document.getElementById('menu').classList.remove('open');
+  }));
+  document.getElementById('burger').addEventListener('click', () => document.getElementById('menu').classList.toggle('open'));
+  document.querySelectorAll('#menu a').forEach(a => a.addEventListener('click', () => document.getElementById('menu').classList.remove('open')));
+  document.getElementById('showMore').addEventListener('click', e => {
+    const open = document.getElementById('goalList').classList.toggle('open');
+    e.currentTarget.textContent = open ? 'Show less' : 'Show more';
+  });
+  document.querySelectorAll('.acc-q').forEach(q => q.addEventListener('click', () => {
+    const item = q.parentElement, acc = item.parentElement, was = item.classList.contains('on');
+    acc.querySelectorAll('.acc-item').forEach(i => i.classList.remove('on'));
+    if (!was) item.classList.add('on');
+    if (item.dataset.img && !was) document.getElementById('tourImg').src = '/images/landing/app/' + item.dataset.img + '.jpg';
+  }));
+  document.getElementById('yr').textContent = new Date().getFullYear();
+  switchMode.addEventListener('click', toggleMode);
+
+  // Handle Form Submit
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('f_email').value;
+    const password = document.getElementById('f_pass').value;
+
+    authBtn.disabled = true;
+    authBtn.innerHTML = '<div class="spin"></div> Working...';
+    statusMsg.className = "msg";
+
+    try {
+      if (isLogin) {
+        // LOGIN FLOW
+        const r = await fnCall('login_start', { email, password });
+        if (!r.ok) throw new Error(r.error || 'Could not sign in.');
+        pending = { email, password };
+        statusMsg.className = "msg";
+        // Authenticator app set up: ask for that code only (no email is sent).
+        showCodeStep(r.mode === 'totp' ? 'totp2' : 'email', email);
+      } else {
+        // SIGNUP FLOW
+        const confirmPass = document.getElementById('f_pass2').value;
+        if (password !== confirmPass) throw new Error("Passwords don't match.");
+        let attrMeta; try { attrMeta = window.rvAttr ? JSON.parse(JSON.stringify(window.rvAttr())) : undefined; } catch (_) {}
+        const { data, error } = await supaClient.auth.signUp({ email, password, options: { emailRedirectTo: absoluteSetupUrl, ...(attrMeta ? { data: { attribution: attrMeta } } : {}) } });
+        if (error) throw error;
+        if (data.session) {
+          statusMsg.textContent = "Account created. Redirecting...";
+          statusMsg.className = "msg ok";
+          setTimeout(() => window.location.href = (nextUrl || setupUrl), 800);
+        } else {
+          authBtn.disabled = false;
+          authBtn.textContent = "Sign Up";
+          showCheckEmail(email);
+        }
+      }
+    } catch (err) {
+      statusMsg.textContent = err.message;
+      statusMsg.className = "msg err";
+      authBtn.disabled = false;
+      authBtn.textContent = isLogin ? "Log In" : "Sign Up";
+    }
+  });
+</script>
+<script src="/rv/pw-toggle.js"></script>
+</body>
+</html>

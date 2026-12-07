@@ -1,0 +1,15 @@
+/* Campaign setup (the "New campaign" flow on desktop and phone). Same fields and handlers as before; this file only changes how it looks
+   and is laid out. Loaded last so it wins over the older builder rules. */
+
+/* ---------- shared: fields, cards, destination choice ---------- */
+
+ /* emoji out */
+
+/* destination: five clear cards instead of a row of radio buttons */
+
+/* ---------- desktop ---------- */
+
+/* ---------- phone ---------- */
+
+/* ---------- creative step: calm upload tile ---------- */
+
