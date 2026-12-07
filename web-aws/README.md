@@ -34,5 +34,5 @@ node web-aws/build.js
 
 ## Not built yet (waits for a separate yes)
 - Customer domains: `manage-domain` still registers domains on Vercel. It moves to Cloudflare rules that send the typed domain in `x-rv-host` and point at the customer-sites address, plus a script to move the existing domains one at a time.
-- Cutover: an ACM certificate (us-east-1) for the real names, `WEB_CERTIFICATE_ARN` / `WEB_ALIASES` / `WEB_SITES_ALIASES`, then DNS at Namecheap. Vercel stays as the fallback for about 2 weeks.
+- Cutover: the certificate (ACM, us-east-1) and the names live in `web-aws/domains.json`; the deploy attaches them to CloudFront. A name only moves when its DNS record at Namecheap points at the CloudFront address. Vercel stays as the fallback for about 2 weeks. `sites.revoracrm.app` and customer domains stay on Vercel.
 - Differences from Vercel to know: only the allow-listed files are published (Vercel served the whole repository: SQL, notes, source); `/mcp` still goes to Supabase; every HTML page is sent `no-store` (Vercel did so only for `.html` addresses).

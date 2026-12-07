@@ -1,0 +1,30 @@
+{
+  "_note": "Names the AWS website answers on. Adding a name here does NOT move it: the name's DNS record (at Namecheap) decides who serves it. sites.revoracrm.app and customer domains stay on Vercel.",
+  "certificateArn": "arn:aws:acm:us-east-1:751702759480:certificate/dda1a7fc-446f-4ec0-a87b-1d59f04213e7",
+  "webAliases": [
+    "revoracrm.app",
+    "www.revoracrm.app",
+    "dash.revoracrm.app",
+    "hq.revoracrm.app",
+    "ads-manager.revoracrm.app",
+    "docs.revoracrm.app",
+    "academy.revoracrm.app",
+    "developers.revoracrm.app",
+    "support.revoracrm.app",
+    "api.revoracrm.app",
+    "connect.revoracrm.app",
+    "blog.revoracrm.app",
+    "ads.revoracrm.app",
+    "marketing.revoracrm.app",
+    "sales.revoracrm.app",
+    "revoracrm.online",
+    "www.revoracrm.online",
+    "dash.revoracrm.online",
+    "hq.revoracrm.online",
+    "docs.revoracrm.online",
+    "academy.revoracrm.online",
+    "developers.revoracrm.online",
+    "support.revoracrm.online"
+  ],
+  "sitesAliases": []
+}
