@@ -155,7 +155,7 @@ async function bvShowCreativeDetail(creativeId) {
         <dt>Budget</dt><dd>₦${Number(c.budget_naira).toLocaleString()}/day</dd>
         <dt>Age</dt><dd>${c.age_min}–${c.age_max}</dd>
         <dt>Gender</dt><dd>${c.gender}</dd>
-        <dt>Geography</dt><dd>${c.geo_type === "states" ? [...(c.states || []), ...(c.cities || []).map(x => `${x.name} (+${x.radius || 17} km)`)].join(", ") || "Nationwide (NG)" : "Nationwide (NG)"}</dd>
+        <dt>Geography</dt><dd>${c.geo_type === "countries" && (c.countries || []).length ? (c.countries.length > 6 ? c.countries.length + " countries" : c.countries.join(", ")) : c.geo_type === "states" ? [...(c.states || []), ...(c.cities || []).map(x => `${x.name} (+${x.radius || 17} km)`)].join(", ") || "Nationwide (NG)" : "Nationwide (NG)"}</dd>
         ${(c.interests || []).length || (c.behaviors || []).length ? `<dt>Audience</dt><dd>${[...(c.audience_presets || []).map(k => BV_PRESETS[k]?.label || k), ...(c.interests || []).filter(x => !(c.audience_presets || []).some(k => BV_PRESETS[k]?.interests.some(y => y.id === x.id))).map(x => x.name)].join(", ")}</dd>` : ""}
       </dl>
     </div>`).join("") || `<div class="msg err" style="margin-top:6px;">No ad sets configured — Publish will have nothing to launch.</div>`;
