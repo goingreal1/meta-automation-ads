@@ -33,7 +33,6 @@ function plan(b, acct, profiles) {
   const at = b.start_time ? Date.parse(b.start_time) : NaN;
   if (b.start_time && !(at > Date.now() + 10 * 60000)) return { error: "The start time must be at least 15 minutes from now." };
   if (off && b.start_time) return { error: "Pick one: schedule it, or create it switched off. A switched-off campaign never starts by itself." };
-  const start = new Date(at > 0 ? at : Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
   const out = [];
   for (const [i, x] of groups.entries()) {
     const gname = String(x.name || "").trim().slice(0, 512) || "Ad group " + (i + 1);
@@ -57,15 +56,22 @@ function plan(b, acct, profiles) {
       if (!identity) return { error: `${aname}: choose the TikTok account the ad runs as.` };
       cleanAds.push({ name: aname, text, url, video_url: y.video_url, identity, cta: CTAS.has(y.cta) ? y.cta : "SHOP_NOW" });
     }
-    out.push({ name: gname, budget, pixel, event, age, gender, country: String(x.country || "NG").toUpperCase(), ads: cleanAds });
+    // Each ad group can have its own start and end (TikTok schedules per ad group). Falls back to the campaign-wide start_time (what the AI apps send).
+    if (off && (x.start_time || x.end_time)) return { error: `${gname}: a switched-off campaign never starts by itself, so it cannot have a start or end date.` };
+    const gs = x.start_time ? Date.parse(x.start_time) : at, ge = x.end_time ? Date.parse(x.end_time) : NaN;
+    if (x.start_time && !(gs > Date.now() + 10 * 60000)) return { error: `${gname}: the start time must be at least 15 minutes from now.` };
+    if (x.end_time && !(ge > (gs > 0 ? gs : Date.now() + 5 * 60000) + 3600000)) return { error: `${gname}: the end time must be at least 1 hour after the start.` };
+    out.push({ name: gname, budget, pixel, event, age, gender, country: String(x.country || "NG").toUpperCase(), ads: cleanAds,
+      start: new Date(gs > 0 ? gs : Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19), end: ge > 0 ? new Date(ge).toISOString().replace("T", " ").slice(0, 19) : null,
+      startIso: gs > 0 ? new Date(gs).toISOString() : null, endIso: ge > 0 ? new Date(ge).toISOString() : null });
   }
   return {
-    g, name, off, start: b.start_time ? new Date(at).toISOString() : null, groups: out,
+    g, name, off, start: out.map((x) => x.startIso).filter(Boolean).sort()[0] || null, end: out.map((x) => x.endIso).filter(Boolean).sort().pop() || null, groups: out,
     campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget: campBudget, budget_optimize_on: true } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
     adgroup: (x, campaign_id, locations) => ({
       advertiser_id: acct.id, campaign_id, adgroup_name: x.name, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
       ...(g.promo ? { promotion_type: g.promo } : {}), location_ids: locations, ...(x.age ? { age_groups: x.age } : {}), gender: x.gender,
-      ...(camp ? { budget_mode: "BUDGET_MODE_INFINITE" } : { budget_mode: "BUDGET_MODE_DAY", budget: x.budget }), schedule_type: "SCHEDULE_FROM_NOW", schedule_start_time: start,
+      ...(camp ? { budget_mode: "BUDGET_MODE_INFINITE" } : { budget_mode: "BUDGET_MODE_DAY", budget: x.budget }), ...(x.end ? { schedule_type: "SCHEDULE_START_END", schedule_start_time: x.start, schedule_end_time: x.end } : { schedule_type: "SCHEDULE_FROM_NOW", schedule_start_time: x.start }),
       optimization_goal: g.goal, ...(x.pixel && x.event ? { pixel_id: x.pixel.id, optimization_event: x.event } : {}), billing_event: g.billing, bid_type: g.bid,
       pacing: "PACING_MODE_SMOOTH", operation_status: off ? "DISABLE" : "ENABLE",
     }),
@@ -90,7 +96,7 @@ function card(p, acct, b) {
     daily_budget: b.budget_level === "campaign" ? Number(b.budget) : p.groups.reduce((n, g) => n + g.budget, 0),
     budget_note: b.budget_level === "campaign" ? "one campaign budget shared by the ad groups" : "added up over the ad groups",
     will_be: p.off ? "created switched off (spends nothing until switched on)" : p.start ? "scheduled (spends nothing until the start time)" : "live (starts after TikTok reviews the ads)",
-    starts: p.start || null,
+    starts: p.start || null, ends: p.end || null,
     countries: [...new Set(p.groups.map((g) => g.country))], ages: first.age ? first.age.map((x) => x.replace("AGE_", "").replace("_", "-")).join(", ") : "all adult ages",
     gender: { GENDER_MALE: "men", GENDER_FEMALE: "women" }[first.gender] || "everyone",
     tiktok_account: first.ads[0].identity.name || first.ads[0].identity.id, pixel: first.pixel ? first.pixel.name : null, event: first.event || null,
