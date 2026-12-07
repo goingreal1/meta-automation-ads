@@ -732,6 +732,9 @@ const GROUPS = [
   "mcp-housing"
 ];
 // Deliberately NOT listed: PAYSTACK_SECRET_KEY, RESEND_API_KEY, RESEND_FROM_EMAIL (they can move money or send email as Revora). Those are set on the AWS side by hand (GitHub secrets).
+// Everything the one-time copy to AWS may carry (names only; the Supabase built-ins SUPABASE_URL / SERVICE_ROLE are never copied: AWS already has them).
+const MCP_ALL_ENV_NAMES = ["ADMIN_WHATSAPP_NUMBER", "AI_BUILDER_DAILY_LIMIT", "AI_TEAM_MODEL", "ALERT_TO_NUMBER", "ANTHROPIC_API_KEY", "AUTOPILOT_PAGE_MODEL", "BUSINESS_NAME", "CAPI_ALLOWED_ORIGIN", "CLOUDFLARE_API_TOKEN", "CRON_SECRET", "DAILY_BUDGET_LIMIT_NAIRA", "DASHBOARD_BASE_URL", "DASHBOARD_URL", "ELEVENLABS_AGENT_ID", "ELEVENLABS_API_KEY", "ELEVENLABS_PHONE_NUMBER_ID", "ELEVENLABS_WEBHOOK_SECRET", "FB_ACCESS_TOKEN", "FB_PIXEL_ID", "IMAGE_DAILY_CAP", "IMAGE_MODEL", "LEARN_VIDEO_MODEL", "LEARN_VISION_MODEL", "MCP_GROUP_URLS", "MCP_TRANSFER_DAY_MAX", "MCP_TRANSFER_MAX", "OPENAI_API_KEY", "PAYSTACK_PREFERRED_BANK", "PAYSTACK_SECRET_KEY", "RESEND_API_KEY", "RESEND_FROM_EMAIL", "REVORA_WABA_ID", "RUNWAY_API_KEY", "SCREENSHOT_URL", "SHIPBUBBLE_API_KEY", "SHIPBUBBLE_FALLBACK_EMAIL_DOMAIN", "SITE_AI_MODEL", "TERMII_API_KEY", "TERMII_SENDER_ID", "TRANSCODE_URL", "WEBHOOK_VERIFY_TOKEN", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_ES_CONFIG_ID", "WHATSAPP_PHONE_NUMBER_ID", "BEOLIV_WHATSAPP_ACCESS_TOKEN", "BEOLIV_WHATSAPP_PHONE_NUMBER_ID", "ADS_LAMBDA_URL", "SUPABASE_ANON_KEY"];
+const MCP_ALL_ENV_PREFIXES = ["META_", "R2_", "WHATSAPP_TPL_", "VERCEL_"];
 const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL",
   // used by ai-chat, handle-whatsapp-reply and launch-wa when they run on AWS (they read them from here at start-up, like the groups above)
   "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "BEOLIV_WHATSAPP_ACCESS_TOKEN", "BEOLIV_WHATSAPP_PHONE_NUMBER_ID", "META_APP_SECRET", "WEBHOOK_VERIFY_TOKEN", "WHATSAPP_TPL_LAUNCH_APPROVAL", "WHATSAPP_TPL_LAUNCH_APPROVAL_V2", "CLOUDFLARE_API_TOKEN"];
@@ -1386,6 +1389,13 @@ Deno.serve(async (req)=>{
     let diff = a.length ^ b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a[i] ^ b[i];
     if (!SERVICE_KEY || diff !== 0) return jres({ error: "forbidden" }, 403);
     const out = {};
+    const want = await req.json().then((b) => !!b?.all).catch(() => false);
+    if (want) {
+      // One-time copy of every setting to AWS (the AWS side saves them in its own secret store the first time it starts empty). Remove this branch once the copy is done.
+      const env = Deno.env.toObject();
+      for (const k of Object.keys(env)) if (env[k] && (MCP_ALL_ENV_NAMES.includes(k) || MCP_ALL_ENV_PREFIXES.some((p) => k.startsWith(p)))) out[k] = env[k];
+      return jres({ env: out });
+    }
     for (const k of MCP_ENV_NAMES) { const v = Deno.env.get(k); if (v) out[k] = v; }
     return jres({ env: out });
   }
