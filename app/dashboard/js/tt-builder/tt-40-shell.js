@@ -14,11 +14,12 @@
     el.innerHTML = `<div class="ttb-win"><div class="ttb-load">Loading your TikTok accounts…</div></div>`;
     document.body.appendChild(el);
     bind(el);
+    T.products = null; T.loadProducts().then(() => { if (ov() && !T.D.done) { T.setProduct(T.D.productId); if (T.D.step === 0) redrawMain(); } });
     try { await T.load(); } catch (e) { T.rows = []; }
     if (!ov()) return;
     T.draw();
   };
-  T.close = function () { if (T.D.fileUrl) URL.revokeObjectURL(T.D.fileUrl); ov()?.remove(); };
+  T.close = function () { for (const g of T.D.groups) for (const a of g.ads) if (a.file && a.fileUrl) URL.revokeObjectURL(a.fileUrl); ov()?.remove(); };
 
   const header = () => {
     const r = T.row(), many = T.rows.length > 1;
@@ -35,8 +36,9 @@
   T.draw = function () {
     const w = $(".ttb-win"); if (!w) return;
     if (T.D.done) { w.innerHTML = T.doneHtml(); return; }
-    w.innerHTML = header() + `<div class="ttb-body">${stepper()}<main class="ttb-main" id="ttbMain">${T.steps[T.D.step].html()}</main><aside class="ttb-side" id="ttbPreview">${T.previewHtml()}</aside></div>` + foot();
+    w.innerHTML = header() + `<div class="ttb-body"><div class="ttb-rail">${stepper()}${T.treeHtml()}</div><main class="ttb-main" id="ttbMain">${T.steps[T.D.step].html()}</main><aside class="ttb-side" id="ttbPreview">${T.previewHtml()}</aside></div>` + foot();
   };
+  T.drawRail = () => { const r = $(".ttb-rail"); if (r) r.innerHTML = stepper() + T.treeHtml(); };
   const redrawMain = () => { const m = $("#ttbMain"); if (m) { const y = m.scrollTop; m.innerHTML = T.steps[T.D.step].html(); m.scrollTop = y; } T.drawPreview(); };
   let saveT = null;
   const touch = () => { if (T.D.error) { T.D.error = ""; const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); } T.drawPreview(); clearTimeout(saveT); saveT = setTimeout(() => { T.saveDraft(); const s = $(".ttb-saved"); if (s) s.textContent = "Draft saved"; }, 500); };
@@ -54,18 +56,28 @@
     el.addEventListener("click", (e) => {
       const t = e.target;
       const pick = t.closest("button[data-pick]");
-      if (pick) { T.D[pick.dataset.pick] = pick.dataset.v; T.afterPick(pick.dataset.pick); return; }
-      const go = t.closest("[data-go]"); if (go) return T.go(Number(go.dataset.go));
+      if (pick) { T.put(pick.dataset.pick, pick.dataset.v); T.afterPick(pick.dataset.pick); return; }
+      const go = t.closest("[data-go]"); if (go) { if (go.dataset.gi !== undefined) { T.D.gi = Number(go.dataset.gi); T.D.ai = Number(go.dataset.ai || 0); } return T.go(Number(go.dataset.go)); }
+      const tree = t.closest("[data-open],[data-dup],[data-del],[data-addad],[data-addgrp]");
+      if (tree) {
+        const d = tree.dataset, [k, gi, ai] = String(d.open || d.dup || d.del || "").split(":");
+        if (d.open) T.rail.open(k, +gi, +ai); else if (d.dup) T.rail.dup(k, +gi, +ai);
+        else if (d.del) { if (!confirm("Delete this " + (k === "g" ? "ad group and its ads" : "ad") + "?")) return; T.rail.del(k, +gi, +ai); }
+        else if (d.addad !== undefined) T.rail.addAd(+d.addad); else T.rail.addGroup();
+        T.draw(); T.saveDraft(); return;
+      }
       const act = t.closest("[data-act]"); if (!act) return;
       if (act.dataset.act === "close") return T.close();
       if (act.dataset.act === "back") return T.go(T.D.step - 1);
       if (act.dataset.act === "next") return T.next();
       if (act.dataset.act === "drop") { T.setFile(null); redrawMain(); touch(); }
+      if (act.dataset.act === "library") T.openLibrary();
     });
-    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.D[k] = e.target.value; if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
+    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
     el.addEventListener("change", (e) => {
       const t = e.target;
-      if (t.matches("select[data-pick]")) { T.D[t.dataset.pick] = t.value; return T.afterPick(t.dataset.pick); }
+      if (t.matches("select[data-pick]")) { T.put(t.dataset.pick, t.value); return T.afterPick(t.dataset.pick); }
+      if (t.matches("input[data-set=gname],input[data-set=aname]")) return T.drawRail();
       if (t.matches("input[data-chk]")) { T.D[t.dataset.chk] = t.checked; touch(); const b = $("[data-act=next]"); if (b) b.textContent = T.D.paused ? "Create on TikTok" : "Launch on TikTok"; redrawMain(); return; }
       if (t.id === "ttbFile") { const err = T.setFile(t.files && t.files[0]); T.D.error = err; redrawMain(); const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); if (!err) touch(); }
     });
@@ -74,7 +86,8 @@
   T.afterPick = function (key) {
     const D = T.D;
     if (key === "acct") T.fixAccount();
-    if (key === "goal") { D.event = D.goal === "leads" ? "form" : "purchase"; if (!T.needsPixel()) D.error = ""; }
+    if (key === "goal") for (const g of D.groups) g.event = D.goal === "leads" ? "form" : "purchase";
+    if (key === "productId") T.setProduct(D.productId);
     D.error = ""; redrawMain(); T.saveDraft();
     if (key === "acct") { const h = $(".ttb-h"); if (h) h.outerHTML = header(); }
     const f = $(".ttb-ft"); if (f) f.outerHTML = foot();

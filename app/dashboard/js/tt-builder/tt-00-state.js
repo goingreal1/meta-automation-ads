@@ -21,18 +21,34 @@
   T.GENDERS = [["", "All"], ["GENDER_FEMALE", "Women"], ["GENDER_MALE", "Men"]];
 
   const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()); };
+  let n = 0; const uid = (k) => k + Date.now().toString(36) + (n++).toString(36);
+  // The draft is a tree like Meta's builder: one campaign, ad groups under it, ads under each ad group.
+  T.newAd = (o) => ({ id: uid("ad"), aname: "", identity: "", file: null, fileUrl: "", fileName: "", libUrl: "", text: "", cta: "SHOP_NOW", url: "", ...o });
+  T.newGroup = (o) => ({ id: uid("grp"), gname: "", pixel: "", event: "purchase", gbudget: "5000", country: "NG", age: "all", gender: "", ads: [T.newAd()], ...o });
   T.fresh = () => ({
-    step: 0, seen: 0, goal: "sales", dest: "website", budgetLevel: "campaign", name: "", defaultName: "", acct: "", pixel: "", event: "purchase", budget: "5000",
-    country: "NG", age: "all", gender: "", identity: "", file: null, fileUrl: "", fileName: "", text: "", cta: "SHOP_NOW", url: "", paused: true, busy: false, error: "", done: null, savedAt: 0,
+    step: 0, seen: 0, goal: "sales", dest: "website", budgetLevel: "campaign", name: "", productId: "", acct: "", budget: "5000", paused: true,
+    groups: [T.newGroup()], gi: 0, ai: 0, busy: false, error: "", done: null, savedAt: 0,
   });
   T.D = T.fresh();
+  T.G = () => T.D.groups[T.D.gi]; T.A = () => T.G().ads[T.D.ai];
+  // Where a field lives: ad group fields on the open ad group, ad fields on the open ad, the rest on the campaign.
+  const GK = new Set(["gname", "pixel", "event", "gbudget", "country", "age", "gender"]), AK = new Set(["aname", "identity", "text", "cta", "url"]);
+  T.get = (k) => (GK.has(k) ? T.G()[k] : AK.has(k) ? T.A()[k] : T.D[k]);
+  T.put = (k, v) => { (GK.has(k) ? T.G() : AK.has(k) ? T.A() : T.D)[k] = v; };
+  T.groupName = (g) => g.gname.trim() || "Ad group " + (T.D.groups.indexOf(g) + 1);
+  T.adName = (g, a) => a.aname.trim() || "Ad " + (g.ads.indexOf(a) + 1);
+  T.copyName = (base, used) => { const root = String(base).replace(/ copy( \d+)?$/, ""); let i = 1, name; do { name = root + " copy" + (i > 1 ? " " + i : ""); i++; } while (used.includes(name)); return name; };
   T.goalName = () => (T.GOALS.find((g) => g[0] === T.D.goal) || T.GOALS[0])[1];
   T.needsPixel = () => !!(T.GOALS.find((g) => g[0] === T.D.goal) || [])[3];
-  T.campaignName = () => T.D.name.trim() || T.goalName() + " " + stamp();
+  T.noLink = () => T.D.goal === "video" || T.D.goal === "reach";
+  T.product = () => (T.products || []).find((p) => p.id === T.D.productId) || null;
+  T.campaignName = () => T.D.name.trim() || (T.product() && T.product().product_name) || T.goalName() + " " + stamp();
+  T.adMedia = (a) => (a.file ? "file" : a.libUrl ? "library" : "");
 
-  // The draft is kept in this browser (not the video file itself) so closing by accident loses nothing.
-  const KEY = "rv_tt_draft";
-  T.saveDraft = () => { try { const { file, busy, error, done, ...rest } = T.D; localStorage.setItem(KEY, JSON.stringify({ ...rest, at: Date.now() })); T.D.savedAt = Date.now(); } catch (_) { /* private mode: no draft */ } };
-  T.loadDraft = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && Date.now() - j.at < 7 * 864e5) { T.D = { ...T.fresh(), ...j, fileUrl: "", fileName: "", step: 0 }; return true; } } catch (_) { /* ignore */ } return false; };
+  // The draft is kept in this browser (not video files) so closing by accident loses nothing.
+  const KEY = "rv_tt_draft2";
+  const strip = (D) => ({ ...D, busy: false, error: "", done: null, groups: D.groups.map((g) => ({ ...g, ads: g.ads.map(({ file, ...a }) => ({ ...a, fileUrl: a.libUrl ? a.libUrl : "", fileName: a.libUrl ? a.fileName : "" })) })) });
+  T.saveDraft = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...strip(T.D), at: Date.now() })); T.D.savedAt = Date.now(); } catch (_) { /* private mode: no draft */ } };
+  T.loadDraft = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "null"); if (j && j.groups && j.groups.length && Date.now() - j.at < 7 * 864e5) { T.D = { ...T.fresh(), ...j, step: 0, gi: 0, ai: 0 }; return true; } } catch (_) { /* ignore */ } return false; };
   T.clearDraft = () => { try { localStorage.removeItem(KEY); } catch (_) { /* ignore */ } };
 })();

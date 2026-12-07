@@ -4,7 +4,7 @@
   const T = window.TTB, esc = T.esc;
   const word = () => (T.CTAS.find((c) => c[0] === T.D.cta) || T.CTAS[0])[1];
   T.previewHtml = function () {
-    const D = T.D, p = T.profiles().find((x) => x.id === D.identity);
+    const D = T.A(), p = T.profiles().find((x) => x.id === D.identity);
     const who = p ? (p.username ? "@" + p.username.replace(/^@/, "") : p.name) : "Your TikTok account";
     const media = D.fileUrl ? `<video src="${esc(D.fileUrl)}" muted loop playsinline autoplay></video>` : `<div class="ttb-ph-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Your video shows here</span></div>`;
     return `<div class="ttb-phone"><div class="ttb-screen">${media}

@@ -7,17 +7,25 @@
     const D = T.D, r = T.row(); if (D.busy || !r) return;
     busy(true, "");
     try {
-      const url = await window.rvUpload(supabaseClient, "tiktok-ads", D.file);
-      const age = (T.AGES.find((a) => a[0] === D.age) || T.AGES[0])[2];
+      const shared = D.budgetLevel === "campaign", num = (v) => Number(String(v).replace(/,/g, ""));
+      const groups = [];
+      for (const g of D.groups) {
+        const ads = [];
+        for (const a of g.ads) {
+          // a video from this computer goes to Revora's storage once; a Library video is already there
+          if (!a.libUrl && !a.uploaded) a.uploaded = await window.rvUpload(supabaseClient, "tiktok-ads", a.file);
+          ads.push({ name: T.adName(g, a), identity_id: a.identity, video_url: a.libUrl || a.uploaded, text: a.text.trim(), cta: a.cta, url: a.url.trim() });
+        }
+        groups.push({ name: T.groupName(g), budget: shared ? undefined : num(g.gbudget), pixel_id: T.needsPixel() ? g.pixel : undefined, event: T.needsPixel() ? g.event : undefined,
+          country: g.country, ages: (T.AGES.find((x) => x[0] === g.age) || T.AGES[0])[2], gender: g.gender, ads });
+      }
       const j = await window.bvPlatformCall("tiktok/launch", {
-        connection_id: r.c.id, ad_account_id: r.a.id, identity_id: D.identity, goal: D.goal, name: T.campaignName(), budget_level: D.budgetLevel,
-        budget: Number(String(D.budget).replace(/,/g, "")), pixel_id: T.needsPixel() ? D.pixel : undefined, event: T.needsPixel() ? D.event : undefined,
-        country: D.country, ages: age, gender: D.gender, video_url: url, text: D.text.trim(), cta: D.cta, url: D.url.trim(), paused: D.paused,
+        connection_id: r.c.id, ad_account_id: r.a.id, goal: D.goal, name: T.campaignName(), budget_level: D.budgetLevel, budget: shared ? num(D.budget) : undefined, paused: D.paused, groups,
       });
-      D.done = { off: j.status === "off", name: T.campaignName() }; T.clearDraft(); T.draw();
+      D.done = { off: j.status === "off", name: T.campaignName(), groups: groups.length, ads: groups.reduce((n, g) => n + g.ads.length, 0) }; T.clearDraft(); T.draw();
     } catch (e) { busy(false, String(e.message || "Something went wrong.")); }
   };
   T.doneHtml = () => `<div class="ttb-done"><div class="ttb-tick">✓</div><h2>${T.D.done.off ? "Created on TikTok, switched off" : "Launched on TikTok"}</h2>
-    <p>${esc(T.D.done.name)} is ready.${T.D.done.off ? " Switch it on in Ads Manager when you want it to run." : " TikTok reviews new ads before they start."}</p>
+    <p>${esc(T.D.done.name)} is ready: ${T.D.done.groups} ad group${T.D.done.groups === 1 ? "" : "s"}, ${T.D.done.ads} ad${T.D.done.ads === 1 ? "" : "s"}.${T.D.done.off ? " Switch it on in Ads Manager when you want it to run." : " TikTok reviews new ads before they start."}</p>
     <button type="button" class="ttb-btn pri" data-act="close">Done</button></div>`;
 })();

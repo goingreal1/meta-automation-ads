@@ -15,11 +15,14 @@
   T.pixels = () => (T.row() ? T.row().a.pixels || [] : []);
   T.profiles = () => (T.row() ? T.row().profiles || [] : []);
   T.currency = () => (T.row() && T.row().a.currency) || "";
-  // when the ad account changes its pixel and TikTok account must belong to it
+  // when the ad account changes, every pixel and TikTok account in the draft must belong to it
   T.fixAccount = function () {
-    const r = T.row(), D = T.D; if (!r) return;
-    if (!T.pixels().find((p) => p.id === D.pixel)) D.pixel = (r.pixel && r.pixel.id) || (T.pixels()[0] || {}).id || "";
-    if (!T.profiles().find((p) => p.id === D.identity)) D.identity = (r.profile && r.profile.id) || (T.profiles()[0] || {}).id || "";
+    const r = T.row(); if (!r) return;
+    const px = T.pixels().map((p) => p.id), pr = T.profiles().map((p) => p.id);
+    for (const g of T.D.groups) {
+      if (!px.includes(g.pixel)) g.pixel = (r.pixel && r.pixel.id) || px[0] || "";
+      for (const a of g.ads) if (!pr.includes(a.identity)) a.identity = (r.profile && r.profile.id) || pr[0] || "";
+    }
   };
   T.money = (n) => (T.currency() ? T.currency() + " " : "") + Number(String(n).replace(/,/g, "") || 0).toLocaleString("en-US");
 })();

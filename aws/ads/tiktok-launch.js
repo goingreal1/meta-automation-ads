@@ -17,43 +17,61 @@ const CTAS = new Set(["SHOP_NOW", "LEARN_MORE", "SIGN_UP", "ORDER_NOW", "BOOK_NO
 const NIGERIA = "2328926";
 
 // Cleans what the browser sent into a plan, or says what is wrong (in plain words).
-function plan(b, acct) {
+// Shape: one campaign, ad groups under it ({name, budget?, pixel_id, event, country, ages, gender, ads: [...]}), ads under each ad group.
+function plan(b, acct, profiles) {
   const g = GOALS[b.goal];
   if (!g) return { error: "Choose a goal." };
   const name = String(b.name || "").trim().slice(0, 512);
   if (!name) return { error: "Name the campaign." };
-  const budget = Number(b.budget);
-  if (!(budget >= 1)) return { error: "Enter a daily budget." };
-  const url = String(b.url || "").trim();
-  if (g.promo === "WEBSITE" && !/^https:\/\//i.test(url)) return { error: "TikTok needs a website link starting with https://" };
-  const pixel = (acct.pixels || []).find((x) => x.id === String(b.pixel_id || ""));
-  if (g.pixel && !pixel) return { error: "Choose a TikTok pixel for this goal." };
-  const event = g.pixel ? (EVENTS[b.event] || (b.goal === "leads" ? EVENTS.form : EVENTS.purchase)) : null;
-  const text = String(b.text || "").trim();
-  if (!text || text.length > 100) return { error: "Ad text is needed (up to 100 characters)." };
-  if (!/^https:\/\//i.test(String(b.video_url || ""))) return { error: "Add a video for the ad." };
-  const cta = CTAS.has(b.cta) ? b.cta : "SHOP_NOW";
-  const age = Array.isArray(b.ages) && b.ages.length ? b.ages.filter((x) => /^AGE_/.test(x)) : null;
-  const gender = ["GENDER_MALE", "GENDER_FEMALE"].includes(b.gender) ? b.gender : "GENDER_UNLIMITED";
   const camp = b.budget_level === "campaign";
-  const start = new Date(Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
+  const campBudget = Number(b.budget);
+  if (camp && !(campBudget >= 1)) return { error: "Enter a daily budget." };
+  const groups = Array.isArray(b.groups) ? b.groups.slice(0, 20) : [];
+  if (!groups.length) return { error: "Add an ad group." };
   const off = b.paused !== false; // switched off unless the person said otherwise
+  const start = new Date(Date.now() + 5 * 60000).toISOString().replace("T", " ").slice(0, 19); // TikTok wants UTC "YYYY-MM-DD HH:MM:SS", not in the past
+  const out = [];
+  for (const [i, x] of groups.entries()) {
+    const gname = String(x.name || "").trim().slice(0, 512) || "Ad group " + (i + 1);
+    const budget = Number(x.budget);
+    if (!camp && !(budget >= 1)) return { error: `Enter a daily budget for ${gname}.` };
+    const pixel = (acct.pixels || []).find((p) => p.id === String(x.pixel_id || ""));
+    if (g.pixel && !pixel) return { error: `Choose a TikTok pixel for ${gname}.` };
+    const event = g.pixel ? (EVENTS[x.event] || (b.goal === "leads" ? EVENTS.form : EVENTS.purchase)) : null;
+    const age = Array.isArray(x.ages) && x.ages.length ? x.ages.filter((v) => /^AGE_/.test(v)) : null;
+    const gender = ["GENDER_MALE", "GENDER_FEMALE"].includes(x.gender) ? x.gender : "GENDER_UNLIMITED";
+    const ads = Array.isArray(x.ads) ? x.ads.slice(0, 20) : [];
+    if (!ads.length) return { error: `${gname} has no ads.` };
+    const cleanAds = [];
+    for (const [j, y] of ads.entries()) {
+      const aname = String(y.name || "").trim().slice(0, 512) || "Ad " + (j + 1);
+      const url = String(y.url || "").trim(), text = String(y.text || "").trim();
+      if (g.promo === "WEBSITE" && !/^https:\/\//i.test(url)) return { error: `${aname}: TikTok needs a website link starting with https://` };
+      if (!text || text.length > 100) return { error: `${aname}: ad text is needed (up to 100 characters).` };
+      if (!/^https:\/\//i.test(String(y.video_url || ""))) return { error: `${aname}: add a video.` };
+      const identity = (profiles || []).find((p) => p.id === String(y.identity_id || "") && String(p.org_id) === acct.id);
+      if (!identity) return { error: `${aname}: choose the TikTok account the ad runs as.` };
+      cleanAds.push({ name: aname, text, url, video_url: y.video_url, identity, cta: CTAS.has(y.cta) ? y.cta : "SHOP_NOW" });
+    }
+    out.push({ name: gname, budget, pixel, event, age, gender, country: String(x.country || "NG").toUpperCase(), ads: cleanAds });
+  }
   return {
-    g, name, budget, url, pixel, event, text, cta, off,
-    campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
-    adgroup: (campaign_id, locations) => ({
-      advertiser_id: acct.id, campaign_id, adgroup_name: name + " · ad group", placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
-      ...(g.promo ? { promotion_type: g.promo } : {}), location_ids: locations, ...(age ? { age_groups: age } : {}), gender,
-      ...(camp ? {} : { budget_mode: "BUDGET_MODE_DAY", budget }), schedule_type: "SCHEDULE_FROM_NOW", schedule_start_time: start,
-      optimization_goal: g.goal, ...(pixel ? { pixel_id: pixel.id, optimization_event: event } : {}), billing_event: g.billing, bid_type: g.bid,
+    g, name, off, groups: out,
+    campaign: { advertiser_id: acct.id, campaign_name: name, objective_type: g.objective, budget_mode: camp ? "BUDGET_MODE_DAY" : "BUDGET_MODE_INFINITE", ...(camp ? { budget: campBudget } : {}), operation_status: off ? "DISABLE" : "ENABLE" },
+    adgroup: (x, campaign_id, locations) => ({
+      advertiser_id: acct.id, campaign_id, adgroup_name: x.name, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
+      ...(g.promo ? { promotion_type: g.promo } : {}), location_ids: locations, ...(x.age ? { age_groups: x.age } : {}), gender: x.gender,
+      ...(camp ? {} : { budget_mode: "BUDGET_MODE_DAY", budget: x.budget }), schedule_type: "SCHEDULE_FROM_NOW", schedule_start_time: start,
+      optimization_goal: g.goal, ...(x.pixel ? { pixel_id: x.pixel.id, optimization_event: x.event } : {}), billing_event: g.billing, bid_type: g.bid,
       pacing: "PACING_MODE_SMOOTH", operation_status: off ? "DISABLE" : "ENABLE",
     }),
-    ad: (adgroup_id, identity, video_id, cover_id) => ({
-      advertiser_id: acct.id, adgroup_id, creatives: [{
-        ad_name: name + " · ad", identity_type: identity.type || "CUSTOMIZED_USER", identity_id: identity.id,
-        ...(identity.bc_id ? { identity_authorized_bc_id: identity.bc_id } : {}), ad_format: "SINGLE_VIDEO", video_id, ...(cover_id ? { image_ids: [cover_id] } : {}),
-        ad_text: text, call_to_action: cta, ...(g.promo === "WEBSITE" ? { landing_page_url: url } : {}),
-      }], operation_status: off ? "DISABLE" : "ENABLE",
+    // all the ads of one ad group go in one request
+    ads: (x, adgroup_id, media) => ({
+      advertiser_id: acct.id, adgroup_id, creatives: x.ads.map((y) => ({
+        ad_name: y.name, identity_type: y.identity.type || "CUSTOMIZED_USER", identity_id: y.identity.id,
+        ...(y.identity.bc_id ? { identity_authorized_bc_id: y.identity.bc_id } : {}), ad_format: "SINGLE_VIDEO", video_id: (media[y.video_url] || {}).video_id, ...((media[y.video_url] || {}).cover_id ? { image_ids: [media[y.video_url].cover_id] } : {}),
+        ad_text: y.text, call_to_action: y.cta, ...(g.promo === "WEBSITE" ? { landing_page_url: y.url } : {}),
+      })), operation_status: off ? "DISABLE" : "ENABLE",
     }),
   };
 }
@@ -65,38 +83,51 @@ module.exports = function tiktokLaunch({ ttCall, ttTokenFor, ownConnection, repl
       if (!c) return reply(404, { error: "Connection not found." });
       const acct = (c.ad_accounts || []).find((a) => a.id === String(b.ad_account_id || ""));
       if (!acct) return reply(404, { error: "That ad account is not on this connection." });
-      const p = plan(b, acct);
+      const p = plan(b, acct, c.profiles);
       if (p.error) return reply(400, { error: p.error });
-      const identity = (c.profiles || []).find((x) => x.id === String(b.identity_id || "") && String(x.org_id) === acct.id);
-      if (!identity) return reply(400, { error: "Choose the TikTok account the ad runs as." });
-      if (b.dry_run) return reply(200, { dry_run: true, campaign: p.campaign, adgroup: p.adgroup("<campaign>", [NIGERIA]), ad: p.ad("<adgroup>", identity, "<video>", "<cover>") });
-
+      if (b.dry_run) {
+        const fake = Object.fromEntries(p.groups.flatMap((x) => x.ads).map((y) => [y.video_url, { video_id: "<video>", cover_id: "<cover>" }]));
+        return reply(200, { dry_run: true, campaign: p.campaign, adgroups: p.groups.map((x) => ({ adgroup: p.adgroup(x, "<campaign>", [NIGERIA]), ads: p.ads(x, "<adgroup>", fake) })) });
+      }
       const token = await ttTokenFor(c.id), adv = acct.id;
       const made = { campaign_id: null };
       const undo = async () => { if (made.campaign_id) { try { await ttCall("POST", "/campaign/status/update/", token, { body: { advertiser_id: adv, campaign_ids: [made.campaign_id], operation_status: "DELETE" } }); } catch (_) { /* best effort */ } } };
       const stage = async (label, fn) => { try { return await fn(); } catch (e) { await undo(); const err = new Error(`${label}: ${String(e.message || e).replace(/^TikTok \d+ \([^)]*\): /, "")}`); err.stage = label; throw err; } };
       try {
-        const places = String(b.country || "NG").toUpperCase() === "NG" ? [NIGERIA] : (await stage("Location", async () => (await ttCall("GET", "/tool/region/", token, { query: { advertiser_id: adv, placements: ["PLACEMENT_TIKTOK"], objective_type: p.g.objective } })).region_info || []).filter((r) => r.level === "COUNTRY" && String(r.region_code || "").toUpperCase() === String(b.country).toUpperCase()).map((r) => r.location_id));
-        if (!places.length) return reply(400, { error: "TikTok does not offer that country." });
-        const v = await stage("Video", async () => {
-          const up = await ttCall("POST", "/file/video/ad/upload/", token, { body: { advertiser_id: adv, upload_type: "UPLOAD_BY_URL", video_url: b.video_url, file_name: p.name.slice(0, 80) + " " + Date.now(), flaw_detect: false, auto_fix_enabled: false, auto_bind_enabled: false } });
-          const row = Array.isArray(up) ? up[0] : (up.list || [up])[0] || up;
-          return row;
-        });
-        const video_id = String(v.video_id || "");
-        if (!video_id) throw Object.assign(new Error("Video: TikTok did not accept the video."), { stage: "Video" });
-        let cover_id = null; // TikTok wants a cover picture: use the frame it made for the video
-        try {
-          const info = (await ttCall("GET", "/file/video/ad/info/", token, { query: { advertiser_id: adv, video_ids: [video_id] } })).list || [];
-          const poster = info[0] && info[0].video_cover_url;
-          if (poster) { const im = await ttCall("POST", "/file/image/ad/upload/", token, { body: { advertiser_id: adv, upload_type: "UPLOAD_BY_URL", image_url: poster, file_name: "cover " + Date.now() } }); cover_id = String(im.image_id || "") || null; }
-        } catch (_) { /* the ad is tried without a cover; TikTok says if it needs one */ }
+        const where = async (code) => {
+          if (code === "NG") return [NIGERIA];
+          const list = (await ttCall("GET", "/tool/region/", token, { query: { advertiser_id: adv, placements: ["PLACEMENT_TIKTOK"], objective_type: p.g.objective } })).region_info || [];
+          return list.filter((r) => r.level === "COUNTRY" && String(r.region_code || "").toUpperCase() === code).map((r) => r.location_id);
+        };
+        const places = {};
+        for (const x of p.groups) { if (!places[x.country]) places[x.country] = await stage("Location", () => where(x.country)); if (!places[x.country].length) return reply(400, { error: "TikTok does not offer that country." }); }
+        // each different video is sent to TikTok once, with its cover picture (the frame TikTok made for it)
+        const media = {};
+        for (const url of new Set(p.groups.flatMap((x) => x.ads.map((y) => y.video_url)))) {
+          const v = await stage("Video", async () => {
+            const up = await ttCall("POST", "/file/video/ad/upload/", token, { body: { advertiser_id: adv, upload_type: "UPLOAD_BY_URL", video_url: url, file_name: p.name.slice(0, 80) + " " + Date.now(), flaw_detect: false, auto_fix_enabled: false, auto_bind_enabled: false } });
+            return Array.isArray(up) ? up[0] : (up.list || [up])[0] || up;
+          });
+          const video_id = String(v.video_id || "");
+          if (!video_id) throw Object.assign(new Error("Video: TikTok did not accept the video."), { stage: "Video" });
+          let cover_id = null;
+          try {
+            const info = (await ttCall("GET", "/file/video/ad/info/", token, { query: { advertiser_id: adv, video_ids: [video_id] } })).list || [];
+            const poster = info[0] && info[0].video_cover_url;
+            if (poster) { const im = await ttCall("POST", "/file/image/ad/upload/", token, { body: { advertiser_id: adv, upload_type: "UPLOAD_BY_URL", image_url: poster, file_name: "cover " + Date.now() } }); cover_id = String(im.image_id || "") || null; }
+          } catch (_) { /* the ad is tried without a cover; TikTok says if it needs one */ }
+          media[url] = { video_id, cover_id };
+        }
         const camp = await stage("Campaign", () => ttCall("POST", "/campaign/create/", token, { body: p.campaign }));
         made.campaign_id = String(camp.campaign_id || "");
-        const grp = await stage("Ad group", () => ttCall("POST", "/adgroup/create/", token, { body: p.adgroup(made.campaign_id, places) }));
-        const adgroup_id = String(grp.adgroup_id || "");
-        const ad = await stage("Ad", () => ttCall("POST", "/ad/create/", token, { body: p.ad(adgroup_id, identity, video_id, cover_id) }));
-        return reply(200, { ok: true, status: p.off ? "off" : "on", campaign_id: made.campaign_id, adgroup_id, ad_ids: ad.ad_ids || [] });
+        const ids = [];
+        for (const x of p.groups) {
+          const grp = await stage(`Ad group "${x.name}"`, () => ttCall("POST", "/adgroup/create/", token, { body: p.adgroup(x, made.campaign_id, places[x.country]) }));
+          const adgroup_id = String(grp.adgroup_id || "");
+          const ad = await stage(`Ads in "${x.name}"`, () => ttCall("POST", "/ad/create/", token, { body: p.ads(x, adgroup_id, media) }));
+          ids.push({ adgroup_id, ad_ids: ad.ad_ids || [] });
+        }
+        return reply(200, { ok: true, status: p.off ? "off" : "on", campaign_id: made.campaign_id, adgroups: ids });
       } catch (e) {
         return reply(e.stage ? 422 : 500, { error: String(e.message || e).slice(0, 250), stage: e.stage || null });
       }
