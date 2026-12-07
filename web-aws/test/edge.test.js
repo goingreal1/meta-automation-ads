@@ -74,6 +74,7 @@ ok("test header overrides host", () => assert.strictEqual(webReq(req("/", "d123.
 ok("clean url", () => { assert.strictEqual(run("/pricing").uri, "/pricing.html"); assert.strictEqual(run("/blog/what-is-real-roas").uri, "/blog/what-is-real-roas.html"); assert.strictEqual(run("/blog/").uri, "/blog.html"); });
 ok(".html redirects to clean", () => { assert.strictEqual(loc(run("/pricing.html", "revoracrm.app", { a: "1" })), "/pricing?a=1"); assert.strictEqual(loc(run("/index.html")), "/"); });
 ok("files keep their name", () => { for (const p of ["/rv/form.js", "/app/dashboard/js/00-core.js", "/sw.js", "/manifest.webmanifest", "/robots.txt", "/icons/favicon-32.png", "/vendor/x.min.js"]) assert.strictEqual(run(p).uri, p); });
+ok("/index goes to /", () => assert.strictEqual(loc(run("/index")), "/"));
 ok("favicon", () => assert.strictEqual(run("/favicon.ico").uri, "/icons/favicon-32.png"));
 
 // ---- sites distribution
