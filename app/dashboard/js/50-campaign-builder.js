@@ -136,6 +136,17 @@ function bcChooseDataset(id) {
   CB.error = ""; bcRender(); bcChanged();
 }
 
+// The ad account the campaign is built on. It starts on the one picked in Ads Manager (or the dashboard); changing it clears what belongs to
+// the old account (Page, dataset, audiences) and reads the new account's lists.
+function bcChooseAccount(id) {
+  if (!CB || !id || id === activeAccountId || !accountsList.some((a) => a.id === id)) return;
+  activeAccountId = id;
+  ["acctSelector", "acctSelectorMobile"].forEach((sid) => { const el = document.getElementById(sid); if (el) el.value = id; });
+  Object.assign(CB, { pageId: "", pixelId: "", assets: null, assetState: "", assetError: "", audiences: null, audienceState: "", audienceError: "" });
+  for (const r of bvAdSetRows) { r.custom_audiences = []; r.excluded_custom_audiences = []; }
+  CB.error = ""; bcLoadAssets(); bcLoadAudiences(); bcRender(); bcChanged();
+}
+
 // ── the ad account's audiences ──
 async function bcLoadAudiences() {
   const mine = CB;

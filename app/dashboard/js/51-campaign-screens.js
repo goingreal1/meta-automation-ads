@@ -180,7 +180,10 @@ function bcCampaignMetaHtml() {
   const products = CB.productsState === "loading" ? [["", "Loading your products…"]] : [["", "No product"], ...CB.products.map((p) => [p.id, p.product_name || "Unnamed product"])];
   const productNote = CB.productsState === "error" ? `<small>Could not load your products. <a href="javascript:void(0)" onclick="CB.productsState='loading';bcRender();bcLoadProducts()">Try again</a></small>`
     : CB.productsState === "ready" && !CB.products.length ? `<small>You have no active products yet. Add one in Catalog.</small>` : "";
-  return bcCard("Campaign name", `<input class="cb-i" data-k="cname" aria-label="Campaign name" maxlength="200" placeholder="New ${bcWord()} campaign" value="${escH(CB.campaignName)}" oninput="bcType('campaign','campaignName',this.value)">`)
+  const accountChoices = (accountsList || []).map((a) => [a.id, a.nickname || a.name || a.meta_ad_account_id || "Ad account"]);
+  return (accountChoices.length > 1 ? bcCard("Ad account", bcField("Build this campaign on", `<select data-k="acct" onchange="bcChooseAccount(this.value)">${bcOptions(activeAccountId, accountChoices)}</select>`)
+    + "<small>Its Page, dataset and audiences are used. Changing it clears the ones from the old account.</small>") : "")
+    + bcCard("Campaign name", `<input class="cb-i" data-k="cname" aria-label="Campaign name" maxlength="200" placeholder="New ${bcWord()} campaign" value="${escH(CB.campaignName)}" oninput="bcType('campaign','campaignName',this.value)">`)
     + bcCard("Campaign details", bcFixed("Buying type", "Auction")
       + bcField("Objective", `<select data-k="objective" onchange="bcChoose('campaign','objective',this.value)">${bcOptions(CB.objective, BC_GOALS.map((g) => [g.value, g.word]))}</select>`)
       + bcField("Product (optional)", `<select data-k="product" onchange="bcChoose('campaign','productId',this.value)">${bcOptions(CB.productId, products)}</select>`) + productNote)

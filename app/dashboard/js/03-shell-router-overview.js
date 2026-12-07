@@ -36,6 +36,8 @@ async function loadAccounts() {
       return;
     }
 
+    // Opened from Ads Manager: use the Meta ad account picked there (once), not this dashboard's default
+    if (window.bvAmAcct) { const want = allList.find(a => a.id === window.bvAmAcct); window.bvAmAcct = ""; if (want) activeAccountId = want.id; }
     // Preserve selection or set default (an admin with only team accounts picks one from the switcher)
     if (!activeAccountId || !allList.find(a => a.id === activeAccountId)) {
       activeAccountId = mineList.length ? mineList[0].id : (admin ? null : allList[0].id);
