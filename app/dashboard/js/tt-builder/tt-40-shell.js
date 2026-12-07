@@ -75,12 +75,12 @@
       if (act.dataset.act === "drop") { T.setFile(null); redrawMain(); touch(); }
       if (act.dataset.act === "library") T.openLibrary();
     });
-    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "startAt") { const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); const h = e.target.closest("label")?.querySelector("small"); if (h) h.textContent = e.target.value ? "Scheduled: it spends nothing until this time." : "Leave empty to start as soon as TikTok has reviewed the ads."; } if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
+    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "startAt") { const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); } if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
     el.addEventListener("change", (e) => {
       const t = e.target;
       if (t.matches("select[data-pick]")) { T.put(t.dataset.pick, t.value); return T.afterPick(t.dataset.pick); }
       if (t.matches("input[data-set=gname],input[data-set=aname]")) return T.drawRail();
-      if (t.matches("input[data-chk]")) { T.D[t.dataset.chk] = t.checked; touch(); const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); if (T.D.paused) T.D.startAt = ""; redrawMain(); return; }
+      if (t.matches("input[data-chk]")) { T.D[t.dataset.chk] = t.checked; touch(); const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); redrawMain(); return; }
       if (t.id === "ttbFile") { const err = T.setFile(t.files && t.files[0]); T.D.error = err; redrawMain(); const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); if (!err) touch(); }
     });
   }

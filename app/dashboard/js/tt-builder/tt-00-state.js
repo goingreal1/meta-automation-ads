@@ -24,15 +24,15 @@
   let n = 0; const uid = (k) => k + Date.now().toString(36) + (n++).toString(36);
   // The draft is a tree like Meta's builder: one campaign, ad groups under it, ads under each ad group.
   T.newAd = (o) => ({ id: uid("ad"), aname: "", identity: "", file: null, fileUrl: "", fileName: "", libUrl: "", text: "", cta: "SHOP_NOW", url: "", ...o });
-  T.newGroup = (o) => ({ id: uid("grp"), gname: "", pixel: "", event: "purchase", gbudget: "5000", country: "NG", age: "all", gender: "", ads: [T.newAd()], ...o });
+  T.newGroup = (o) => ({ id: uid("grp"), gname: "", pixel: "", event: "purchase", gbudget: "5000", country: "NG", age: "all", gender: "", sched: "now", startAt: "", endMode: "none", endAt: "", ads: [T.newAd()], ...o });
   T.fresh = () => ({
-    step: 0, seen: 0, goal: "sales", dest: "website", budgetLevel: "campaign", name: "", productId: "", acct: "", budget: "5000", paused: false, startAt: "",
+    step: 0, seen: 0, goal: "sales", dest: "website", budgetLevel: "campaign", name: "", productId: "", acct: "", budget: "5000", paused: false,
     groups: [T.newGroup()], gi: 0, ai: 0, busy: false, error: "", done: null, savedAt: 0,
   });
   T.D = T.fresh();
   T.G = () => T.D.groups[T.D.gi]; T.A = () => T.G().ads[T.D.ai];
   // Where a field lives: ad group fields on the open ad group, ad fields on the open ad, the rest on the campaign.
-  const GK = new Set(["gname", "pixel", "event", "gbudget", "country", "age", "gender"]), AK = new Set(["aname", "identity", "text", "cta", "url"]);
+  const GK = new Set(["gname", "pixel", "event", "gbudget", "country", "age", "gender", "sched", "startAt", "endMode", "endAt"]), AK = new Set(["aname", "identity", "text", "cta", "url"]);
   T.get = (k) => (GK.has(k) ? T.G()[k] : AK.has(k) ? T.A()[k] : T.D[k]);
   T.put = (k, v) => { (GK.has(k) ? T.G() : AK.has(k) ? T.A() : T.D)[k] = v; };
   T.groupName = (g) => g.gname.trim() || "Ad group " + (T.D.groups.indexOf(g) + 1);
