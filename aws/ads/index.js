@@ -1329,6 +1329,9 @@ const routes = {
   },
 };
 
+// Routes kept in their own small files (each gets the helpers it needs from here)
+Object.assign(routes, require("./tiktok-launch")({ ttCall, ttTokenFor, ownConnection, reply }));
+
 exports.handler = async (event) => {
   try {
     // A direct invoke (not through the Function URL) can only come from an AWS-signed caller. Used for read-only checks from the build machine.
