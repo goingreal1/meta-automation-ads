@@ -25,12 +25,18 @@ const ttAges = (lo, hi)=>{
   return out.length === 5 ? undefined : out;
 };
 const money = (n, cur)=>`${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${cur ?? ""}`.trim();
+// Ad accounts the person can pick from on one platform. When there is more than one and none was chosen, the tool asks instead of using a default.
+async function accountChoices(platform, companyId) {
+  const { data } = await admin.from("platform_connections").select("ad_accounts").eq("company_id", companyId).eq("platform", platform).eq("status", "active");
+  const seen = new Set();
+  return (data ?? []).flatMap((x)=>x.ad_accounts ?? []).filter((ac)=>ac?.id && !seen.has(String(ac.id)) && !!seen.add(String(ac.id))).map((ac)=>({ id: String(ac.id), name: ac.name, currency: ac.currency, pixels: (ac.pixels ?? []).map((px)=>({ id: px.id, name: px.name })) }));
+}
 
 const TOOLS = [
   {
     name: "launch_on_platforms",
     title: "LAUNCH on two or three platforms at once (one combined card)",
-    description: "Use this ONLY when the person wants the SAME campaign on TWO or THREE of Meta, TikTok, Snapchat. For ONE platform use that platform's own tool (plan_campaign + launch_plan for Meta, launch_tiktok_campaign, launch_snapchat_campaign). Nothing is created and no money is spent here: every platform is checked, and ONE combined plan is saved. Then call launch_plan with the returned plan_id: the person gets ONE combined Launch card (and a WhatsApp message with Launch / Cancel buttons) and a single tap launches every platform together. If Meta is included, first make the Meta plan with plan_campaign (it gives plan_id) and pass it here as meta_plan_id. Budgets are per platform, each in its own ad account's currency (list_tiktok_accounts / list_snapchat_accounts); never convert. TikTok needs VIDEO; Snapchat takes pictures or video (video must be 9:16, at least 3 s). Ages, gender and country are shared; the Meta part keeps whatever its plan says.",
+    description: "Use this ONLY when the person wants the SAME campaign on TWO or THREE of Meta, TikTok, Snapchat. For ONE platform use that platform's own tool (plan_campaign + launch_plan for Meta, launch_tiktok_campaign, launch_snapchat_campaign). Nothing is created and no money is spent here: every platform is checked, and ONE combined plan is saved. Then call launch_plan with the returned plan_id: the person gets ONE combined Launch card (and a WhatsApp message with Launch / Cancel buttons) and a single tap launches every platform together. If Meta is included, first make the Meta plan with plan_campaign (it gives plan_id) and pass it here as meta_plan_id. Budgets are per platform, each in its own ad account's currency (list_tiktok_accounts / list_snapchat_accounts); never convert. TikTok needs VIDEO; Snapchat takes pictures or video (video must be 9:16, at least 3 s). Ages, gender and country are shared; the Meta part keeps whatever its plan says. ALWAYS ask the person which ad account each platform should use (and which pixel for sales or leads); if you leave it out and they have several, the tool answers with the choices and creates nothing.",
     inputSchema: OBJ({
       platforms: { type: "array", items: { type: "string", enum: ["meta", "tiktok", "snapchat"] }, description: "Two or three of: meta, tiktok, snapchat." },
       name: str("Campaign name, up to 100 characters."),
@@ -76,6 +82,14 @@ const TOOLS = [
         if (!mp || mp.status !== "draft") problems.push("Meta: the Meta plan was not found or is no longer a draft. Make it with plan_campaign first and pass its plan_id as meta_plan_id.");
         else metaPlan = mp;
       }
+      // Which ad account for each platform: ask when there is more than one, never pick a default silently.
+      const ask = [];
+      for (const [plat, given] of [["tiktok", a?.tiktok_ad_account_id], ["snapchat", a?.snapchat_ad_account_id]]) {
+        if (!want.includes(plat) || given) continue;
+        const list = await accountChoices(plat, c.companyId);
+        if (list.length > 1) ask.push({ platform: plat, ad_accounts: list });
+      }
+      if (ask.length) return { launched: false, needs_info: true, question: "Which ad account should each platform use? Ask the person, then call this tool again with tiktok_ad_account_id and/or snapchat_ad_account_id (and pixel_id for TikTok sales or leads). Meta uses the ad account of its plan.", choices: ask, note: "Nothing was created." };
       const extras = {}, lines = [], cards = {};
       if (want.includes("tiktok")) {
         const budget = Number(a?.budgets?.tiktok);
