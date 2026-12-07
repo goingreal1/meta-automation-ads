@@ -5,6 +5,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const admin = withR2(createClient(SUPABASE_URL, SERVICE_KEY));
 const SITE = "https://dash.revoracrm.app";
+const ORDER_SITE = "https://dash.revoracrm.online"; // customer-facing order form links stay on the .online address
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
@@ -1465,7 +1466,7 @@ const TOOLS = [
       return {
         product: hit.product_name,
         active: hit.is_active !== false,
-        order_form_link: `${SITE}/order.html?product=${hit.id}${code}`,
+        order_form_link: `${ORDER_SITE}/order.html?product=${hit.id}${code}`,
         saved_custom_form_link: hit.order_form_url || null,
         note: hit.is_active === false ? "This product is switched off, so customers may not be able to order it." : "Share this link. Orders arrive in Revora and the AI confirmation call follows."
       };
