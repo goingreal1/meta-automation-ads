@@ -32,6 +32,7 @@
     if (M.afterDraw) M.afterDraw();
   };
   const redrawMain = () => { const m = $("#mpbMain"); if (m) { const y = m.scrollTop; m.innerHTML = M.steps[M.D.step].html(); m.scrollTop = y; } M.drawSide(); if (M.afterDraw) M.afterDraw(); };
+  M.redraw = redrawMain;
   let saveT = null;
   const touch = () => { if (M.D.error) { M.D.error = ""; const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); } M.drawSide(); if (M.live) M.live(); clearTimeout(saveT); saveT = setTimeout(() => { M.saveDraft(); const s = $(".ttb-saved"); if (s) s.textContent = "Draft saved"; }, 500); };
   M.go = function (i) { const D = M.D; D.step = Math.max(0, Math.min(M.STEPS.length - 1, i)); D.seen = Math.max(D.seen, D.step); D.error = ""; M.draw(); M.saveDraft(); };
