@@ -211,7 +211,7 @@
             bvToast("Facebook disconnected."); await loadConnection(); return;
           }
         }
-        if (act === "connect") { busy("Opening…"); const { url } = await window.bvPlatformCall(route + "start"); location.href = url; return; }
+        if (act === "connect") { busy("Opening…"); const { url } = await window.bvPlatformCall(route + "start"); (window.top || window).location.href = url; return; }
         if (act === "refresh") { busy("Refreshing…"); for (const c of pc[k]) await window.bvPlatformCall(route + "refresh", { connection_id: c.id }); bvToast(PLAT[k] + " ad accounts updated."); await reloadPlat(); return; }
         if (act === "disconnect") {
           if (!confirm(`Disconnect ${PLAT[k]} from Revora${pc[k].length > 1 ? " (" + pc[k].length + " logins)" : ""}? Ads already running on ${PLAT[k]} keep running.`)) return;
