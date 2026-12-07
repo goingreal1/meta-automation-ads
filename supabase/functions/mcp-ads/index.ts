@@ -648,6 +648,8 @@ FUNDING AND MONEY: people ask in many ways (send, transfer, pay, fund, top up, "
 
 SNAPCHAT: Revora can also run ads on Snapchat. Call list_snapchat_accounts first (is a login connected, which ad account, profile and pixel are the defaults, and whether billing is set up) and list_snapchat_campaigns to see what was created. LAUNCHING ON SNAPCHAT: gather what the person has not told you (what to promote, the website link, the daily budget IN THE AD ACCOUNT'S CURRENCY (shown by list_snapchat_accounts, usually USD), goal (traffic, sales or leads), which pictures or videos from list_creatives, a headline of up to 34 characters for each, countries and ages, and whether to start NOW or SCHEDULE it). Then call launch_snapchat_campaign with person_approved false: it checks every picture and returns an approval card without creating or spending anything. Show card_markdown exactly, end with 'Reply YES and I will launch this now', and only on a clear yes call it again with the same arguments and person_approved true. To schedule, pass start_time as ISO 8601 with the Lagos offset (Nigeria is UTC+1), at least 15 minutes ahead and within 6 months, say the date and time back in plain words, and afterwards say it is SCHEDULED, not live. It is created ACTIVE (not paused) unless the person asks for a draft (paused true); never set both paused and start_time. After launch, Snapchat reviews the ads first: say 'created, Snapchat is reviewing it', not 'live'. Use get_snapchat_results to report how Snapchat campaigns are doing.
 
+TIKTOK: Revora can also run ads on TikTok (each ad is a video). Call list_tiktok_accounts first (is a login connected, which ad account, TikTok account and pixel are the defaults). LAUNCHING ON TIKTOK: gather what the person has not told you (what to promote, the website link, the daily budget IN THE AD ACCOUNT'S CURRENCY, goal: traffic, sales, leads, video views or reach, which VIDEOS from list_creatives, the ad text up to 100 characters, countries and ages). Then call launch_tiktok_campaign with person_approved false: it checks everything and returns an approval card without creating or spending anything. Show card_markdown exactly, end with 'Reply YES and I will create this now', and only on a clear yes call it again with the same arguments and person_approved true. By default pass paused true so it is created SWITCHED OFF and spends nothing until the person switches it on; only create it live if they clearly ask. After a launch say 'created on TikTok', never 'live' until TikTok has reviewed the ads.
+
 SAFETY: never say anything is live until a launch tool confirms it. Money moves only through transfer_money and decide_fund_request (approve) after the PIN; never any other way. If a tool returns needs_info, ask the person that question instead of guessing.`;
 const SETUP_NEEDED = `This Revora login has not finished setting up yet. Tell the person to open ${SITE}/setup-company.html and choose Personal or Company (it takes a minute), then come back and ask again.`;
 const TOOLS = [
@@ -787,6 +789,97 @@ const TOOLS = [
         campaign_id: j.id,
         snapchat_ids: j.ids,
         next: j.status === "scheduled" ? "It is SCHEDULED on Snapchat: it spends nothing until the start time. Say so, with the date and time. Never say it is live." : j.status === "active" ? "It is created and ACTIVE on Snapchat. Snapchat reviews every new ad first (usually under a day), then it starts delivering. Say that, not that it is already running. Results appear in get_snapchat_results once it delivers." : "It is created on Snapchat but switched OFF: it spends nothing until the person turns it on in Snapchat Ads Manager."
+      };
+    }
+  },
+  {
+    name: "list_tiktok_accounts",
+    title: "List TikTok ad accounts",
+    description: "The person's connected TikTok logins: each ad account (status, currency, pixels), the TikTok accounts ads can run as, and the defaults Revora uses. Call this before launching on TikTok. If nothing is connected, tell the person to open Revora, Settings, Ad accounts, TikTok, and press Connect TikTok.",
+    inputSchema: OBJ({}),
+    annotations: { readOnlyHint: true },
+    run: async (a, c)=>{
+      if (!["owner", "admin", "buyer"].includes(c.role)) return { error: "Your role cannot use ad platforms." };
+      const { data } = await admin.from("platform_connections").select("id, external_user_name, status, ad_accounts, profiles, default_ad_account_id, default_profile_id, default_pixel_id").eq("company_id", c.companyId).eq("platform", "tiktok").eq("status", "active");
+      if (!data?.length) return { connected: false, next: "No TikTok login is connected. The person opens Revora, Settings, Ad accounts, TikTok, and presses Connect TikTok." };
+      return {
+        connected: true,
+        logins: data.map((x)=>({
+          tiktok_user: x.external_user_name,
+          default_ad_account_id: x.default_ad_account_id, default_tiktok_account_id: x.default_profile_id, default_pixel_id: x.default_pixel_id,
+          ad_accounts: (x.ad_accounts ?? []).map((ac)=>({ id: ac.id, name: ac.name, currency: ac.currency, status: ac.status, pixels: (ac.pixels ?? []).map((px)=>({ id: px.id, name: px.name, recent_activity: px.active })), tiktok_account_ids: (x.profiles ?? []).filter((pr)=>String(pr.org_id) === String(ac.id)).map((pr)=>pr.id) })),
+          tiktok_accounts: (x.profiles ?? []).map((pr)=>({ id: pr.id, name: pr.name, username: pr.username }))
+        })),
+        notes: [
+          "Every TikTok ad is a video, and runs as a TikTok account (identity). Sales and Leads goals need a TikTok pixel on the ad account.",
+          "TikTok card accounts normally show a zero balance: that does not stop ads."
+        ]
+      };
+    }
+  },
+  {
+    name: "launch_tiktok_campaign",
+    title: "CREATE a TikTok campaign (can spend money)",
+    description: "Creates a campaign on TikTok: one campaign, one ad group (budget, location, ages) and one ad per video. TWO STEPS. Step 1: call with person_approved false (or left out): NOTHING is created and no money is spent; you get an approval_card. Show card_markdown exactly as given, then ask 'Reply YES and I will create this now.' Step 2: after the person's clear yes, call again with the SAME arguments and person_approved true. Pass paused true (the default for this tool) so it is created switched off and spends nothing until the person switches it on in Ads Manager; pass paused false only if they clearly ask for it live. Never say it is live: say 'created on TikTok'. If a step fails nothing is left behind.",
+    inputSchema: OBJ({
+      name: str("Campaign name, up to 100 characters."),
+      goal: { type: "string", enum: ["traffic", "sales", "leads", "video", "reach"], description: "traffic = website visits. sales and leads need a TikTok pixel. video = video views. reach = reach." },
+      daily_budget: { type: "number", description: "Daily budget in the ad account's own currency (see list_tiktok_accounts)." },
+      url: str("Where people land after tapping the ad. Must start with https://. Not needed for video or reach goals."),
+      ads: {
+        type: "array",
+        description: "One entry per ad (up to 20). Each: video_url (https link to a VIDEO, from list_creatives), text (ad text, up to 100 characters), name (optional), cta (optional button).",
+        items: {
+          type: "object",
+          properties: {
+            video_url: str("https link to the video"),
+            text: str("Ad text, up to 100 characters"),
+            name: str("Optional ad name"),
+            cta: { type: "string", enum: ["SHOP_NOW", "LEARN_MORE", "ORDER_NOW", "SIGN_UP", "BOOK_NOW", "CONTACT_US", "GET_QUOTE", "WATCH_NOW"] }
+          },
+          required: ["video_url", "text"],
+          additionalProperties: false
+        }
+      },
+      event: { type: "string", enum: ["purchase", "checkout", "cart", "form"], description: "Pixel event to optimise for (sales and leads). Default purchase for sales, form for leads." },
+      country: str("Two-letter country code, for example NG. Default NG."),
+      ages: { type: "array", items: { type: "string", enum: ["AGE_18_24", "AGE_25_34", "AGE_35_44", "AGE_45_54", "AGE_55_100"] }, description: "Age groups. Leave out for all adults." },
+      gender: { type: "string", enum: ["MALE", "FEMALE"], description: "Leave out for everyone." },
+      paused: { type: "boolean", description: "Default true: created switched off. False only if the person clearly asks to start it live." },
+      ad_account_id: str("TikTok ad account id from list_tiktok_accounts. Optional: the default one is used."),
+      tiktok_account_id: str("The TikTok account the ad runs as (from list_tiktok_accounts). Optional: the default one is used."),
+      pixel_id: str("TikTok pixel id. Optional: the default one is used."),
+      person_approved: { type: "boolean", description: "True only once the person has clearly said yes to the approval card from step 1." }
+    }, ["name", "goal", "daily_budget", "ads"]),
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    write: true,
+    heavy: true,
+    run: async (a, c)=>{
+      if (!["owner", "admin", "buyer"].includes(c.role)) return { error: "Your role cannot use ad platforms." };
+      const approved = a?.person_approved === true;
+      const body = {
+        name: a?.name, goal: a?.goal, budget_level: "campaign", budget: a?.daily_budget, paused: a?.paused !== false, ad_account_id: a?.ad_account_id, dry_run: !approved,
+        groups: [{ name: "Ad group 1", event: a?.event, pixel_id: a?.pixel_id, country: a?.country ?? "NG", ages: a?.ages, gender: a?.gender ? `GENDER_${a.gender}` : undefined,
+          ads: (a?.ads ?? []).map((x, i)=>({ name: x.name ?? `Ad ${i + 1}`, video_url: x.video_url, text: x.text, cta: x.cta, url: a?.url, identity_id: a?.tiktok_account_id })) }]
+      };
+      const r = await snapCall("/tiktok/launch", body, c);
+      if (!r.ok) return { launched: false, error: r.j?.error ?? `TikTok service error (${r.status}).`, note: "Nothing was launched, or what was started was removed again. Tell the person plainly what is wrong and how to fix it." };
+      if (!approved) {
+        const k = r.j.card;
+        if (r.j.dry_run !== true || !k) return { launched: false, error: "The TikTok service did not return an approval card. Nothing was created. Try again in a moment." };
+        const rows = [
+          ["Platform", "TikTok"], ["Campaign", k.name], ["Goal", k.goal_label], ["Ad account", `${k.ad_account} (${k.currency})`],
+          ["Daily budget", `${money(k.daily_budget, k.currency)} (${k.budget_note})`], ["Status after creating", k.will_be],
+          ["Who sees it", `${k.countries.join(", ")} · ages ${k.ages} · ${k.gender}`], ["Runs as", k.tiktok_account], ...(k.pixel ? [["Pixel", `${k.pixel}${k.event ? " · " + k.event : ""}`]] : []),
+          ["Ads", k.ad_groups.flatMap((g)=>g.ads).map((x, i)=>`${i + 1}. "${x.text}" (${x.button})`).join("; ")], ...(k.ad_groups[0]?.ads[0]?.link ? [["Link", k.ad_groups[0].ads[0].link]] : [])
+        ];
+        const card_markdown = "| | |\n|---|---|\n" + rows.map(([x, y])=>`| ${x} | ${String(y).replace(/\|/g, "/")} |`).join("\n");
+        return { launched: false, needs_approval: true, approval_card: k, card_markdown, next: `NOTHING has been created and no money is spent. Show card_markdown exactly as given. Say in one line that it will be ${k.will_be}. End with: Reply YES and I will create this now.` };
+      }
+      const j = r.j;
+      return {
+        launched: true, status: j.status, campaign_id: j.campaign_id, tiktok_ids: j.adgroups,
+        next: j.status === "off" ? "It is CREATED on TikTok but SWITCHED OFF: it spends nothing. Tell the person to switch it on in Ads Manager when they are ready. Never say it is live." : "It is created on TikTok and set to run. TikTok reviews every new ad first (usually under a day), then it starts delivering. Say that, not that it is already running."
       };
     }
   },
