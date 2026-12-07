@@ -130,47 +130,6 @@ Parameters:
     Type: String
     Default: ""
     Description: "Same as the Supabase secret RESEND_FROM_EMAIL (mcp-housing)."
-  WhatsappAccessToken:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: "Same as the Supabase secret WHATSAPP_ACCESS_TOKEN (handle-whatsapp-reply)."
-  WhatsappPhoneNumberId:
-    Type: String
-    Default: ""
-    Description: "Same as the Supabase secret WHATSAPP_PHONE_NUMBER_ID."
-  BeolivWhatsappAccessToken:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: "Same as the Supabase secret BEOLIV_WHATSAPP_ACCESS_TOKEN (launch-wa, handle-whatsapp-reply)."
-  BeolivWhatsappPhoneNumberId:
-    Type: String
-    Default: ""
-    Description: "Same as the Supabase secret BEOLIV_WHATSAPP_PHONE_NUMBER_ID."
-  MetaAppSecret:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: "Same as the Supabase secret META_APP_SECRET (checks the signature of WhatsApp messages Meta sends)."
-  WebhookVerifyToken:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: "Same as the Supabase secret WEBHOOK_VERIFY_TOKEN (Meta's webhook set-up handshake)."
-  WhatsappTplLaunchApproval:
-    Type: String
-    Default: ""
-    Description: "Same as the Supabase secret WHATSAPP_TPL_LAUNCH_APPROVAL. Empty = the code's own default."
-  WhatsappTplLaunchApprovalV2:
-    Type: String
-    Default: ""
-    Description: "Same as the Supabase secret WHATSAPP_TPL_LAUNCH_APPROVAL_V2. Empty = the code's own default."
-  CloudflareApiToken:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: "Same as the Supabase secret CLOUDFLARE_API_TOKEN (ai-chat clears the site cache)."
   McpReservedConcurrency:
     Type: Number
     Default: -1
@@ -974,7 +933,6 @@ Resources:
           META_ACCESS_TOKEN: !Ref McpMetaAccessToken
           OPENAI_API_KEY: !Ref McpOpenAiKey
           PAYSTACK_SECRET_KEY: !Ref McpPaystackKey
-          CLOUDFLARE_API_TOKEN: !Ref CloudflareApiToken
           R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
           R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
           R2_ACCOUNT_ID: !Ref McpR2AccountId
@@ -1032,12 +990,6 @@ Resources:
           SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
           SUPABASE_ANON_KEY: !Ref McpAnonKey
           META_ACCESS_TOKEN: !Ref McpMetaAccessToken
-          META_APP_SECRET: !Ref MetaAppSecret
-          WEBHOOK_VERIFY_TOKEN: !Ref WebhookVerifyToken
-          WHATSAPP_ACCESS_TOKEN: !Ref WhatsappAccessToken
-          WHATSAPP_PHONE_NUMBER_ID: !Ref WhatsappPhoneNumberId
-          BEOLIV_WHATSAPP_ACCESS_TOKEN: !Ref BeolivWhatsappAccessToken
-          BEOLIV_WHATSAPP_PHONE_NUMBER_ID: !Ref BeolivWhatsappPhoneNumberId
           R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
           R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
           R2_ACCOUNT_ID: !Ref McpR2AccountId
@@ -1094,10 +1046,6 @@ Resources:
           SUPABASE_URL: !Ref SupabaseUrl
           SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
           SUPABASE_ANON_KEY: !Ref McpAnonKey
-          BEOLIV_WHATSAPP_ACCESS_TOKEN: !Ref BeolivWhatsappAccessToken
-          BEOLIV_WHATSAPP_PHONE_NUMBER_ID: !Ref BeolivWhatsappPhoneNumberId
-          WHATSAPP_TPL_LAUNCH_APPROVAL: !Ref WhatsappTplLaunchApproval
-          WHATSAPP_TPL_LAUNCH_APPROVAL_V2: !Ref WhatsappTplLaunchApprovalV2
 
   LaunchWaUrl:
     Type: AWS::Lambda::Url

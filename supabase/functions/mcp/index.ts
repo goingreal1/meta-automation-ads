@@ -730,7 +730,9 @@ const GROUPS = [
   "mcp-housing"
 ];
 // Deliberately NOT listed: PAYSTACK_SECRET_KEY, RESEND_API_KEY, RESEND_FROM_EMAIL (they can move money or send email as Revora). Those are set on the AWS side by hand (GitHub secrets).
-const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL"];
+const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL",
+  // used by ai-chat, handle-whatsapp-reply and launch-wa when they run on AWS (they read them from here at start-up, like the groups above)
+  "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "BEOLIV_WHATSAPP_ACCESS_TOKEN", "BEOLIV_WHATSAPP_PHONE_NUMBER_ID", "META_APP_SECRET", "WEBHOOK_VERIFY_TOKEN", "WHATSAPP_TPL_LAUNCH_APPROVAL", "WHATSAPP_TPL_LAUNCH_APPROVAL_V2", "CLOUDFLARE_API_TOKEN"];
 const known = new Map();
 // A group can run on AWS instead of Supabase. The addresses are JSON like {"mcp-housing":"https://....lambda-url.af-south-1.on.aws/"},
 // read from the app_secrets row "mcp_group_urls" (changeable with one SQL statement, no redeploy; remembered for 20 seconds) or, if the row

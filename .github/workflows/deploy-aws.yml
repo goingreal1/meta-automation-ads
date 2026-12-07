@@ -58,11 +58,6 @@ jobs:
           MCP_OPENAI_API_KEY: ${{ secrets.MCP_OPENAI_API_KEY }}
           MCP_PAYSTACK_SECRET_KEY: ${{ secrets.MCP_PAYSTACK_SECRET_KEY }}
           MCP_RESEND_API_KEY: ${{ secrets.MCP_RESEND_API_KEY }}
-          WHATSAPP_ACCESS_TOKEN: ${{ secrets.WHATSAPP_ACCESS_TOKEN }}
-          BEOLIV_WHATSAPP_ACCESS_TOKEN: ${{ secrets.BEOLIV_WHATSAPP_ACCESS_TOKEN }}
-          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
-          WEBHOOK_VERIFY_TOKEN: ${{ secrets.WEBHOOK_VERIFY_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           aws cloudformation deploy \
             --template-file packaged.yaml \
@@ -93,15 +88,6 @@ jobs:
               "McpTransferMax=${{ vars.MCP_TRANSFER_MAX }}" \
               "McpTransferDayMax=${{ vars.MCP_TRANSFER_DAY_MAX }}" \
               "McpResendFrom=${{ vars.MCP_RESEND_FROM }}" \
-              "WhatsappAccessToken=$WHATSAPP_ACCESS_TOKEN" \
-              "WhatsappPhoneNumberId=${{ vars.WHATSAPP_PHONE_NUMBER_ID }}" \
-              "BeolivWhatsappAccessToken=$BEOLIV_WHATSAPP_ACCESS_TOKEN" \
-              "BeolivWhatsappPhoneNumberId=${{ vars.BEOLIV_WHATSAPP_PHONE_NUMBER_ID }}" \
-              "MetaAppSecret=$META_APP_SECRET" \
-              "WebhookVerifyToken=$WEBHOOK_VERIFY_TOKEN" \
-              "WhatsappTplLaunchApproval=${{ vars.WHATSAPP_TPL_LAUNCH_APPROVAL }}" \
-              "WhatsappTplLaunchApprovalV2=${{ vars.WHATSAPP_TPL_LAUNCH_APPROVAL_V2 }}" \
-              "CloudflareApiToken=$CLOUDFLARE_API_TOKEN" \
               "McpReservedConcurrency=${{ vars.MCP_RESERVED_CONCURRENCY || '-1' }}" \
               "AdsReservedConcurrency=${{ vars.ADS_RESERVED_CONCURRENCY || '-1' }}" \
               "ScreenshotReservedConcurrency=${{ vars.SCREENSHOT_RESERVED_CONCURRENCY || '-1' }}" \
