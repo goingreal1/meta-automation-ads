@@ -80,6 +80,7 @@
       let txt;
       if (!r) { txt = `<span class="mp-mut">Checking…</span>`; wait = true; }
       else if (r.ok && r.lower != null) { txt = `<b>${range(r)} ${UNIT[k]}</b>`; lo += r.lower; hi += r.upper != null ? r.upper : r.lower; n++; }
+      else if (r.ok && r.level != null) { txt = `<b>Size level ${esc(r.level)}</b> <span class="mp-mut">(${name} gives a size level, not a head count)</span>`; }
       else if (r.ok && r.rating) { txt = `<b>${esc(r.rating)}</b> <span class="mp-mut">(${name} gives a size rating, not a number)</span>`; }
       else txt = `<span class="mp-mut">Not available right now.</span>`;
       rows += `<div class="mp-rr">${M.logo(k, 18)} <span>${name}</span> ${txt}</div>`;

@@ -110,8 +110,10 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
           try {
             const j = await ttCall(method, path, token, method === "GET" ? { query: params } : { body: params });
             const n = numbers(j);
-            if (n && n.lo != null) return { ok: true, lower: n.lo, upper: n.hi, via: "tiktok", path };
-            if (n && n.one != null) return { ok: true, lower: n.one, upper: n.one, via: "tiktok", path };
+            // TikTok's estimate is a size level, not a head count: a small whole number is that level, so it is never shown as people
+            if (n && n.lo != null && n.hi >= 1000) return { ok: true, lower: n.lo, upper: n.hi, via: "tiktok", path };
+            if (n && n.one != null && n.one >= 1000) return { ok: true, lower: n.one, upper: n.one, via: "tiktok", path };
+            if (n && (n.one != null || n.lo != null)) return { ok: true, level: n.one != null ? n.one : n.lo, raw: JSON.stringify(j).slice(0, 300), via: "tiktok", path };
             const r = rating(j);
             if (r) return { ok: true, rating: r.replace(/_/g, " ").toLowerCase(), via: "tiktok", path };
             tries.push(method + " " + path + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
