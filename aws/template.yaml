@@ -851,6 +851,57 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  McpRouterLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-router
+      RetentionInDays: 14
+
+  McpRouterFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpRouterLogs
+    Properties:
+      FunctionName: revora-mcp-router
+      Description: "The MCP router (same code as the Supabase function mcp): the address every AI app talks to, the Launch card and the PIN forms. Switched off until the Vercel /mcp rewrite points at it; the Supabase copy keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpRouterLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+
+  McpRouterUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpRouterFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpRouterUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpRouterFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpRouterInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpRouterFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -885,3 +936,6 @@ Outputs:
   McpMultiFunctionUrl:
     Value: !GetAtt McpMultiUrl.FunctionUrl
     Description: Goes into MCP_GROUP_URLS (or the app_secrets row mcp_group_urls) as "mcp-multi". Until then the mcp router runs the same code itself.
+  McpRouterFunctionUrl:
+    Value: !GetAtt McpRouterUrl.FunctionUrl
+    Description: The MCP router on AWS. To switch over, point the Vercel /mcp rewrites (vercel.json) at this address plus /mcp/_site. Undo by pointing them back at Supabase.
