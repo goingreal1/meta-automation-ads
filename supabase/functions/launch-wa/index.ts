@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch.ts";
+import { callFn } from "../_shared/endpoints.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // launch-wa: WhatsApp approval for ad launches that an AI assistant prepared through the Revora MCP.
 //   event "prepare"  { approval_id }      called by a DB trigger when launch_plan creates a launch approval:
@@ -512,7 +513,8 @@ async function reply(payload, from) {
     const multiOnly = pl?.plan?.multi_only === true;
     const hasExtras = Object.keys(pl?.plan?.extras ?? {}).length > 0;
     const [j, xr]: [any, any[]] = await Promise.all([
-      multiOnly ? Promise.resolve({}) : fetch(`${SUPABASE_URL}/functions/v1/ai-chat`, {
+      // ai-chat on AWS when app_secrets ai_chat_url is set, otherwise on Supabase. One call, one place: a launch is never repeated on the other side.
+      multiOnly ? Promise.resolve({}) : callFn("ai-chat", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${vj.access_token}`,

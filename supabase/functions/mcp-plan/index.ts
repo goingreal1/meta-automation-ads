@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { callFn } from "../_shared/endpoints.ts";
 // Revora MCP tool group: PLAN BUILDER + AD READER/EDITOR.
 //
 // 1. ADS PER AD SET (overrides of plan_campaign and update_plan from mcp-ads): an ad set can run its OWN ads.
@@ -213,14 +214,15 @@ function noteDuplicates(out, n) {
 }
 // ── calls into mcp-ads ──
 async function adsGroup(payload) {
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/mcp-ads`, {
+  // mcp-ads on AWS when it is registered there (app_secrets mcp_group_urls), otherwise on Supabase
+  const r = await callFn("mcp-ads", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-internal-key": SERVICE_KEY
     },
     body: JSON.stringify(payload)
-  });
+  }, { fallback: true });
   const t = await r.text();
   try {
     return JSON.parse(t);
