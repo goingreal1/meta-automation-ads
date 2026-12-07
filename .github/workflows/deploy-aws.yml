@@ -4,7 +4,7 @@ name: Deploy AWS Lambdas (screenshot + transcode + ads + mcp)
 on:
   push:
     branches: [main]
-    paths: ["aws/**", "supabase/functions/mcp-*/**", "supabase/functions/_shared/**", ".github/workflows/deploy-aws.yml"]
+    paths: ["aws/**", "supabase/functions/mcp-*/**", "supabase/functions/mcp/**", "supabase/functions/ai-chat/**", "supabase/functions/handle-whatsapp-reply/**", "supabase/functions/launch-wa/**", "supabase/functions/_shared/**", ".github/workflows/deploy-aws.yml"]
   workflow_dispatch:
 
 permissions:

@@ -16,7 +16,7 @@ done
 # Which groups ship is the GROUPS list below. Adding one here only uploads its code; nothing sends it traffic until the
 # `mcp` router is given its address (MCP_GROUP_URLS), so a group can be built and deployed while it stays switched off.
 DENO_VERSION=2.1.4   # the version Supabase's edge runtime reports, so behaviour matches
-GROUPS_TO_SHIP="mcp-ads mcp-plan mcp-social mcp-studio mcp-code mcp-money mcp-housing"
+GROUPS_TO_SHIP="mcp-ads mcp-plan mcp-social mcp-studio mcp-code mcp-money mcp-housing mcp-multi mcp ai-chat handle-whatsapp-reply launch-wa"   # "mcp" is the router every AI app talks to; the last three are the chat/approve-plan brain and the WhatsApp functions
 rm -rf mcp-build; mkdir -p mcp-build/app
 cp mcp/bootstrap mcp/runtime.ts mcp-build/
 cp mcp/deno.json mcp/edge-runtime-stub.ts mcp-build/app/
