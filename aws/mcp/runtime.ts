@@ -28,7 +28,7 @@ function apply(env: Record<string, unknown>) { for (const [k, v] of Object.entri
 try {
   let loaded = false;
   try {
-    const { SecretsManagerClient, GetSecretValueCommand, PutSecretValueCommand } = await import("npm:@aws-sdk/client-secrets-manager@3.700.0");
+    const { SecretsManagerClient, GetSecretValueCommand, PutSecretValueCommand } = await import("npm:@aws-sdk/client-secrets-manager@3.709.0");
     const sm = new SecretsManagerClient({});
     let stored: Record<string, string> = {};
     try { stored = JSON.parse((await sm.send(new GetSecretValueCommand({ SecretId: SECRET_ID }))).SecretString ?? "{}"); }
