@@ -124,10 +124,10 @@
     if (isVideo) {
       const v = await videoShape(src);
       if (!v || Math.abs(v.w / v.h - 9 / 16) > 0.03 || v.d < 3) throw new Error(`"${ad.name || "A video"}" must be a tall 9:16 video of at least 3 seconds for Snapchat. Use a picture, or a video shot tall.`);
-      return ad.file ? window.rvUpload(supabaseClient, "snap-fit", ad.file) : src;
+      return ad.file ? window.rvUpload(supabaseClient, "ad-fit", ad.file) : src;
     }
     const blob = ad.file || (await (await fetch(src)).blob());
-    return window.rvUpload(supabaseClient, "snap-fit", await fitTall(blob, ad.file?.name || ad.reuse?.file_name));
+    return window.rvUpload(supabaseClient, "ad-fit", await fitTall(blob, ad.file?.name || ad.reuse?.file_name));
   }
   window.bvSnapLaunch = async function (scheduledIso) {
     const a = curAccount(), sn = CB.snap;
