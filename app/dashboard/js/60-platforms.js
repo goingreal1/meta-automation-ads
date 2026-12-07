@@ -64,7 +64,7 @@
     host.innerHTML = card(conns);
     host.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
-      try { const { url } = await call("snap/start"); location.href = url; }
+      try { const { url } = await call("snap/start"); (window.top || window).location.href = url; }
       catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect Snapchat"; }
     });
     host.querySelectorAll('[data-snap="refresh"]').forEach((b) => b.addEventListener("click", async () => {
@@ -104,7 +104,7 @@
         ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
     root.querySelector('[data-snap="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening Snapchat…";
-      try { const { url } = await call("snap/start"); location.href = url; }
+      try { const { url } = await call("snap/start"); (window.top || window).location.href = url; }
       catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect Snapchat"; }
     });
     root.querySelectorAll('[data-snap="refresh"]').forEach((b) => b.addEventListener("click", async () => {
@@ -154,7 +154,7 @@
     host.innerHTML = ttCard(await loadTT());
     host.querySelector('[data-tt="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening TikTok…";
-      try { const { url } = await call("tiktok/start"); location.href = url; }
+      try { const { url } = await call("tiktok/start"); (window.top || window).location.href = url; }
       catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect TikTok"; }
     });
     host.querySelectorAll('[data-tt="refresh"]').forEach((b) => b.addEventListener("click", async () => {
@@ -254,7 +254,7 @@
         ${ready ? "" : '<p class="adx-help">Not switched on yet.</p>'}</div>`;
     root.querySelector('[data-tt="connect"]')?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Opening TikTok…";
-      try { const { url } = await call("tiktok/start"); location.href = url; }
+      try { const { url } = await call("tiktok/start"); (window.top || window).location.href = url; }
       catch (err) { toast(err.message, "err"); b.disabled = false; b.textContent = "Connect TikTok"; }
     });
     root.querySelectorAll('[data-tt="refresh"]').forEach((b) => b.addEventListener("click", async () => {

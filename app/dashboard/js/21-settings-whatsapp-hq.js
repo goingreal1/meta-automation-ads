@@ -507,7 +507,7 @@ async function bvRenderFbConnect() {
   document.getElementById("fbBuyerSel")?.addEventListener("change", e => { window.bvFbBuyer = e.target.value; bvRenderFbConnect(); });
 }
 function bvFbStart(buyerId) {
-  location.href = `${SUPA_URL}/functions/v1/meta-oauth-start?media_buyer_id=${encodeURIComponent(buyerId)}&access_token=${encodeURIComponent(sessionData.access_token)}`;
+  (window.top || window).location.href = `${SUPA_URL}/functions/v1/meta-oauth-start?media_buyer_id=${encodeURIComponent(buyerId)}&access_token=${encodeURIComponent(sessionData.access_token)}`;
 }
 async function bvFbAddAccount(btn, connId, buyerId, actId, name) {
   btn.disabled = true; btn.textContent = "Adding…";
