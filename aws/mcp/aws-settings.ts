@@ -47,9 +47,10 @@ export async function readSettings(id: string): Promise<Record<string, string>> 
 /** Save the settings; creates the secret the first time. */
 export async function saveSettings(id: string, settings: Record<string, string>): Promise<void> {
   const value = JSON.stringify(settings);
-  let r = await call("PutSecretValue", { SecretId: id, SecretString: value });
+  // AWS requires a ClientRequestToken on these two calls (the AWS package adds one for you; a hand-signed request must send its own).
+  let r = await call("PutSecretValue", { SecretId: id, SecretString: value, ClientRequestToken: crypto.randomUUID() });
   if (r.status !== 200 && kind(r.body) === "ResourceNotFoundException") {
-    r = await call("CreateSecret", { Name: id, SecretString: value, Description: "Settings and keys for the Revora Lambdas (one JSON object). Never printed." });
+    r = await call("CreateSecret", { Name: id, SecretString: value, ClientRequestToken: crypto.randomUUID(), Description: "Settings and keys for the Revora Lambdas (one JSON object). Never printed." });
   }
-  if (r.status !== 200) throw new Error(`save settings ${r.status} ${kind(r.body)}`);
+  if (r.status !== 200) throw new Error(`save settings ${r.status} ${kind(r.body)} ${String(r.body.message ?? r.body.Message ?? "").slice(0, 160)}`);
 }

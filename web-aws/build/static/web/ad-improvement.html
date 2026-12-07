@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Improve an existing ad · Revora</title>
+<meta name="description" content="How Revora tracks your ads, stops the ones that waste money, advises what to keep or scale, and turns paid orders into delivered sales.">
+<meta property="og:title" content="Improve an existing ad · Revora">
+<meta property="og:description" content="Track performance, stop wasted spend, scale winners and follow every order to delivery.">
+<meta name="theme-color" content="#1877F2">
+<link rel="icon" href="/images/brands/revora-logo-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c2b33;--ink2:#465a69;--line:#dee3e9;--bg:#fff;--soft:#f1f4f7;--blue:#1877F2;--blue2:#0b5fd1;--dark:#1c2b33;--r:28px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{font:17px/1.65 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;padding-bottom:76px}
+a{color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;height:56px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;text-decoration:none;letter-spacing:-.01em}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#3b8ef5,#0b3a8f);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:16px}
+.tabsrow{overflow-x:auto;scrollbar-width:none}.tabsrow::-webkit-scrollbar{display:none}
+.tabs{display:flex;gap:26px;white-space:nowrap;font-size:15px;font-weight:500;color:var(--ink2)}
+.tabs a{text-decoration:none;padding:10px 0 12px;border-bottom:3px solid transparent}
+.tabs a:hover{color:var(--ink)}.tabs a.on{color:var(--ink);font-weight:600;border-color:var(--blue)}
+.tabs a.soon{opacity:.55}
+.btn{display:inline-block;text-decoration:none;font-weight:600;font-size:16px;border-radius:999px;padding:14px 28px;border:0;cursor:pointer;font-family:inherit;transition:.15s}
+.btn.p{background:var(--blue);color:#fff}.btn.p:hover{background:var(--blue2)}
+.btn.g{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}.btn.g:hover{background:var(--soft)}
+.intro{background:var(--soft);padding:48px 0 54px}
+.intro h1{font-size:clamp(38px,8vw,64px);line-height:1.05;letter-spacing:-.03em;font-weight:600}
+.intro p{color:var(--ink2);font-size:clamp(18px,2.4vw,20px);margin:22px 0 28px;max-width:34em}
+.pic{border-radius:24px;overflow:hidden;aspect-ratio:16/10;background:linear-gradient(145deg,#cfe3fd,#8fb9f7 55%,#4f8fe8);position:relative;margin-top:30px}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lesson{padding:58px 0;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:14px;font-weight:600;color:var(--blue);letter-spacing:.02em;margin-bottom:10px}
+.lesson h2{font-size:clamp(30px,5.4vw,44px);line-height:1.1;letter-spacing:-.025em;font-weight:600}
+.lesson p{color:var(--ink2);margin-top:16px;max-width:40em}
+.chip{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);font-weight:600;font-size:clamp(11px,2.1vw,15px);line-height:1;border-radius:999px;padding:9px 14px;box-shadow:0 8px 24px rgba(20,40,60,.18);white-space:nowrap}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--blue);flex:none}
+.chip.ok i{background:#22a45d}.chip.stop i{background:#e5484d}
+.chip.blue{background:var(--blue);color:#fff}.chip.blue i{background:#fff}
+.pic.lp{margin:26px 0 4px;aspect-ratio:16/10;max-width:40em;background:var(--soft)}
+.lesson ul,.lesson ol{margin:16px 0 0 22px;color:var(--ink2);max-width:40em}.lesson li{margin:7px 0}
+.lesson li b{color:var(--ink)}
+.say{margin-top:22px;background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:16px 18px;max-width:40em}
+.say small{display:block;font-size:12.5px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.say q{display:block;font-size:17px;color:var(--ink);quotes:none;font-weight:500}
+.say button{margin-top:10px;background:none;border:0;color:var(--blue);font-weight:600;font-size:14.5px;cursor:pointer;padding:0;font-family:inherit}
+.cards{display:grid;gap:14px;margin-top:26px}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:24px}
+.card h3{font-size:21px;font-weight:600;letter-spacing:-.01em;margin-bottom:6px}
+.card p{margin-top:0;font-size:16px}
+.card .ico{font-size:28px;margin-bottom:10px;display:block}
+.tip{margin-top:22px;background:var(--dark);color:#fff;border-radius:22px;padding:20px 22px;max-width:40em}
+.tip b{display:block;font-size:15px;margin-bottom:4px}.tip span{color:#c8d3dc;font-size:16px}
+.final{text-align:center;padding:80px 0;background:var(--soft)}
+.final h2{font-size:clamp(32px,6vw,48px);letter-spacing:-.025em;font-weight:600}
+.final .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+footer{padding:28px 0 44px;color:var(--ink2);font-size:14.5px}
+footer .links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:12px}
+footer a{text-decoration:none}footer a:hover{text-decoration:underline}
+/* lesson bar */
+.bar2{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line)}
+.bar2 .in{max-width:1000px;margin:0 auto;padding:0 20px;height:64px;display:flex;align-items:center;gap:14px}
+.bar2 .t{flex:1;min-width:0;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar2 .t small{display:block;font-weight:500;font-size:12px;color:var(--ink2)}
+.bar2 button{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:18px;cursor:pointer;color:var(--ink)}
+.bar2 button:disabled{opacity:.35;cursor:default}
+.prog{position:absolute;left:0;top:-1px;height:3px;background:var(--blue);width:0;transition:width .25s}
+@media(min-width:760px){.cards.three{grid-template-columns:repeat(3,1fr)}.cards.two{grid-template-columns:repeat(2,1fr)}.lesson{padding:80px 0}}
+.rlogo{width:32px;height:32px;border-radius:9px;display:block;flex:none;object-fit:contain}
+</style>
+<script>function rmPic(i){var p=i.parentNode;p.querySelectorAll('.chip').forEach(function(c){c.remove()});i.remove();}</script>
+<script>window.REVORA_PIXEL_ID = "2286908208516633"; // paste your Meta Pixel ID to track visits and sign-up clicks</script>
+<script src="/rv/season.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap top"><a class="logo" href="/start.html"><img class="rlogo" src="/images/brands/revora-logo-64.png" alt="" width="32" height="32">Revora</a></div>
+  <div class="wrap tabsrow"><nav class="tabs" aria-label="Success Center">
+    <a href="/start.html">Revora Success Center</a>
+    <a href="/ad-creation.html">Ad creation</a>
+    <a class="on" href="/ad-improvement.html">Ad improvement</a>
+    <a href="/ad-accounts.html">Ad accounts</a>
+  </nav></div>
+</header>
+
+<main>
+<section class="intro"><div class="wrap">
+  <h1>Improve an existing ad.</h1>
+  <p>Whether you are new or experienced, there is always room to make your ads work harder. In seven short lessons you will see how Revora tracks your results, stops ads that waste money, tells you which to kill, keep or scale, and follows every paid order through to delivery, so you sell more and spend less.</p>
+  <a class="btn p" href="/login.html?mode=signup" data-cta="intro">Get started with Revora</a>
+  <div class="pic"><img src="/images/landing/imp-intro.jpg" alt="" onerror="rmPic(this)"><span class="chip blue" style="left:5%;bottom:9%"><i></i>More orders, less wasted spend</span></div>
+</div></section>
+
+<section class="lesson" id="l1" data-title="Track performance"><div class="wrap">
+  <div class="eyebrow">Lesson 1 of 7</div>
+  <h2>Track performance against your goal.</h2>
+  <p>Clicks and likes do not pay your bills. Revora puts the numbers that matter next to each other: what you spent, what each result cost, how many orders came in, and how many of them were actually <b>delivered and paid for</b>.</p>
+  <div class="pic lp"><img src="/images/landing/imp-l1.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip blue" style="left:9%;top:50%"><i></i>Real ROAS ↑</span></div>
+  <ul>
+    <li><b>Spend</b> and <b>cost per result</b> for each ad account, ad set and ad.</li>
+    <li><b>Orders</b> and their status, from pending to delivered.</li>
+    <li><b>Real ROAS:</b> the money you earned from delivered orders divided by what you spent. This is the honest number.</li>
+  </ul>
+  <div class="say"><small>Try saying</small><q>How are my ads doing today? Tell me in plain words what is working.</q><button type="button" data-copy>Copy</button></div>
+</div></section>
+
+<section class="lesson" id="l2" data-title="Pick the right metric"><div class="wrap">
+  <div class="eyebrow">Lesson 2 of 7</div>
+  <h2>Pick the metric that fits your goal.</h2>
+  <p>An ad should be judged by the result it was made for. Judging a website ad by message cost, or the other way round, leads to wrong decisions, so Revora keeps them apart.</p>
+  <div class="pic lp"><img src="/images/landing/imp-l2.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip " style="left:10%;top:26%"><i></i>Cost per message</span><span class="chip " style="left:58%;top:10%"><i></i>Cost per purchase</span></div>
+  <div class="cards two">
+    <div class="card"><span class="ico">💬</span><h3>WhatsApp ads</h3><p>Goal: get messages from buyers.<br><b>Judged on:</b> cost per message.</p></div>
+    <div class="card"><span class="ico">🛒</span><h3>Website ads</h3><p>Goal: get orders on your sales page.<br><b>Judged on:</b> cost per purchase.</p></div>
+  </div>
+</div></section>
+
+<section class="lesson" id="l3" data-title="How auto-kill works"><div class="wrap">
+  <div class="eyebrow">Lesson 3 of 7</div>
+  <h2>Let auto-kill protect your budget.</h2>
+  <p>You set your own limit once. Revora then checks your live ads every few minutes, all day, even while you sleep.</p>
+  <div class="pic lp"><img src="/images/landing/imp-l3.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip ok" style="left:4%;bottom:6%"><i></i>Ad paused automatically</span></div>
+  <ol>
+    <li><b>You set a rule</b> for each kind of ad: the most you will pay for one result, and how much it must spend, and for how many hours, before it is judged. This stops good ads being killed too early.</li>
+    <li><b>Revora checks every ad.</b> An ad is flagged if it spent that much with <b>no results at all</b>, or if each result costs <b>more than your limit</b>.</li>
+    <li><b>Your choice of action.</b> With auto-pause on, Revora pauses the ad for you and tells you why. With it off, you get a "Kill this ad?" message and approve with one tap.</li>
+    <li><b>Everything is recorded.</b> Each pause is logged with the numbers behind it, so you can see what happened and why.</li>
+  </ol>
+  <div class="say"><small>Try saying</small><q>Show my kill rules. Set my website ads to be flagged above ₦3,000 per purchase after ₦6,000 spent.</q><button type="button" data-copy>Copy</button></div>
+  <div class="tip"><b>Winners are never stopped</b><span>The rule only targets ads that cost too much or bring nothing. You decide whether to scale the good ones.</span></div>
+</div></section>
+
+<section class="lesson" id="l4" data-title="AI advice: kill, keep or scale"><div class="wrap">
+  <div class="eyebrow">Lesson 4 of 7</div>
+  <h2>Get advice on what to kill, keep or scale.</h2>
+  <p>Ask the AI to review your ads like a senior media buyer. It explains the answer in plain words, not a wall of numbers, and says what to do next. It does not change anything until you say yes.</p>
+  <div class="pic lp"><img src="/images/landing/imp-l4.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip blue" style="right:5%;top:14%"><i></i>Scale this ad ↑</span></div>
+  <div class="cards three">
+    <div class="card"><span class="ico">🛑</span><h3>Kill</h3><p>Ads that spent and brought nothing, or cost far more than your limit. Relaunch a bad ad as a fresh copy to give the idea one more chance.</p></div>
+    <div class="card"><span class="ico">👀</span><h3>Keep</h3><p>Ads that are still learning, or not spent enough to judge. Give them time.</p></div>
+    <div class="card"><span class="ico">📈</span><h3>Scale</h3><p>Ads with strong results. Raise the budget by about 20 percent at a time, or duplicate the winner so it keeps running.</p></div>
+  </div>
+  <div class="say"><small>Try saying</small><q>Which of my ads should I kill, keep or scale? Do not change anything yet.</q><button type="button" data-copy>Copy</button></div>
+</div></section>
+
+<section class="lesson" id="l5" data-title="Sell more, spend less"><div class="wrap">
+  <div class="eyebrow">Lesson 5 of 7</div>
+  <h2>How Revora helps you sell more and spend less.</h2>
+  <div class="pic lp"><img src="/images/landing/imp-l5.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip ok" style="right:5%;top:9%"><i></i>Order delivered</span></div>
+  <ul>
+    <li><b>Stop waste early.</b> Ads that bring nothing are paused by your own rule, not after a week of lost money.</li>
+    <li><b>Back the winners.</b> You see which ads bring real, delivered orders, so the extra budget goes where it works.</li>
+    <li><b>See the real return.</b> Real ROAS counts delivered and paid orders, not just clicks.</li>
+    <li><b>Never run dry.</b> Get a low-balance alert, and top up your ad account safely with a PIN-approved transfer.</li>
+    <li><b>Test one change at a time</b>, such as a new picture or a new audience, so you know what made the difference.</li>
+  </ul>
+</div></section>
+
+<section class="lesson" id="l6" data-title="From order to delivery"><div class="wrap">
+  <div class="eyebrow">Lesson 6 of 7</div>
+  <h2>Follow every order to delivery.</h2>
+  <p>An ad only pays when the goods are delivered and paid for. Revora handles the steps in between: confirming the order, getting it to a rider, and matching the payment.</p>
+  <div class="pic lp"><img src="/images/landing/imp-l6.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip ok" style="left:37%;top:10%"><i></i>Rider alerted</span></div>
+  <div class="cards three">
+    <div class="card"><span class="ico">📞</span><h3>An AI calls to confirm</h3><p>After a customer orders on your website, an AI voice agent phones them in a friendly Nigerian voice to confirm the order and the delivery address. If they confirm, the order moves to confirmed. If they want a person, or mention something medical, it is passed to your team.</p></div>
+    <div class="card"><span class="ico">🏍️</span><h3>Your rider is alerted</h3><p>Once an order is confirmed, Revora offers it to a delivery agent in the right area. The rider gets a notification on their phone and accepts or declines in their "My deliveries" screen. If no one answers in a few minutes, it goes to the next rider.</p></div>
+    <div class="card"><span class="ico">💳</span><h3>Payment marks it delivered</h3><p>The customer pays into your account number. Revora matches the transfer to the order, using the order's code in the transfer or the sender's name and exact amount, and marks the order delivered.</p></div>
+  </div>
+  <p>When the payment arrives, the customer gets a WhatsApp message and the rider is told to go ahead with delivery. Part payments and transfers that cannot be matched wait for a person to check, so nothing is marked delivered by mistake.</p>
+</div></section>
+
+<section class="lesson" id="l7" data-title="Make better decisions"><div class="wrap">
+  <div class="eyebrow">Lesson 7 of 7</div>
+  <h2>Make better decisions with every order.</h2>
+  <p>Every order you deliver teaches you something. Revora keeps the results, so your next ad starts smarter than the last one.</p>
+  <div class="pic lp"><img src="/images/landing/imp-l7.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><span class="chip ok" style="left:6%;top:12%"><i></i>Better decisions</span></div>
+  <ul>
+    <li>Compare ad sets to see which audience gives the cheapest purchases.</li>
+    <li>Re-use your best copy and pictures on new products.</li>
+    <li>Check each day's brief to see spend, orders, low balances and what needs you first.</li>
+  </ul>
+  <div class="say"><small>Try saying</small><q>Give me today's brief and tell me what needs my attention first.</q><button type="button" data-copy>Copy</button></div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Ready to get started?</h2>
+  <div class="cta"><a class="btn p" href="/login.html?mode=signup" data-cta="final">Get started with Revora</a><a class="btn g" href="/ad-creation.html">See how to create an ad</a></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <div class="links"><a href="/start.html">Revora Success Center</a><a href="/connector.html">Chat connector</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refund.html">Refunds</a><a href="mailto:hello@pipinstallsofi.com">hello@pipinstallsofi.com</a></div>
+  <div>© 2026 Revora, a product of Pip install -AI Technologies (RC 8553896), Ibadan, Nigeria. Revora is not affiliated with or endorsed by Meta.</div>
+</div></footer>
+
+<div class="bar2" id="bar"><div class="prog" id="prog"></div><div class="in">
+  <button type="button" id="prev" aria-label="Previous lesson">‹</button>
+  <div class="t" id="ttl"><small id="cnt"></small><span id="name"></span></div>
+  <button type="button" id="next" aria-label="Next lesson">›</button>
+</div></div>
+
+<script>
+(function () {
+  var secs = Array.prototype.slice.call(document.querySelectorAll(".lesson")), cur = -1;
+  var prev = document.getElementById("prev"), next = document.getElementById("next"), name = document.getElementById("name"), cnt = document.getElementById("cnt"), prog = document.getElementById("prog");
+  function show(i) {
+    cur = i;
+    if (i < 0) { name.textContent = "Introduction"; cnt.textContent = "Improve an existing ad"; prog.style.width = "0"; }
+    else { name.textContent = secs[i].getAttribute("data-title"); cnt.textContent = "Lesson " + (i + 1) + " of " + secs.length; prog.style.width = ((i + 1) / secs.length * 100) + "%"; }
+    prev.disabled = i < 0; next.disabled = i >= secs.length - 1 && false;
+  }
+  function go(i) { if (i < 0) window.scrollTo({ top: 0, behavior: "smooth" }); else if (i >= secs.length) document.querySelector(".final").scrollIntoView({ behavior: "smooth" }); else secs[i].scrollIntoView({ behavior: "smooth" }); }
+  prev.onclick = function () { go(cur - 1); };
+  next.onclick = function () { go(cur + 1); };
+  function onScroll() {
+    var y = window.innerHeight * 0.35, idx = -1;
+    secs.forEach(function (s, i) { if (s.getBoundingClientRect().top <= y) idx = i; });
+    if (idx !== cur) show(idx);
+  }
+  window.addEventListener("scroll", onScroll, { passive: true }); onScroll(); show(cur === -1 ? -1 : cur);
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.onclick = function () {
+      var t = b.parentNode.querySelector("q").textContent;
+      try { navigator.clipboard.writeText(t).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); }); } catch (e) { b.textContent = "Select and copy"; }
+    };
+  });
+  var id = window.REVORA_PIXEL_ID;
+  if (id) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', id); fbq('track', 'PageView');
+  }
+  var q = new URLSearchParams(location.search), carry = new URLSearchParams();
+  ["utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid"].forEach(function (k) { if (q.get(k)) carry.set(k, q.get(k)); });
+  document.querySelectorAll("a[data-cta]").forEach(function (a) {
+    var href = a.getAttribute("href");
+    if (carry.toString() && href.indexOf("/login.html") === 0) a.setAttribute("href", href + (href.indexOf("?") > -1 ? "&" : "?") + carry.toString());
+    a.addEventListener("click", function () { if (window.fbq) fbq("track", "Lead", { content_name: a.getAttribute("data-cta") }); });
+  });
+})();
+</script>
+<script src="/host-links.js" defer></script>
+</body>
+</html>

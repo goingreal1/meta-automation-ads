@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<title>Unsubscribe - Revora</title>
+<style>
+:root{--text:#14130f;--text2:#55524a;--border:#e7e3da;--accent:#1877F2;--bg:#f5f5f2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:30px 28px;width:100%;max-width:420px;text-align:center}
+.brand{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700;font-size:19px;margin-bottom:22px}
+.brand img{width:30px;height:30px;border-radius:8px}
+h1{font-size:21px;margin-bottom:8px;letter-spacing:-.01em}
+p{color:var(--text2);font-size:15px;line-height:1.55}
+button,a.btn{display:inline-block;margin-top:20px;background:var(--accent);color:#fff;text-decoration:none;font:600 15px inherit;border:0;padding:12px 24px;border-radius:99px;cursor:pointer}
+@media (prefers-color-scheme:dark){:root{--text:#f4f2ec;--text2:#b9b6ac;--border:#2c2b27;--bg:#0f0f0d}.card{background:#1b1b18}}
+</style>
+<script src="/rv/season.js"></script>
+</head>
+<body>
+<div class="card">
+  <div class="brand"><img src="/images/brands/revora-logo-64.png" alt="" width="30" height="30">Revora</div>
+  <div id="ask"><h1 id="t">Unsubscribe?</h1><p id="d">Stop receiving these emails from Revora.</p><button id="go">Yes, unsubscribe me</button></div>
+  <div id="ok" style="display:none"><h1>You are unsubscribed</h1><p>You will not get these emails any more. Important account emails, like login codes and receipts, will still reach you.</p><a class="btn" href="/">Back to Revora</a></div>
+  <div id="bad" style="display:none"><h1>This link is not valid</h1><p>It may be incomplete. Open the unsubscribe link from the email again.</p></div>
+</div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),t=q.get("t"),s=q.get("s")==="onboarding"?"onboarding":"holiday";
+  function $(i){return document.getElementById(i)}
+  if(!t){$("ask").style.display="none";$("bad").style.display="block";return}
+  if(s==="onboarding"){$("t").textContent="Stop getting-started emails?";$("d").textContent="We will stop sending you tips on setting up Revora."}
+  else{$("t").textContent="Stop holiday emails?";$("d").textContent="We will stop sending you holiday and special-day greetings."}
+  $("go").onclick=function(){
+    $("go").disabled=true;
+    fetch("https://oicqtpjjwmgsiluvkmpu.supabase.co/functions/v1/send-company-invite",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"unsubscribe",token:t,scope:s})})
+    .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+    .then(function(x){$("ask").style.display="none";$((x.ok&&x.j.ok)?"ok":"bad").style.display="block"})
+    .catch(function(){$("go").disabled=false;$("d").textContent="Something went wrong. Please try again."});
+  };
+})();
+</script>
+</body>
+</html>

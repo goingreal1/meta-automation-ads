@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Team · Revora</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f0f2f5">
+<script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("qh_theme")||"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}</script>
+<link rel="icon" href="/images/brands/revora-logo-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f0f2f5;--card:#fff;--ink:#1c1e21;--ink2:#65676b;--ink3:#8a8d91;--line:#e4e6eb;--hover:#f2f3f5;--brand:#1877f2;--brandbg:#e7f0ff;--ok:#1a8f4c;--okbg:#e6f6ec;--warn:#a85f00;--warnbg:#fff3dc;--bad:#d4213d;--badbg:#fdecef}
+:root[data-theme="dark"]{--bg:#0f1115;--card:#171a21;--ink:#eef0f4;--ink2:#a4acb9;--ink3:#7d8696;--line:#262b35;--hover:#1f2430;--brandbg:#1b2a44;--okbg:#12301f;--warnbg:#3a2a0d;--badbg:#3a161c;--ok:#4cc38a;--warn:#e0a13a;--bad:#ef6a7d;--brand:#4c9aff}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 24px 40px}
+a.back{color:var(--ink2);text-decoration:none;font-size:13px}
+.head{display:flex;align-items:flex-end;gap:14px;margin:6px 0 16px;flex-wrap:wrap}
+h1{font-size:24px;margin:0;letter-spacing:-.02em;line-height:1.2}.head p{margin:3px 0 0;color:var(--ink2);max-width:620px}
+.sp{flex:1}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:0 14px;height:38px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+button.pri{background:var(--brand);border-color:var(--brand);color:#fff}button:disabled{opacity:.5;cursor:default}
+button.s{height:32px;padding:0 12px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--hover);color:var(--ink2);white-space:nowrap}
+.chip.live{background:var(--okbg);color:var(--ok)}.chip.off{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}.chip.br{background:var(--brandbg);color:var(--brand)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}.live .dot{animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.3}}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow:auto}
+.tabs a{padding:10px 0;font-weight:600;color:var(--ink2);white-space:nowrap;position:relative;cursor:pointer}.tabs a.on{color:var(--brand)}.tabs a.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--brand)}
+.tabs em{font-style:normal;background:var(--warnbg);color:var(--warn);border-radius:99px;padding:0 7px;font-size:12px;margin-left:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.pane{display:none}.pane.on{display:block}
+.room{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.chat{display:flex;flex-direction:column;height:calc(100vh - 240px);min-height:540px;overflow:hidden}
+.who{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.who .t{font-weight:650;margin-right:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}.who .chip{margin-left:auto}
+.ag{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:3px 11px 3px 4px;font-size:13px;font-weight:600;color:var(--ink2);transition:.15s}
+.ag i{width:22px;height:22px;border-radius:50%;background:var(--hover);display:grid;place-items:center}.ag i svg{width:13px;height:13px}
+.ag small{color:var(--ink3);font-weight:500}
+.ag.speaking{border-color:var(--brand);color:var(--brand);box-shadow:0 0 0 3px var(--brandbg)}
+#feed{flex:1;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.m{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;max-width:780px}
+.m .rt{width:34px;height:34px;border-radius:10px;background:var(--hover);color:var(--ink2);display:grid;place-items:center}
+.m b{font-weight:650;font-size:13.5px}.m .r{color:var(--ink3);font-size:12px;margin-left:6px;font-weight:500}
+.m .tx{margin-top:3px;line-height:1.5;background:var(--hover);padding:10px 13px;border-radius:4px 14px 14px 14px;display:inline-block;white-space:pre-wrap;word-break:break-word;max-width:100%}
+.m.me{align-self:flex-end;grid-template-columns:minmax(0,1fr);justify-items:end}.m.me>div{text-align:right}.m.me b{display:block}.m.me .tx{background:var(--brand);color:#fff;border-radius:14px 4px 14px 14px}
+.att{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);max-width:420px}
+.att img{width:100%;display:block;aspect-ratio:1;object-fit:cover}.att .ph{aspect-ratio:1;display:grid;place-items:center;background:var(--hover);color:var(--ink2);text-align:center;padding:14px}
+.att .bd{padding:10px 12px;font-size:12.5px;color:var(--ink2)}.att .ac{display:flex;gap:6px;padding:0 12px 12px}.att .ac button{flex:1;height:34px;justify-content:center;font-size:13px}
+.plan{max-width:560px}.plan h4{margin:0;padding:12px 14px;background:var(--brandbg);color:var(--brand);font-size:13.5px;display:flex;gap:8px;align-items:center}
+.plan .kv2{display:grid;grid-template-columns:120px 1fr;gap:5px 10px;padding:12px 14px;font-size:13px}.plan .kv2 .k{color:var(--ink3)}.plan .kv2 .v{font-weight:550;overflow-wrap:anywhere}
+.plan .sub{padding:0 14px 12px;font-size:13px}.plan .sub b{display:block;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin:8px 0 4px;font-weight:700}.plan .sub div{padding:6px 0;border-top:1px solid var(--line)}
+.plan .q{margin:0 14px 12px;padding:9px 11px;border-radius:10px;background:var(--warnbg);color:var(--warn);font-size:13px}
+.typing::after{content:"▍";animation:pulse 1s infinite;color:var(--brand)}
+.empty{color:var(--ink2);text-align:center;padding:60px 14px;margin:auto}
+.empty b{color:var(--ink)}
+.comp{border-top:1px solid var(--line);padding:12px 16px;display:flex;gap:10px;align-items:center}
+.comp input{flex:1;font:inherit;height:44px;border-radius:12px;border:0;background:var(--hover);padding:0 14px;color:var(--ink);min-width:0;outline:0}
+.mic,.sendb{width:44px;height:44px;border-radius:50%;padding:0;justify-content:center;flex:none}
+.mic.on{background:var(--brand);color:#fff;border-color:var(--brand);box-shadow:0 0 0 4px var(--brandbg)}.sendb{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.err{color:var(--bad);font-size:13px;padding:0 16px 10px}
+.rside{display:grid;gap:16px}
+.sc .hd{padding:14px 18px 10px;font-weight:650;font-size:15px;display:flex;align-items:center;gap:8px}
+.kv{padding:0 18px 14px;display:grid;gap:10px}.kv small{color:var(--ink3);display:block;font-size:12px}.kv b{font-weight:600}
+.chips{display:flex;gap:8px;padding:0 18px 14px;flex-wrap:wrap}.chips button{height:30px;border-radius:99px;font-size:13px;color:var(--ink2);padding:0 11px}
+.rowl{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line)}.rowl .rt{width:30px;height:30px;border-radius:9px;background:var(--hover);display:grid;place-items:center;color:var(--ink2);flex:none}.rowl .mm{flex:1;min-width:0}.rowl small{color:var(--ink3);display:block;font-size:12px}
+.dec{padding:0 18px 16px}.dec p{margin:0 0 4px}.dec .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);font-weight:700;margin:12px 0 4px}.dec ul{margin:2px 0 6px 18px;padding:0}.dec li{margin:3px 0}
+.note{color:var(--ink3);font-size:12.5px}
+.sec{margin-bottom:16px}.sec .hd{display:flex;align-items:center;gap:10px;padding:16px 20px 10px}.sec .hd h3{margin:0;font-size:16px;letter-spacing:-.01em}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;padding:6px 20px 20px}
+.im{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.im .ph{aspect-ratio:1;display:grid;place-items:center;color:var(--ink2);font-size:13px;background:var(--hover);text-align:center;padding:10px}
+.im img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.im .bd{padding:10px 12px;font-size:12.5px}.im .bd b{display:block;font-size:13px}
+.im .ac{display:flex;gap:6px;padding:0 12px 12px}.im .ac button{flex:1;height:34px;justify-content:center;font-size:13px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:sp 1s linear infinite;margin:0 auto 8px}@keyframes sp{to{transform:rotate(360deg)}}
+.ln{padding:14px 20px;border-top:1px solid var(--line)}.ln:first-of-type{border-top:0}
+.row2{display:flex;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid var(--line)}
+.row2 .m2{flex:1;min-width:0}.row2 .m2 b{display:block;font-weight:600}.row2 .m2 small{color:var(--ink3);font-size:12.5px;display:block}
+.sw{position:relative;width:42px;height:24px;flex:none}.sw input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}.sw span{position:absolute;inset:0;border-radius:99px;background:#c5c9cf;transition:.15s}.sw span:after{content:"";position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}.sw input:checked+span{background:var(--brand)}.sw input:checked+span:after{left:20px}
+select,.num{font:inherit;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}.num{width:140px}
+.guard{padding:14px 20px 18px;border-top:1px solid var(--line);color:var(--ink2);font-size:13px;display:grid;gap:8px}.guard div{display:flex;gap:8px;align-items:flex-start}.guard svg{color:var(--ok);margin-top:1px}
+table{width:100%;border-collapse:collapse}th{font-size:12px;color:var(--ink3);text-align:left;padding:0 20px 8px;font-weight:600}td{padding:12px 20px;border-top:1px solid var(--line);font-size:14px}tr.open{cursor:pointer}tr.open:hover td{background:var(--hover)}
+@media(max-width:1100px){.room{grid-template-columns:1fr}.rside{display:none}.chat{height:calc(100vh - 220px)}}
+@media(max-width:700px){.wrap{padding:12px 12px 30px}.head p{display:none}.tabs{gap:20px}.who{padding:10px 12px}.who .t{max-width:100%;flex-basis:100%}.who .chip{margin-left:0}.ag small{display:none}#feed{padding:14px 12px}.comp{padding:10px 12px}.imgs{grid-template-columns:1fr 1fr;padding:6px 14px 16px}.sec .hd,.row2,.ln{padding-left:14px;padding-right:14px}.chat{height:calc(100vh - 250px);min-height:460px}th,td{padding-left:14px;padding-right:14px}.hide-m{display:none}}
+</style>
+<script src="/rv/season.js"></script>
+<script async src="https://revoracrm.app/rv/rec.js" data-project="rp_757809e5a7514a"></script>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/dashboard_new.html">← Dashboard</a>
+  <div class="head">
+    <div><h1>AI Team</h1><p>Your strategy, creative, media buying and customer care agents hold a meeting and turn it into ads.</p></div>
+    <div class="sp"></div>
+    <span id="ready" class="chip off">Checking…</span>
+    <button id="themeBtn" class="mic" aria-label="Switch between day and night" title="Switch between day and night" style="width:38px;height:38px"></button>
+    <select id="dur" aria-label="How long" title="How long the meeting stays open"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">90 min</option></select>
+    <button class="pri" id="start"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New meeting</button>
+  </div>
+  <div class="tabs" id="tabs"><a data-t="room" class="on">Meeting room</a><a data-t="appr">Approvals<em id="apprN" style="display:none">0</em></a><a data-t="auto">Autopilot</a><a data-t="hist">History</a></div>
+
+  <div class="pane on" id="p-room">
+    <div class="room">
+      <section class="card chat">
+        <div class="who"><span class="t" id="mtopic">No meeting yet</span>
+          <span class="ag" data-sp="team_lead"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></i>Strategy <small>(Ada)</small></span>
+          <span class="ag" data-sp="creative"><i><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></i>Creative <small>(Zara)</small></span>
+          <span class="ag" data-sp="media_buyer"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 001 1h1l5 4V6l-5 4H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a4 4 0 010 7M18.5 5.5a8 8 0 010 13"/></svg></i>Media buying <small>(Tobi)</small></span>
+          <span class="ag" data-sp="customer_service"><i><svg class="i" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 01-12.2 7.5L3 20.5l1.6-5.4A8.4 8.4 0 1121 11.5z"/></svg></i>Customer care <small>(Ife)</small></span>
+          <span id="mstat" class="chip" style="display:none"></span><span id="mleft" class="chip" style="display:none;margin-left:0"></span><button class="s" id="endm" style="display:none">End meeting</button></div>
+        <div id="feed"><div class="empty">No meeting yet. Press <b>New meeting</b> and watch the team talk it through.</div></div>
+        <div class="note" id="cue" style="display:none;padding:0 20px 10px">Your turn. Type or talk to the team.</div>
+        <div class="err" id="err"></div>
+        <div class="comp"><button class="mic" id="mic" title="Talk to the team" aria-label="Talk to the team"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button class="mic" id="vol" title="Hear the team speak" aria-label="Hear the team speak"><svg class="i" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></button><input id="say" placeholder="Add a note for the team, for example “focus on Mombasa”…" maxlength="600" disabled><button class="sendb" id="sayb" disabled aria-label="Send"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+      </section>
+      <aside class="rside">
+        <section class="card sc"><div class="hd">About this meeting</div><div class="kv" id="about"><div><small>Status</small><b>No meeting yet</b></div></div></section>
+        <section class="card sc" id="nextCard" style="display:none"><div class="hd">Next steps</div><div class="kv"><div class="note" id="imgNote"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri s" id="mkImg" style="display:none">Make the images</button><button class="pri s" id="mkLn" style="display:none">Prepare the launches</button></div><div class="note" id="lnNote">Approved launches are scheduled on Meta to start at 12:05 AM Lagos time, within your spend limit, and your kill rules protect them like any other campaign.</div></div></section>
+        <section class="card sc"><div class="hd">Ask the team</div><div class="chips" id="ask"><button data-q="Why that budget?">Why that budget?</button><button data-q="Show me last week's results.">Last week's results</button><button data-q="Try a different product next.">Try a new product</button><button data-q="Wrap up and prepare the launches.">Wrap up</button></div></section>
+        <section class="card sc dec" id="decCard" style="display:none"></section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="pane" id="p-appr">
+    <section class="card sec"><div class="hd"><h3>Images</h3><span class="note" id="imgsHint"></span></div><div class="imgs" id="imgs"></div></section>
+    <section class="card sec"><div class="hd"><h3>Launches</h3></div><div id="lns"></div></section>
+  </div>
+
+  <div class="pane" id="p-auto">
+    <section class="card sec">
+      <div class="hd"><h3>Autopilot</h3></div>
+      <div class="row2" id="autoLock" style="display:none;border-top:0"><span class="chip off">View only</span><span class="note">You do not have access to change Autopilot. What you see here is what is saved now.</span></div>
+      <div class="row2" style="border-top:0"><div class="m2"><b>Hold a meeting by itself every day</b><small>The team meets without you calling it</small></div><label class="sw"><input type="checkbox" id="sDaily"><span></span></label></div>
+      <div class="row2"><div class="m2"><b>Meeting time</b><small>Lagos time</small></div><select id="sHour"></select></div>
+      <div class="row2"><div class="m2"><b>Fully automatic</b><small>Off means you approve every image and launch yourself</small></div><label class="sw"><input type="checkbox" id="sAuto"><span></span></label></div>
+      <div class="row2"><div class="m2"><b>Daily spend limit (₦)</b><small>The most it can put live in one day</small></div><input class="num" type="number" id="sCap" min="0"></div>
+      <div class="guard">
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>After the daily meeting it makes the images, approves them and schedules the launches for 12:05 AM, with nobody clicking</div>
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>It stays within your spend limit and your kill rules, and runs under your account</div>
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>It tells you what it did. Keep it off until you trust the results</div>
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg><span id="claimsNote"></span></div>
+      </div>
+      <div class="row2"><button class="pri" id="sSave">Save settings</button><span class="note" id="sMsg"></span></div>
+    </section>
+  </div>
+
+  <div class="pane" id="p-hist">
+    <section class="card sec"><div class="hd"><h3>Past meetings</h3></div><div id="past"><div class="row2 note">None yet.</div></div></section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script>
+var SUPA_URL = "https://oicqtpjjwmgsiluvkmpu.supabase.co", ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9pY3F0cGpqd21nc2lsdXZrbXB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDQyOTUsImV4cCI6MjExMDUyMDI5NX0.2Psx3_IHVSTL0wY0G6Y8M7IjNCtQi2RDKM0GG4WtMto";
+var sb = window.supabase.createClient(SUPA_URL, ANON);
+var $ = function (id) { return document.getElementById(id); };
+(function () { var h = document.getElementById("sHour"), o = ""; for (var i = 0; i < 24; i++) o += '<option value="' + i + '">' + (i % 12 || 12) + ':00 ' + (i < 12 ? "AM" : "PM") + "</option>"; h.innerHTML = o; })();
+var MOON = '<svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>', SUN = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+function setTheme(t) { document.documentElement.setAttribute("data-theme", t); $("themeBtn").innerHTML = t === "dark" ? SUN : MOON; try { localStorage.setItem("qh_theme", t); } catch (e) {} var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0f1115" : "#f0f2f5"); }
+setTheme(document.documentElement.getAttribute("data-theme") || "light");
+$("themeBtn").onclick = function () { setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"); };
+var IC = { team_lead: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', creative: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>', media_buyer: '<path d="M3 11v2a1 1 0 001 1h1l5 4V6l-5 4H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a4 4 0 010 7M18.5 5.5a8 8 0 010 13"/>', customer_service: '<path d="M21 11.5a8.4 8.4 0 01-12.2 7.5L3 20.5l1.6-5.4A8.4 8.4 0 1121 11.5z"/>' };
+var NAMES = { team_lead: "Strategy (Ada)", creative: "Creative (Zara)", media_buyer: "Media buying (Tobi)", customer_service: "Customer care (Ife)", you: "You" };
+var S = { canStart: false, voice: false, spoken: {}, q: [], playing: false, talking: null, voiceReady: false, launches: [], images: [], imagesReady: false, claims: false, meeting: null, msgs: {}, ch: null, poll: null, ready: false, canManage: false, meetings: [] };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function ico(p) { return '<svg class="i" viewBox="0 0 24 24">' + p + "</svg>"; }
+async function api(body) {
+  var s = (await sb.auth.getSession()).data.session;
+  if (!s) { location.href = "/login.html?next=" + encodeURIComponent(location.pathname); throw new Error("login"); }
+  var r = await fetch(SUPA_URL + "/functions/v1/ai-team", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.access_token, apikey: ANON }, body: JSON.stringify(body) });
+  var o = await r.json().catch(function () { return {}; }); o._status = r.status; return o;
+}
+function err(t) { $("err").textContent = t || ""; }
+function tab(t) {
+  document.querySelectorAll("#tabs a").forEach(function (a) { a.classList.toggle("on", a.dataset.t === t); });
+  ["room", "appr", "auto", "hist"].forEach(function (k) { $("p-" + k).classList.toggle("on", k === t); });
+}
+document.querySelectorAll("#tabs a").forEach(function (a) { a.onclick = function () { tab(a.dataset.t); }; });
+var hhmm = function (d) { return d ? new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""; };
+
+function planHtml(p) {
+  var row = function (k, v) { return v ? '<span class="k">' + esc(k) + '</span><span class="v">' + esc(v) + "</span>" : ""; };
+  var list = function (a) { return (a || []).map(function (x) { return typeof x === "string" ? x : Object.keys(x).map(function (k) { return k.replace(/_/g, " ") + ": " + (Array.isArray(x[k]) ? x[k].join(", ") : x[k]); }).join(" · "); }); };
+  var sets = (p.ad_sets || []).map(function (a) { return "<div><b style='display:inline;margin:0;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)'>" + esc(a.label || "Ad set") + "</b> · " + esc([(a.countries || []).join(", "), a.ages, a.genders, (a.interests || []).slice(0, 5).join(", "), a.placements, a.daily_budget_naira ? "₦" + Number(a.daily_budget_naira).toLocaleString() + "/day" : ""].filter(Boolean).join(" · ")) + "</div>"; }).join("");
+  var ads = (p.ads || []).map(function (a) { return "<div><b style='display:inline;margin:0;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink)'>" + esc(a.headline || "Ad") + "</b><br><span class='note'>" + esc(a.primary_text || "") + "</span></div>"; }).join("");
+  return '<div class="att plan"><h4>' + ico('<path d="M3 11v2a1 1 0 001 1h1l5 4V6l-5 4H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a4 4 0 010 7"/>') + "Campaign plan</h4><div class='kv2'>" +
+    row("Campaign", p.campaign_name) + row("Product", p.product) + row("Goal", [p.objective, p.destination].filter(Boolean).join(" · ")) + row("Countries", (p.countries || []).join(", ")) + row("Budget", p.daily_budget_naira ? "₦" + Number(p.daily_budget_naira).toLocaleString() + " a day · " + (p.budget_type || "") : "") + row("Starts", p.start) + row("Kill rule", p.kill_rule) + row("Based on", p.based_on) + "</div>" +
+    (sets ? '<div class="sub"><b>Ad sets</b>' + sets + "</div>" : "") + (ads ? '<div class="sub"><b>Ads</b>' + ads + "</div>" : "") +
+    ((p.open_questions || []).length ? '<div class="q"><b style="color:inherit;text-transform:none;letter-spacing:0;margin:0;font-size:13px">The team still needs from you:</b> ' + esc(list(p.open_questions).join(" · ")) + "</div>" : "") +
+    '<div class="bd" style="padding:0 14px 12px">Nothing is launched from this card. End the meeting to turn the plan into a launch you approve.</div></div>';
+}
+function attHtml(m) {
+  var a = m.attachment; if (!a) return "";
+  if (a.type === "plan" && a.plan) return planHtml(a.plan);
+  if (a.type === "error") return '<div class="att"><div class="bd" style="color:var(--bad)">' + esc(a.text || "Could not make this.") + "</div></div>";
+  if (a.type === "image") {
+    var im = (S.images || []).filter(function (x) { return x.id === a.image_id; })[0];
+    if (!im) { needImages(); return '<div class="att"><div class="ph"><div><div class="spin"></div>Zara is drawing…</div></div></div>'; }
+    if (im.status === "generating") { needImages(); return '<div class="att"><div class="ph"><div><div class="spin"></div>Zara is drawing…</div></div></div>'; }
+    if (im.status === "failed") return '<div class="att"><div class="ph" style="color:var(--bad)">Could not make this one.<br>' + esc(im.error || "") + "</div></div>";
+    var tag = { approved: "In your Creative Vault ✓", rejected: "Rejected", ready: "Sample picture" }[im.status] || im.status;
+    var ac = im.status === "ready" && S.canManage ? '<div class="ac"><button class="pri" data-ap="' + im.id + '">Approve for the Creative Vault</button><button data-rj="' + im.id + '">Reject</button></div>' : "";
+    return '<div class="att"><img src="' + esc(im.image_url) + '" alt="" loading="lazy"><div class="bd">' + tag + "</div>" + ac + "</div>";
+  }
+  return "";
+}
+function needImages() { if (S.fetchImg) return; S.fetchImg = setTimeout(function () { S.fetchImg = null; loadPast(); }, 4000); }
+function render() {
+  var list = Object.keys(S.msgs).map(function (k) { return S.msgs[k]; }).sort(function (a, b) { return a.seq - b.seq; });
+  var feed = $("feed"), atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+  if (!list.length) { feed.innerHTML = '<div class="empty">' + (S.meeting ? "The team is getting ready…" : "No meeting yet. Press <b>New meeting</b> and watch the team talk it through.") + "</div>"; }
+  else feed.innerHTML = list.map(function (m) {
+    if (m.speaker === "you") return '<div class="m me"><div><b>You</b><div class="tx' + (m.done ? "" : " typing") + '">' + esc(m.content || "…") + "</div></div></div>";
+    return '<div class="m"><span class="rt">' + ico(IC[m.speaker] || IC.team_lead) + '</span><div><b>' + esc(NAMES[m.speaker] || m.speaker) + '</b><div class="tx' + (m.done ? "" : " typing") + '">' + esc(m.content || "…") + "</div>" + attHtml(m) + "</div></div>";
+  }).join("");
+  if (atBottom) feed.scrollTop = feed.scrollHeight;
+  voiceTick(list); markSpeaking(list);
+  document.querySelectorAll("#feed [data-ap]").forEach(function (b) { b.onclick = function () { imgAct("approve_image", b.dataset.ap, b); }; });
+  document.querySelectorAll("#feed [data-rj]").forEach(function (b) { b.onclick = function () { imgAct("reject_image", b.dataset.rj, b); }; });
+  var running = S.meeting && S.meeting.status === "running";
+  $("say").disabled = !running; $("sayb").disabled = !running; $("start").disabled = !!running || !S.canStart;
+  document.querySelectorAll("#ask button").forEach(function (b) { b.disabled = !running; });
+  var st = $("mstat");
+  if (S.meeting && S.meeting.status) { st.style.display = ""; st.className = "chip " + (running ? "live" : (S.meeting.status === "failed" ? "bad" : "")); st.innerHTML = running ? '<span class="dot"></span> Live' : (S.meeting.status === "failed" ? "Failed" : "Finished"); }
+  else st.style.display = "none";
+  $("mtopic").textContent = S.meeting && S.meeting.topic ? S.meeting.topic : "No meeting yet";
+  $("about").innerHTML = S.meeting && S.meeting.status
+    ? '<div><small>Topic</small><b>' + esc(S.meeting.topic || "Meeting") + '</b></div><div><small>Started</small><b>' + (S.meeting.started_at ? esc(new Date(S.meeting.started_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })) : "Just now") + '</b></div><div><small>Spend limit</small><b>' + (S.cap > 0 ? "₦" + Number(S.cap).toLocaleString() + " a day · your kill rules apply" : "Not set") + "</b></div>"
+    : '<div><small>Status</small><b>No meeting yet</b></div>';
+  var live = S.meeting && S.meeting.mode === "live" && running;
+  $("endm").style.display = live ? "" : "none";
+  var left = $("mleft");
+  if (live && S.meeting.ends_at) { var mins = Math.max(0, Math.round((new Date(S.meeting.ends_at) - Date.now()) / 60000)); left.style.display = ""; left.textContent = mins + " min left"; } else left.style.display = "none";
+  var yourTurn = live && list.length && list[list.length - 1].speaker !== "you" && list[list.length - 1].done;
+  var cue = $("cue"); if (cue) cue.style.display = yourTurn ? "" : "none";
+  renderDecision(); renderImages(); renderLaunches();
+}
+function renderDecision() {
+  var c = $("decCard"), d = S.meeting && S.meeting.decision;
+  if (S.meeting && S.meeting.status === "failed") { c.style.display = ""; c.innerHTML = '<div class="hd">The meeting stopped</div><div class="dec"><div class="err" style="padding:0">' + esc(S.meeting.error || "Something went wrong.") + "</div></div>"; return; }
+  if (!d) { c.style.display = "none"; return; }
+  c.style.display = "";
+  var li = function (a) { return (a || []).map(function (x) { return "<li>" + esc(typeof x === "string" ? x : Object.keys(x).map(function (k) { return k.replace(/_/g, " ") + ": " + x[k]; }).join(" · ")) + "</li>"; }).join(""); };
+  c.innerHTML = '<div class="hd">' + ico('<path d="M20 6L9 17l-5-5"/>') + 'Decision</div><div class="dec"><p>' + esc(d.summary || "") + "</p>" +
+    (d.angles && d.angles.length ? '<div class="k">Angles</div><ul>' + li(d.angles) + "</ul>" : "") +
+    (d.creative_briefs && d.creative_briefs.length ? '<div class="k">Images to make</div><ul>' + li(d.creative_briefs) + "</ul>" : "") +
+    (d.launch_plan && d.launch_plan.length ? '<div class="k">Launch plan (waits for your approval)</div><ul>' + li(d.launch_plan) + "</ul>" : "") +
+    (d.risks && d.risks.length ? '<div class="k">Risks</div><ul>' + li(d.risks) + "</ul>" : "") + "</div>";
+}
+
+
+// ---- voice: each role has its own OpenAI voice; your microphone uses the browser's speech recognition ----
+function markSpeaking(list) {
+  list = list || Object.keys(S.msgs).map(function (k) { return S.msgs[k]; });
+  var typing = list.filter(function (m) { return !m.done; }).pop(), who = S.talking || (typing && typing.speaker);
+  document.querySelectorAll(".ag").forEach(function (a) { a.classList.toggle("speaking", !!who && who === a.dataset.sp); });
+}
+async function speakBlob(text, speaker) {
+  var s = (await sb.auth.getSession()).data.session;
+  var r = await fetch(SUPA_URL + "/functions/v1/ai-team", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.access_token, apikey: ANON }, body: JSON.stringify({ action: "speak", text: text, speaker: speaker }) });
+  if (!r.ok) throw new Error((await r.json().catch(function () { return {}; })).error || ("Voice said " + r.status));
+  return await r.blob();
+}
+function voiceTick(list) {
+  if (!S.voice) return;
+  list.forEach(function (m) { if (m.done && m.speaker !== "you" && !S.spoken[m.id]) { S.spoken[m.id] = 1; S.q.push(m); } });
+  pump();
+}
+var AUD = new Audio(); AUD.setAttribute("playsinline", ""); AUD.preload = "auto";
+var SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+function unlockAudio() { try { AUD.src = SILENT; var p = AUD.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+async function pump() {
+  if (S.playing || !S.q.length || !S.voice || S.blocked) return;
+  S.playing = true; var m = S.q.shift(); S.talking = m.speaker; markSpeaking();
+  var res = true;
+  try {
+    var url = URL.createObjectURL(await speakBlob(m.content, m.speaker)); S.audio = AUD; AUD.src = url;
+    res = await new Promise(function (done) { S.audioRes = function () { done(true); }; AUD.onended = function () { done(true); }; AUD.onerror = function () { done(false); }; var pr = AUD.play(); if (pr && pr.then) pr.then(null, function () { done("blocked"); }); });
+    URL.revokeObjectURL(url);
+  } catch (e) { err(e.message); S.voice = false; S.q = []; $("vol").classList.remove("on"); }
+  if (res === "blocked") { S.blocked = true; S.q.unshift(m); err("Your phone blocked the sound. Tap the speaker button once to allow it."); }
+  S.audio = null; S.audioRes = null; S.talking = null; S.playing = false; markSpeaking(); pump();
+}
+function stopVoice() { S.q = []; if (S.audio) S.audio.pause(); if (S.audioRes) S.audioRes(); }
+function markAllSpoken() { Object.keys(S.msgs).forEach(function (k) { if (S.msgs[k].done) S.spoken[k] = 1; }); }
+async function loadMessages(id) {
+  var r = await sb.from("ai_meeting_messages").select("id,seq,speaker,content,done,attachment").eq("meeting_id", id).order("seq");
+  (r.data || []).forEach(function (m) { S.msgs[m.id] = m; });
+}
+async function refreshMeeting(id) {
+  var r = await sb.from("ai_meetings").select("id,status,topic,decision,error,started_at,mode,ends_at,duration_minutes").eq("id", id).maybeSingle();
+  if (r.data) S.meeting = r.data;
+}
+async function openMeeting(id, fresh) {
+  if (S.ch) { sb.removeChannel(S.ch); S.ch = null; } clearInterval(S.poll);
+  S.msgs = {}; S.spoken = {}; stopVoice(); S.meeting = { id: id, status: "running" };
+  await Promise.all([loadMessages(id), refreshMeeting(id)]); if (!fresh) markAllSpoken(); render();
+  // Live: new words arrive through Realtime; a light poll covers any dropped connection.
+  S.ch = sb.channel("meet-" + id).on("postgres_changes", { event: "*", schema: "public", table: "ai_meeting_messages", filter: "meeting_id=eq." + id }, function (p) { if (p.new && p.new.id) { S.msgs[p.new.id] = p.new; render(); } })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "ai_meetings", filter: "id=eq." + id }, function (p) { if (p.new) { S.meeting = Object.assign(S.meeting || {}, p.new); render(); if (p.new.status !== "running") loadPast(); } }).subscribe();
+  S.poll = setInterval(async function () { if (!S.meeting || S.meeting.status !== "running") return; await Promise.all([loadMessages(id), refreshMeeting(id)]); render(); }, 2500);
+}
+async function loadPast() {
+  var o = await api({ action: "state" });
+  S.ready = !!o.ai_ready; S.voiceReady = !!o.voice_ready; S.canManage = !!o.can_manage; S.canStart = !!o.can_start; S.images = o.images || []; S.launches = o.launches || []; S.imagesReady = !!o.images_ready; S.claims = !!o.claims_verified;
+  S.cap = o.team ? Number(o.team.daily_budget_cap_naira || 0) : 0;
+  $("claimsNote").textContent = S.claims ? "Your business is verified: the team may use only the approved claims you list on each product." : "Your business is not verified yet, so the team makes no product claims beyond the plain description. Revora verifies businesses and can then switch approved claims on.";
+  var rd = $("ready"); rd.className = "chip " + (S.ready ? "live" : "off"); rd.innerHTML = S.ready ? '<span class="dot"></span> Ready' : "Setup needed: OpenAI key";
+  if (o.team) { $("sDaily").checked = !!o.team.daily_meeting; $("sHour").value = String(o.team.meeting_hour_lagos == null ? 22 : o.team.meeting_hour_lagos); $("sAuto").checked = !!o.team.auto_launch; $("sCap").value = Number(o.team.daily_budget_cap_naira || 0); }
+  $("sSave").disabled = !S.canManage; $("autoLock").style.display = S.canManage ? "none" : "";
+  ["sDaily", "sHour", "sAuto", "sCap"].forEach(function (k) { $(k).disabled = !S.canManage; });
+  S.meetings = o.meetings || [];
+  var chip = function (st) { return '<span class="chip ' + (st === "running" ? "live" : (st === "failed" ? "bad" : "")) + '">' + (st === "running" ? "Live" : st === "failed" ? "Failed" : "Finished") + "</span>"; };
+  $("past").innerHTML = S.meetings.length ? '<table><thead><tr><th>When</th><th>Topic</th><th>Status</th><th></th></tr></thead><tbody>' + S.meetings.map(function (m) { return '<tr class="open" data-id="' + m.id + '"><td>' + esc(new Date(m.started_at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })) + "</td><td>" + esc(m.topic || "Meeting") + "</td><td>" + chip(m.status) + '</td><td style="text-align:right;color:var(--brand)">Open</td></tr>'; }).join("") + "</tbody></table>" : '<div class="row2 note">None yet.</div>';
+  document.querySelectorAll("#past tr.open").forEach(function (el) { el.onclick = function () { openMeeting(el.dataset.id); tab("room"); window.scrollTo({ top: 0 }); }; });
+  render();
+  return S.meetings;
+}
+
+function renderImages() {
+  var d = S.meeting && S.meeting.decision, briefs = d && d.creative_briefs ? d.creative_briefs.length : 0, mine = (S.images || []).filter(function (i) { return S.meeting && i.meeting_id === S.meeting.id; });
+  var all = (S.images || []).slice().sort(function (a, b) { return (b.status === "ready") - (a.status === "ready"); });
+  var mk = $("mkImg"); mk.style.display = (!mine.length && briefs && S.canManage) ? "" : "none"; mk.disabled = !S.imagesReady;
+  $("imgNote").textContent = briefs || mine.length ? (S.imagesReady ? "Creative (Zara) makes one image per brief. Approve the ones you like and they go into your Creative Vault, ready to launch." : "Image making needs the Runway key (RUNWAY_API_KEY). Until it is added, the briefs are ready and waiting.") : "";
+  var ready = (S.images || []).filter(function (i) { return i.status === "ready"; }).length;
+  $("imgsHint").textContent = !S.canManage ? "You do not have access to approve images and launches." : (ready ? ready + " waiting for your approval" : "");
+  $("imgs").innerHTML = all.length ? all.map(function (i) {
+    var br = i.brief || {}, top;
+    if (i.status === "generating") top = '<div class="ph"><div><div class="spin"></div>Drawing…</div></div>';
+    else if (i.status === "failed") top = '<div class="ph" style="color:var(--bad)">Could not make this one.<br>' + esc(i.error || "") + "</div>";
+    else top = '<img src="' + esc(i.image_url) + '" alt="" loading="lazy">';
+    var ac = i.status === "ready" ? '<div class="ac"><button class="pri" data-ap="' + i.id + '">Approve</button><button data-rj="' + i.id + '">Reject</button></div>' : "";
+    var tag = { approved: "In your vault ✓", rejected: "Rejected", ready: "Ready for review", generating: "Generating", failed: "Failed" }[i.status] || i.status;
+    return '<div class="im">' + top + '<div class="bd"><b>' + esc(br.product || "Image") + "</b>" + esc(br.angle || "") + '<div class="note">' + tag + "</div></div>" + ac + "</div>";
+  }).join("") : '<div class="note" style="grid-column:1/-1">No images yet. They appear here after a meeting.</div>';
+  document.querySelectorAll("[data-ap]").forEach(function (b) { b.onclick = function () { imgAct("approve_image", b.dataset.ap, b); }; });
+  document.querySelectorAll("[data-rj]").forEach(function (b) { b.onclick = function () { imgAct("reject_image", b.dataset.rj, b); }; });
+  clearTimeout(S.imgT); if ((S.images || []).some(function (i) { return i.status === "generating"; })) S.imgT = setTimeout(function () { loadPast(); }, 4000);
+  badge();
+}
+function badge() {
+  var n = (S.images || []).filter(function (i) { return i.status === "ready"; }).length + (S.launches || []).filter(function (l) { return l.status === "proposed"; }).length;
+  var b = $("apprN"); b.textContent = n; b.style.display = n ? "" : "none";
+  var d = S.meeting && S.meeting.decision, hasNext = d && ((d.creative_briefs && d.creative_briefs.length) || (d.launch_plan && d.launch_plan.length));
+  $("nextCard").style.display = hasNext || (S.images || []).some(function (i) { return S.meeting && i.meeting_id === S.meeting.id; }) ? "" : "none";
+}
+async function imgAct(action, id, btn) { btn.disabled = true; var o = await api({ action: action, image_id: id }); if (o.error) err(o.error); await loadPast(); }
+$("mkImg").onclick = async function () {
+  err(""); this.disabled = true;
+  var o = await api({ action: "make_images", meeting_id: S.meeting.id });
+  if (o.error) { err(o.error); this.disabled = false; return; }
+  await loadPast(); tab("appr");
+};
+
+function renderLaunches() {
+  var d = S.meeting && S.meeting.decision, plan = d && d.launch_plan ? d.launch_plan.length : 0, mine = (S.launches || []).filter(function (l) { return S.meeting && l.meeting_id === S.meeting.id; });
+  var list = (S.launches || []).slice().sort(function (a, b) { return (b.status === "proposed") - (a.status === "proposed"); });
+  var mk = $("mkLn"); mk.style.display = (!mine.length && plan && S.canManage) ? "" : "none";
+  $("lns").innerHTML = list.length ? list.map(function (l) {
+    var tag = { proposed: "Waiting for your approval", scheduled: "Scheduled on Meta ✓", failed: "Failed", cancelled: "Cancelled", skipped: "Skipped" }[l.status] || l.status;
+    var when = l.start_at ? new Date(l.start_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+    var ac = l.status === "proposed" && S.canManage ? '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="pri s" data-la="' + l.id + '">Approve and schedule for 12:05 AM</button><button class="s" data-lc="' + l.id + '">Cancel</button></div>' : "";
+    return '<div class="ln"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(l.product_name) + '</b><span class="chip ' + (l.status === "scheduled" ? "live" : (l.status === "failed" || l.status === "skipped" ? "bad" : (l.status === "proposed" ? "off" : ""))) + '">' + esc(tag) + "</span></div>" +
+      '<div class="note">₦' + Number(l.daily_budget_naira || 0).toLocaleString() + "/day" + (l.account_name ? " · " + esc(l.account_name) : "") + (l.buyer_name ? " · buyer " + esc(l.buyer_name) : "") + (l.countries && l.countries.length ? " · " + esc(l.countries.join(", ")) : "") + (when && (l.status === "proposed" || l.status === "scheduled") ? " · starts " + esc(when) : "") + "</div>" +
+      (l.ad_sets && l.ad_sets.length ? '<div class="note" style="margin-top:6px"><b>Ad sets Tobi designed</b>' + l.ad_sets.map(function (a) { return '<div style="margin-top:4px">• ' + esc(a.label || "Ad set") + ' · ages ' + esc(a.age_min || "?") + '-' + esc(a.age_max || "?") + (a.gender && a.gender !== "all" ? " · " + esc(a.gender) : "") + (a.interest_keywords && a.interest_keywords.length ? " · interests: " + esc(a.interest_keywords.join(", ")) : " · broad, no interests") + " · ₦" + Number(a.budget_naira || 0).toLocaleString() + (a.why ? '<br><span style="color:var(--ink3)">' + esc(a.why) + "</span>" : "") + "</div>"; }).join("") + "</div>" : "") +
+      (l.note ? '<div class="note" style="color:' + (l.status === "failed" ? "var(--bad)" : "var(--ink3)") + '">' + esc(l.note) + "</div>" : "") + (l.kill_rule ? '<div class="note">Kill rule from the meeting: ' + esc(l.kill_rule) + "</div>" : "") + ac + "</div>";
+  }).join("") : '<div class="ln note">No launches yet. They appear here after a meeting.</div>';
+  document.querySelectorAll("[data-la]").forEach(function (b) { b.onclick = function () { lnAct("approve_launch", b.dataset.la, b); }; });
+  document.querySelectorAll("[data-lc]").forEach(function (b) { b.onclick = function () { lnAct("cancel_launch", b.dataset.lc, b); }; });
+  badge();
+}
+async function lnAct(action, id, btn) {
+  if (action === "approve_launch" && !confirm("Approve this launch? It will be created on Meta now and scheduled to start at 12:05 AM Lagos time. Real money is spent once it starts.")) return;
+  err(""); btn.disabled = true; btn.textContent = "Working…";
+  var o = await api({ action: action, launch_id: id }); if (o.error) err(o.error);
+  await loadPast();
+}
+$("mkLn").onclick = async function () {
+  err(""); this.disabled = true; var o = await api({ action: "propose_launches", meeting_id: S.meeting.id });
+  if (o.error) err(o.error); this.disabled = false; await loadPast(); tab("appr");
+};
+
+$("start").onclick = async function () {
+  err(""); this.disabled = true; if (S.voice) unlockAudio();
+  var demo = !S.ready; // without the OpenAI key a clearly-marked demo shows how the meeting looks
+  if (demo && !confirm("The OpenAI key isn't added yet, so this will run a short DEMO meeting with sample lines (not your real numbers). Continue?")) { this.disabled = false; return; }
+  var o = await api({ action: "start", demo: demo, minutes: Number($("dur").value) || 60 });
+  if (o.meeting_id) { await openMeeting(o.meeting_id, true); loadPast(); tab("room"); } else { err(o.error || "Could not start the meeting."); this.disabled = false; }
+};
+$("endm").onclick = async function () {
+  if (!S.meeting || !confirm("End the meeting now? The team will write the decision from what was said.")) return;
+  err(""); this.disabled = true; var o = await api({ action: "end", meeting_id: S.meeting.id });
+  if (o.error) err(o.error); this.disabled = false;
+  await refreshMeeting(S.meeting.id); render(); setTimeout(function () { loadPast(); }, 4000);
+};
+async function say(text) {
+  var t = (text || $("say").value).trim(); if (!t || !S.meeting) return; $("say").value = ""; err("");
+  var o = await api({ action: "say", meeting_id: S.meeting.id, text: t });
+  if (o.error) err(o.error); else { await loadMessages(S.meeting.id); render(); }
+}
+$("sayb").onclick = function () { say(); }; $("say").onkeydown = function (e) { if (e.key === "Enter") say(); };
+document.querySelectorAll("#ask button").forEach(function (b) { b.onclick = function () { say(b.dataset.q); }; });
+var REC = null;
+function recMime() { var c = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]; for (var k = 0; k < c.length; k++) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[k])) return c[k]; return ""; }
+function micIdle() { $("mic").classList.remove("on"); $("say").placeholder = "Add a note for the team, for example “focus on Mombasa”…"; }
+$("mic").onclick = async function () {
+  err("");
+  if (REC) { REC.stop(); return; } // second tap = send
+  if (!navigator.mediaDevices || !window.MediaRecorder) { err("This browser cannot record. Open the page in Chrome or Safari, or type a note."); return; }
+  if (!S.meeting || S.meeting.status !== "running") { err("Start a meeting first, then talk to the team."); return; }
+  stopVoice(); if (S.voice) unlockAudio();
+  var stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { err("Allow the microphone for this page (browser settings), then tap the microphone again."); return; }
+  var mime = recMime(), chunks = [], rec;
+  try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); err("This browser cannot record."); return; }
+  var stopTimer = setTimeout(function () { if (REC) REC.stop(); }, 60000);
+  rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = async function () {
+    clearTimeout(stopTimer); stream.getTracks().forEach(function (t) { t.stop(); }); REC = null; micIdle();
+    var blob = new Blob(chunks, { type: rec.mimeType || mime || "audio/webm" });
+    if (blob.size < 1500) { err("I did not hear anything. Tap the microphone, speak, then tap it again."); return; }
+    $("say").placeholder = "Reading what you said…";
+    var b64 = await new Promise(function (ok) { var fr = new FileReader(); fr.onloadend = function () { ok(String(fr.result).split(",")[1] || ""); }; fr.readAsDataURL(blob); });
+    var o = await api({ action: "transcribe", audio: b64, mime: blob.type });
+    micIdle();
+    if (o.error) { err(o.error); return; }
+    if (!o.text) { err("I could not make out any words. Try again a bit closer to the microphone."); return; }
+    say(o.text);
+  };
+  REC = rec; rec.start(); $("mic").classList.add("on"); $("say").placeholder = "Listening… tap the microphone again to send";
+};
+$("vol").onclick = function () {
+  err("");
+  if (!S.voiceReady) { err("Voice needs the OpenAI key."); return; }
+  unlockAudio();
+  if (S.blocked) { S.blocked = false; if (S.voice) { pump(); return; } }
+  S.voice = !S.voice; try { localStorage.setItem("aiVoice", S.voice ? "1" : "0"); } catch (e) {}
+  this.classList.toggle("on", S.voice);
+  if (S.voice) markAllSpoken(); else stopVoice();
+};
+try { S.voice = localStorage.getItem("aiVoice") === "1"; $("vol").classList.toggle("on", S.voice); } catch (e) {}
+document.addEventListener("click", function () { if (S.voice) unlockAudio(); }, { once: true });
+document.addEventListener("touchend", function () { if (S.voice) unlockAudio(); }, { once: true });
+$("sSave").onclick = async function () {
+  if ($("sAuto").checked && !(Number($("sCap").value) > 0)) { $("sMsg").textContent = "Set a daily spend limit above 0 first, or the team may not spend anything."; return; }
+  $("sMsg").textContent = "Saving…";
+  var o = await api({ action: "settings", auto_launch: $("sAuto").checked, daily_meeting: $("sDaily").checked, meeting_hour_lagos: Number($("sHour").value), daily_budget_cap_naira: Number($("sCap").value) || 0 });
+  $("sMsg").textContent = o.error ? o.error : "Saved.";
+  if (!o.error) S.cap = Number($("sCap").value) || 0;
+};
+// When a new version of this page is published, say so (an open page never updates by itself).
+var VER = null;
+async function checkVersion() {
+  try { var r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }), v = r.headers.get("etag") || r.headers.get("last-modified") || r.headers.get("content-length");
+    if (!v) return; if (VER === null) VER = v; else if (v !== VER && !$("newv")) { var d = document.createElement("div"); d.id = "newv"; d.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--card);padding:10px 14px;border-radius:12px;font-weight:600;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)"; d.innerHTML = 'A new version is ready <button style="height:30px;background:var(--brand);color:#fff;border-color:var(--brand)" onclick="location.reload()">Refresh</button>'; document.body.appendChild(d); } } catch (e) {}
+}
+checkVersion(); setInterval(checkVersion, 120000);
+(async function () {
+  try {
+    var ms = await loadPast();
+    var run = ms.filter(function (m) { return m.status === "running"; })[0] || ms[0];
+    if (run) await openMeeting(run.id);
+  } catch (e) { if (e.message !== "login") err(e.message); }
+})();
+</script>
+</body>
+</html>
