@@ -60,25 +60,46 @@
     },
   };
 
-  // Potential reach. Meta's own delivery estimate for this ad set (Meta only for now; TikTok and Snapchat numbers are added when their estimate calls are checked).
+  // Potential reach for the ad set on every ticked platform, each from that platform's own estimate, plus a combined total.
+  // Meta: delivery estimate. Snapchat and TikTok: their audience size estimate through the ads Lambda (routes snap/reach and tiktok/reach).
   const rc = new Map(); let rt = null;
-  const payload = (c) => ({ ad_account_id: (M.row("m") || { a: {} }).a.id, countries: [c.country], states: [], cities: [], age_min: Number(c.age.m[0]), age_max: Number(c.age.m[1]), gender: c.gender === "FEMALE" ? "female" : c.gender === "MALE" ? "male" : "all", interests: [], behaviors: [], placements: c.pm === "manual" ? c.pl : [], devices: ["mobile"], optimization_goal: M.D.goal === "sales" || M.D.goal === "leads" ? "OFFSITE_CONVERSIONS" : "LINK_CLICKS" });
+  const gword = (c) => (c.gender === "FEMALE" ? "female" : c.gender === "MALE" ? "male" : "all");
+  const REQ = {
+    m: (c) => ({ key: JSON.stringify(["m", (M.row("m") || { a: {} }).a.id, c.country, c.age.m, c.gender, c.pm, c.pl, M.D.goal]), run: () => amCall({ action: "reach_estimate", ad_account_id: (M.row("m") || { a: {} }).a.id, countries: [c.country], states: [], cities: [], age_min: Number(c.age.m[0]), age_max: Number(c.age.m[1]), gender: gword(c), interests: [], behaviors: [], placements: c.pm === "manual" ? c.pl : [], devices: ["mobile"], optimization_goal: M.D.goal === "sales" || M.D.goal === "leads" ? "OFFSITE_CONVERSIONS" : "LINK_CLICKS" }), ready: () => typeof amCall === "function" && !!(M.row("m") || {}).a }),
+    t: (c) => { const r = M.row("t") || {}; return { key: JSON.stringify(["t", (r.a || {}).id, c.country, c.age.t, c.gender, M.D.goal]), run: () => window.bvPlatformCall("tiktok/reach", { connection_id: (r.c || {}).id, ad_account_id: (r.a || {}).id, country: c.country, ages: c.age.t, gender: c.gender ? "GENDER_" + c.gender : "", goal: M.D.goal }), ready: () => typeof window.bvPlatformCall === "function" && !!r.c }; },
+    s: (c) => { const r = M.row("s") || {}; return { key: JSON.stringify(["s", (r.a || {}).id, c.country, c.age.s, c.gender]), run: () => window.bvPlatformCall("snap/reach", { connection_id: (r.c || {}).id, ad_account_id: (r.a || {}).id, countries: [String(c.country).toLowerCase()], age_min: Number(c.age.s[0]), age_max: Number(c.age.s[1]), gender: c.gender || "" }), ready: () => typeof window.bvPlatformCall === "function" && !!r.c }; },
+  };
   const compact = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B" : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n));
+  const range = (r) => (r.upper != null && r.upper !== r.lower ? compact(r.lower) + "–" + compact(r.upper) : compact(r.lower));
+  const UNIT = { m: "people", t: "accounts", s: "people" };
   M.reachHtml = (c) => {
-    if (!M.picked().includes("m") || typeof amCall !== "function") return "";
-    const r = rc.get(JSON.stringify(payload(c)));
-    if (!r) return `<span class="mp-mut">Updating potential reach…</span>`;
-    if (!r.ok || r.lower == null) return `<span class="mp-mut">Potential reach isn't available right now.</span>`;
-    return `<b>Potential reach</b> ${M.logo("m", 18)} Meta <b>${compact(r.lower)}–${compact(r.upper)} people</b><small class="mp-hint">Meta's estimate for this ad set's country, age, gender and placements. It is not a promise of results.</small>`;
+    const ks = M.picked().filter((k) => REQ[k] && REQ[k](c).ready()); if (!ks.length) return "";
+    let lo = 0, hi = 0, n = 0, wait = false, rows = "";
+    for (const k of ks) {
+      const q = REQ[k](c), r = rc.get(q.key), name = M.P[k].name;
+      let txt;
+      if (!r) { txt = `<span class="mp-mut">Checking…</span>`; wait = true; }
+      else if (r.ok && r.lower != null) { txt = `<b>${range(r)} ${UNIT[k]}</b>`; lo += r.lower; hi += r.upper != null ? r.upper : r.lower; n++; }
+      else if (r.ok && r.rating) { txt = `<b>${esc(r.rating)}</b> <span class="mp-mut">(${name} gives a size rating, not a number)</span>`; }
+      else txt = `<span class="mp-mut">Not available right now.</span>`;
+      rows += `<div class="mp-rr">${M.logo(k, 18)} <span>${name}</span> ${txt}</div>`;
+    }
+    const total = n > 1 && !wait ? `<div class="mp-rr mp-rt"><span>Combined, up to</span> <b>${compact(hi)}</b><small class="mp-hint">Adds the platforms together. The same person can be counted on more than one, so the real number of different people is lower.</small></div>` : "";
+    return `<b>Potential reach</b>${rows}${total}<small class="mp-hint">Each platform's own estimate for this ad set's country, age and gender. It is not a promise of results.</small>`;
   };
   M.afterDraw = () => {
-    if (M.D.step !== 1 || !M.picked().includes("m") || typeof amCall !== "function") return;
+    if (M.D.step !== 1) return;
     clearTimeout(rt);
     rt = setTimeout(async () => {
-      const c = M.D.sets[M.D.si]; if (!c) return; const p = payload(c), k = JSON.stringify(p);
+      const c = M.D.sets[M.D.si]; if (!c) return;
       const paint = () => { const el = document.getElementById("mpReach"); if (el && M.D.sets[M.D.si] === c) el.innerHTML = M.reachHtml(c); };
-      if (!rc.has(k) && p.ad_account_id) { try { const r = await amCall({ action: "reach_estimate", ...p }); rc.set(k, r && r.ok ? r : { ok: false }); } catch (_) { rc.set(k, { ok: false }); } }
       paint();
+      await Promise.all(M.picked().filter((k) => REQ[k]).map(async (k) => {
+        const q = REQ[k](c); if (rc.has(q.key) || !q.ready()) return;
+        rc.set(q.key, undefined); // asked once; the answer replaces this
+        try { const r = await q.run(); rc.set(q.key, r && r.ok ? r : { ok: false, reason: r && r.reason }); } catch (_) { rc.set(q.key, { ok: false }); }
+        paint();
+      }));
     }, 500);
   };
 })();
