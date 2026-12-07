@@ -14,7 +14,7 @@
   const ttProfile = (a) => { const ps = ((a.connection && a.connection.profiles) || []).filter((p) => p.org_id === a.id); return ps.find((p) => p.id === (a.connection && a.connection.default_profile_id)) || ps[0] || null; };
   const ttFunds = (a) => { const b = a.raw.balance; return b ? Number(b.available) || 0 : null; };
   const ttReady = (a) => !!(ttPixel(a) && ttProfile(a)); // billing never blocks ads
-  const emptyCard = `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
+  const emptyCard = `<section class="card artempty">${window.RvArt ? window.RvArt.plug(220) : ""}<h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
 
   async function loadBalance(a) {
     if (a.p !== "meta" || st.bal.has(a.id)) return;

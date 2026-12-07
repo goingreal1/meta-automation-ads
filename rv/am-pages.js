@@ -207,10 +207,10 @@
 
   // ---------- states ----------
   function emptyState() {
-    return `<section class="card" style="padding:28px"><h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here. Your ad accounts show up on their own.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
+    return `<section class="card artempty">${window.RvArt ? window.RvArt.plug(220) : ""}<h2 class="h3">No ad account yet</h2><p class="sub4" style="margin:8px 0 16px">Connect Facebook or Snapchat in your Revora dashboard, then come back here. Your ad accounts show up on their own.</p><a class="btn pri" href="${AM.DASH}" data-dash="1">Open the Revora dashboard</a></section>`;
   }
   function loadingState() { return `<div class="card pad"><div class="skel" style="width:40%;margin-bottom:12px"></div><div class="skel" style="width:70%;margin-bottom:12px"></div><div class="skel" style="width:55%"></div></div>`; }
-  function errorState(c) { return `<div class="err">${esc(c.err)} <button class="btn sm" data-retry style="margin-left:8px">Try again</button></div>`; }
+  function errorState(c) { return `<section class="card artempty">${window.RvArt ? window.RvArt.bug(200) : ""}<h2 class="h3">That did not load</h2><p class="sub4">${esc(c.err)}</p><button class="btn pri" data-retry>Try again</button></section>`; }
   const periodText = () => ({ today: "today", yesterday: "yesterday", last3: "in the last 3 days", last7: "this week", last30: "this month", lifetime: "so far" }[S.range]);
 
   // ---------- Overview ----------
@@ -242,6 +242,7 @@
     const ok = setup.filter((x) => x[0]).length;
     const list = rows.filter((r) => r.spend > 0 || r.on).sort((x, y) => y.spend - x.spend).slice(0, 4);
     return `${d.stale ? `<div class="note">Showing saved numbers. Meta did not answer just now. ${esc(d.staleWhy)}</div>` : ""}${d.statsError ? `<div class="note">${esc(a.plat)} would not give the numbers just now (${esc(d.statsError)}). Names and on/off status are still live.</div>` : ""}
+    ${rows.length ? "" : `<section class="card artempty">${window.RvArt ? window.RvArt.chart(220) : ""}<h2 class="h3">Your numbers will show up here</h2><p class="sub4">Launch a campaign and this page fills in with what you spent, what you got back, and what to do next.</p><button class="btn pri" data-create>Create your first campaign</button></section>`}
     <section class="card hero4"><div>
       <p class="say">${headline}</p><p class="sub4">${sub}</p>
       <div class="facts"><div><small>Page views</small><b>${t.pv ? num(t.pv) : "—"}</b></div><div><small>People reached</small><b>${t.reach ? num(t.reach) : "—"}</b></div><div><small>Added to cart</small><b>${t.atc ? num(t.atc) : "—"}</b></div></div>
@@ -280,6 +281,7 @@
     const rows = Array.from({ length: 11 }, (_, i) => `<tr class="row sk"><td class="n"><div class="nm4"><i class="ck"></i><i class="skel" style="width:36px;height:20px;border-radius:10px"></i><div class="nmt"><i class="skel" style="width:${150 + (i % 3) * 34}px;height:13px"></i><i class="skel" style="width:64px;height:10px;margin-top:8px"></i></div></div></td>${cols.map((k, j) => k === "st" ? `<td class="l"><i class="skel" style="width:68px;height:24px;border-radius:12px"></i></td>` : `<td><i class="skel" style="width:${w(i, j)}px;height:13px"></i></td>`).join("")}</tr>`).join("");
     return `<div class="bar4"><div class="seg5">${LEVELS.map((l) => `<button class="${S.level === l[0] ? "on" : ""}" data-l="${l[0]}">${l[0]}</button>`).join("")}</div><span class="sp"></span>
      <label class="srch"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg><input id="amq" placeholder="Search" aria-label="Search" value="${esc(S.q || "")}" autocomplete="off"></label>
+     <button type="button" class="rfr${c.loading ? " spin" : ""}" data-refresh aria-label="Refresh the numbers" title="Refresh the numbers"${c.loading ? " disabled" : ""}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7M16.5 3.5v3.3h-3.3"/></svg><span>Refresh</span></button>
      <label class="pre"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><select id="pre" aria-label="Numbers to show">${PRESET_NAMES.map((p) => `<option value="${p[0]}"${p[0] === S.preset ? " selected" : ""}>${p[1]}</option>`).join("")}</select><svg class="chv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label></div>
     <div class="cp-card" aria-busy="true"><div class="cp-load"></div>
      <div class="mbar"><button type="button" class="mb-btn" disabled aria-label="Scroll left"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><span class="mb-l">Metrics</span><div class="mb-track"><div class="mb-thumb"><i></i></div></div><button type="button" class="mb-btn" data-sc="1" aria-label="Scroll right"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
@@ -305,7 +307,8 @@
       ${sc.selC.size && lv !== "adsets" ? `<button type="button" class="btn sm" data-view="adsets">View ad sets</button>` : ""}${(sc.selC.size || sc.selS.size) && lv !== "ads" ? `<button type="button" class="btn sm" data-view="ads">View ads</button>` : ""}${nSel ? `<button type="button" class="btn sm ghost" data-clr>Clear</button>` : ""}</div>` : "";
     const rowName = (r) => { const st = stText(r, a); return `<div class="nm4">${ck(S.sel.has(r.id), `data-s="${esc(r.id)}" aria-label="Tick ${esc(r.n)}"`)}<button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)} ${r.on ? "off" : "on"}"${S.busy && S.busy.has(r.id) ? " disabled" : ""}></button><div class="nmt"><b title="${esc(r.n)}">${esc(r.n)}</b><span class="s">${esc(subOf(r, a))}</span></div></div>`; };
     const cell = (k, r) => k === "st" ? `<td class="l">${pill(r, a)}</td>` : `<td${gcls(k) ? ` class="${gcls(k)}"` : ""}>${mval(k, r, a)}</td>`;
-    const empty = `<div class="card pad"><p class="hint" style="margin:0">${q ? "Nothing matches that search." : lim ? `No ${L[3]} ${lim}.` : `No ${L[3]} in this ad account yet.`}</p></div>`;
+    const empty = q || lim || lv !== "campaigns" ? `<div class="card pad"><p class="hint" style="margin:0">${q ? "Nothing matches that search." : lim ? `No ${L[3]} ${lim}.` : `No ${L[3]} in this ad account yet.`}</p></div>`
+      : `<section class="card artempty">${window.RvArt ? window.RvArt.megaphone(220) : ""}<h2 class="h3">No campaigns yet</h2><p class="sub4">Your first campaign takes a few minutes. Pick where it runs, add a video, and launch.</p><button class="btn pri" data-create>Create your first campaign</button></section>`;
     const allOn = rows.length && here.length === rows.length, someOn = here.length && !allOn;
     const body = !rows.length ? empty : narrow
       ? `<div class="cards5">${rows.map((r) => { const st = stText(r, a); return `<div class="c5${S.sel.has(r.id) ? " sel" : ""}" data-open="${esc(r.id)}"><div class="nm4">${ck(S.sel.has(r.id), `data-s="${esc(r.id)}" aria-label="Tick ${esc(r.n)}"`)}<button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)}"></button><div style="flex:1;min-width:0"><b>${esc(r.n)}</b><span class="s"><span class="pl ${st[1]}">${st[0]}</span></span></div></div><div class="mini3"><div><small>${esc(label("spend", a))}</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(label("res", a))}</small><b>${mval("res", r, a)}</b></div><div><small>ROAS</small><b>${mval("roas", r, a)}</b></div></div></div>`; }).join("")}</div>`
@@ -367,7 +370,7 @@
     const o = t.closest("[data-open]"); if (o) { S.detail = o.dataset.open; AM.draw(); return true; }
     const m = t.closest("[data-m]"); if (m) { S.metric = m.dataset.m; AM.draw(); return true; }
     const l = t.closest("[data-l]"); if (l) { S.level = l.dataset.l; S.detail = null; AM.draw(); return true; }
-    if (t.closest("[data-retry]")) { ensure(true); return true; }
+    if (t.closest("[data-retry]") || t.closest("[data-refresh]")) { ensure(true); return true; }
     return false;
   });
   AM.onChange((e) => {

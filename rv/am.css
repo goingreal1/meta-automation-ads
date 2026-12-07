@@ -479,3 +479,10 @@ table.t5{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;fon
 .seg6 button.on{color:var(--accent)}
 .t5 tbody tr.row:hover td.n{background:var(--accent-soft)}
 @media(max-width:860px){.top .btn.drafts{order:4}}
+
+.artempty{padding:26px 22px 30px;text-align:center}.artempty h2{margin-top:6px}.artempty .sub4{margin:6px auto 16px;max-width:420px}
+.rfr{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink,inherit);font-weight:600;font-size:13.5px;cursor:pointer}
+.rfr svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.rfr:hover{border-color:var(--accent);color:var(--accent)}.rfr[disabled]{opacity:.7;cursor:default}
+.rfr.spin svg{animation:rfrs .9s linear infinite}@keyframes rfrs{to{transform:rotate(360deg)}}
+@media(max-width:860px){.rfr span{display:none}.rfr{padding:0 12px}}
+.create-spin .cs-card{background:#fff;color:#0f172a;border-radius:24px;padding:26px 36px 28px;text-align:center;box-shadow:0 24px 70px rgba(15,23,42,.35);display:flex;flex-direction:column;align-items:center;gap:6px;max-width:92vw}.create-spin p{margin:0;font-size:17px}.create-spin small{font-weight:400;color:#64748b}
