@@ -66,7 +66,7 @@ function plan(b, acct, profiles) {
       advertiser_id: acct.id, campaign_id, adgroup_name: x.name, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"],
       ...(g.promo ? { promotion_type: g.promo } : {}), location_ids: locations, ...(x.age ? { age_groups: x.age } : {}), gender: x.gender,
       ...(camp ? {} : { budget_mode: "BUDGET_MODE_DAY", budget: x.budget }), schedule_type: "SCHEDULE_FROM_NOW", schedule_start_time: start,
-      optimization_goal: g.goal, ...(x.pixel ? { pixel_id: x.pixel.id, optimization_event: x.event } : {}), billing_event: g.billing, bid_type: g.bid,
+      optimization_goal: g.goal, ...(x.pixel && x.event ? { pixel_id: x.pixel.id, optimization_event: x.event } : {}), billing_event: g.billing, bid_type: g.bid,
       pacing: "PACING_MODE_SMOOTH", operation_status: off ? "DISABLE" : "ENABLE",
     }),
     // all the ads of one ad group go in one request
