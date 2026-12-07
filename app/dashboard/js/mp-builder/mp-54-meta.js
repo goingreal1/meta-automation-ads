@@ -3,6 +3,9 @@
 (function () {
   const M = window.MPB, esc = M.esc;
   const OBJ = { sales: "OUTCOME_SALES", leads: "OUTCOME_LEADS", traffic: "OUTCOME_TRAFFIC", reach: "OUTCOME_AWARENESS" };
+  // What Meta aims for on the dataset (the Meta builder's list). Sales defaults to Purchase, Leads to Lead.
+  const EVENTS = [["PURCHASE", "Purchase"], ["ADD_TO_CART", "Add to cart"], ["INITIATED_CHECKOUT", "Initiate checkout"], ["ADD_PAYMENT_INFO", "Add payment info"], ["ADD_TO_WISHLIST", "Add to wishlist"], ["CONTENT_VIEW", "View content"], ["SEARCH", "Search"], ["LEAD", "Lead"], ["COMPLETE_REGISTRATION", "Complete registration"], ["CONTACT", "Contact"], ["SCHEDULE", "Schedule"], ["SUBMIT_APPLICATION", "Submit application"], ["SUBSCRIBE", "Subscribe"], ["START_TRIAL", "Start trial"]];
+  const ev = (D) => (EVENTS.some((e) => e[0] === D.ov.m.event) ? D.ov.m.event : D.goal === "leads" ? "LEAD" : "PURCHASE");
   const loaded = {};
   // The account's saved Page and dataset are there at once; this adds the rest of what Meta lists for the account (once per account).
   M.loadMeta = async function () {
@@ -25,9 +28,10 @@
       return "";
     },
     setup() {
-      M.loadMeta();
+      M.loadMeta(); { const m = M.D.ov.m; if (m.eg !== M.D.goal) { m.eg = M.D.goal; m.event = ""; } m.event = ev(M.D); } // new goal, new default; show (and send) the event that matches the goal
       const o = "ov.m.", pg = M.profiles("m").map((p) => [p.id, p.name]), px = M.pixels("m").map((p) => [p.id, p.name]);
-      return M.field("Ads run as (Facebook Page)", M.select(o + "page", pg, { empty: "No Page" })) + M.field("Dataset (pixel)", M.select(o + "pixel", px, { empty: "No dataset" }), M.needsPixel() ? "Counts the results of " + M.goal()[1] + "." : "Only needed for Sales and Leads.");
+      return M.field("Ads run as (Facebook Page)", M.select(o + "page", pg, { empty: "No Page" })) + M.field("Dataset (pixel)", M.select(o + "pixel", px, { empty: "No dataset" }), M.needsPixel() ? "Counts the results of " + M.goal()[1] + "." : "Only needed for Sales and Leads.")
+        + (M.needsPixel() ? M.field("Optimise for", M.select(o + "event", EVENTS.map((e) => [e[0], e[1]])), "Meta aims for this event on the dataset.") : "");
     },
     async launch(D, media) {
       const r = M.row("m"), o = D.ov.m, acct = r.a.id;
@@ -57,7 +61,7 @@
       const { error: e3 } = await supabaseClient.from("ad_set_configs").insert(D.sets.map((c, i) => ({
         creative_id: ids[0], label: M.setName(c, i), budget_naira: M.num(c.bud.m), age_min: Number(c.age.m[0]), age_max: Number(c.age.m[1]),
         gender: c.gender === "FEMALE" ? "female" : c.gender === "MALE" ? "male" : "all", geo_type: c.country === "NG" ? "nationwide" : "countries", ...(c.country === "NG" ? {} : { countries: [c.country] }),
-        sort_order: i, advantage_audience: true, ...(c.pm === "manual" && c.pl.length ? { placements: c.pl } : {}),
+        sort_order: i, advantage_audience: true, ...(M.needsPixel() && o.pixel ? { conversion_event: ev(D) } : {}), ...(c.pm === "manual" && c.pl.length ? { placements: c.pl } : {}),
       })));
       if (e3) throw new Error("Could not save the ad set: " + e3.message);
       const res = await sbFn("ai-auto-launch-tests", { creative_ids: ids, budget_currency: r.a.currency });

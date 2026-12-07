@@ -31,7 +31,7 @@
   M.fresh = () => ({
     step: 0, seen: 0, plats: { m: false, t: false, s: false }, acct: { m: "", t: "", s: "" }, goal: "sales", productId: "", name: "", url: "", cta: "SHOP_NOW",
     startMode: "now", startAt: "", vids: [], sets: [M.newSet()], si: 0, ai: 0, tab: "m",
-    ov: { m: { page: "", pixel: "" }, t: { identity: "", pixel: "", event: "" }, s: { profile: "", pixel: "" } }, busy: false, error: "", done: null, savedAt: 0,
+    ov: { m: { page: "", pixel: "", event: "" }, t: { identity: "", pixel: "", event: "" }, s: { profile: "", pixel: "" } }, busy: false, error: "", done: null, savedAt: 0,
   });
   M.D = M.fresh();
   // "bud.t" reads and writes D.bud.t, so one data-set attribute works for flat and nested fields
