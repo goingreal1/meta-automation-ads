@@ -1,0 +1,393 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Revora websites on AWS (replaces Vercel). Two CloudFront addresses: the main site (dashboard, Ads Manager, pages, public API) and the
+  customer-sites address. Pages live in one S3 bucket; the site renderer and the public API run as Lambdas. Deployed by
+  .github/workflows/deploy-web.yml. web-aws/build.js fills in the double-underscore markers (the four CloudFront Function files and the path lists).
+
+Parameters:
+  SupabaseUrl:
+    Type: String
+    Default: https://oicqtpjjwmgsiluvkmpu.supabase.co
+  SupabaseHost:
+    Type: String
+    Default: oicqtpjjwmgsiluvkmpu.supabase.co
+    Description: Where /mcp and the OAuth well-known address are forwarded (same as vercel.json did).
+  AdsLambdaHost:
+    Type: String
+    Default: 4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws
+    Description: Host of the revora-ads Lambda URL (the revora-heavy stack). /ads-api/ is forwarded there.
+  CertificateArn:
+    Type: String
+    Default: ""
+    Description: Leave empty until the cutover. An ACM certificate in us-east-1 that covers every name in WebAliases and SitesAliases.
+  WebAliases:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: Names the main site answers on once the certificate is set (revoracrm.app, dash.revoracrm.app ...).
+  SitesAliases:
+    Type: CommaDelimitedList
+    Default: ""
+    Description: Names the customer-sites address answers on once the certificate is set (sites.revoracrm.app, outreachhq.xyz ...).
+
+Conditions:
+  HasWebCert: !And
+    - !Not [!Equals [!Ref CertificateArn, ""]]
+    - !Not [!Equals [!Select [0, !Ref WebAliases], ""]]
+  HasSitesCert: !And
+    - !Not [!Equals [!Ref CertificateArn, ""]]
+    - !Not [!Equals [!Select [0, !Ref SitesAliases], ""]]
+
+Resources:
+  # ------------------------------------------------------------------ pages bucket
+  # Readable through the S3 website address, but only for requests that carry the secret Referer value CloudFront adds (the stack id).
+  # The files are public pages anyway; this keeps all traffic going through CloudFront. S3 returns 404.html with status 404 for a missing page.
+  ContentBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "revora-web-${AWS::AccountId}-${AWS::Region}"
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: 404.html
+
+  ContentBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ContentBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ReadFromCloudFrontOnly
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${ContentBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                "aws:Referer": !Select [2, !Split ["/", !Ref "AWS::StackId"]]
+
+  # ------------------------------------------------------------------ Lambdas
+  SiteLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-web-site
+      RetentionInDays: 14
+
+  SiteRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "revora-web-site-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${SiteLogs.Arn}:*"
+
+  SiteFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: SiteLogs
+    Properties:
+      FunctionName: revora-web-site
+      Description: Customer websites (/s/<site>/<page> and customer domains). Same renderer as api/site.js.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: ./site-lambda
+      Role: !GetAtt SiteRole.Arn
+      MemorySize: 512
+      Timeout: 15
+      LoggingConfig:
+        LogGroup: !Ref SiteLogs
+      Environment:
+        Variables:
+          SUPABASE_URL: !Ref SupabaseUrl
+          RV_SITES: "1"   # customer-domain mode (the same switch as the .rv-sites file Vercel's sites project had)
+
+  SiteUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt SiteFunction.Arn
+      AuthType: NONE   # public pages; CloudFront is the front door
+
+  SiteUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SiteFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  SiteInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SiteFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-web-api
+      RetentionInDays: 14
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "revora-web-api-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs-only
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "${ApiLogs.Arn}:*"
+
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: ApiLogs
+    Properties:
+      FunctionName: revora-web-api
+      Description: Public REST API (/v1) and the visitor location helper (/api/geo). Same code as api/v1.js and api/geo.js.
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      Code: ./api-lambda
+      Role: !GetAtt ApiRole.Arn
+      MemorySize: 256
+      Timeout: 15
+      LoggingConfig:
+        LogGroup: !Ref ApiLogs
+      Environment:
+        Variables:
+          SUPABASE_URL: !Ref SupabaseUrl
+
+  ApiUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt ApiFunction.Arn
+      AuthType: NONE   # public API; every call carries its own API key, checked in the database
+
+  ApiUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  # ------------------------------------------------------------------ CloudFront functions (code is filled in by web-aws/build.js)
+  WebRequestFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: revora-web-request
+      AutoPublish: true
+      FunctionConfig: { Comment: "Main site redirects, host pages, clean URLs, proxied paths", Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+          __WEB_REQUEST__
+
+  WebResponseFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: revora-web-response
+      AutoPublish: true
+      FunctionConfig: { Comment: "Main site response headers", Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+          __WEB_RESPONSE__
+
+  SitesRequestFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: revora-sites-request
+      AutoPublish: true
+      FunctionConfig: { Comment: "Customer sites pass the typed domain to the renderer", Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+          __SITES_REQUEST__
+
+  SitesResponseFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: revora-sites-response
+      AutoPublish: true
+      FunctionConfig: { Comment: "Customer sites response headers", Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+          __SITES_RESPONSE__
+
+  # ------------------------------------------------------------------ cache rules
+  PagesCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: revora-web-pages
+        Comment: "S3 pages. Short default; every deploy clears the cache. Query strings count (script versions like ?v=2)."
+        DefaultTTL: 3600
+        MinTTL: 0
+        MaxTTL: 86400
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          HeadersConfig: { HeaderBehavior: none }
+          CookiesConfig: { CookieBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: all }
+
+  SitesCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: revora-web-sites
+        Comment: "Customer pages. The renderer sets s-maxage=30; the typed domain is part of the cache key."
+        DefaultTTL: 0
+        MinTTL: 0
+        MaxTTL: 300
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          HeadersConfig: { HeaderBehavior: whitelist, Headers: [x-rv-host] }
+          CookiesConfig: { CookieBehavior: none }
+          QueryStringsConfig: { QueryStringBehavior: all }
+
+  GeoOriginPolicy:
+    Type: AWS::CloudFront::OriginRequestPolicy
+    Properties:
+      OriginRequestPolicyConfig:
+        Name: revora-web-geo
+        Comment: "Passes the visitor's country, city and region to the geo Lambda. Host is not sent, so the Lambda URL accepts the request."
+        HeadersConfig:
+          HeaderBehavior: whitelist
+          Headers: [CloudFront-Viewer-Country, CloudFront-Viewer-City, CloudFront-Viewer-Country-Region]
+        CookiesConfig: { CookieBehavior: none }
+        QueryStringsConfig: { QueryStringBehavior: all }
+
+  # ------------------------------------------------------------------ main site
+  WebDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: "Revora main website (dashboard, Ads Manager, pages, public API)"
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_All
+        Aliases: !If [HasWebCert, !Ref WebAliases, !Ref "AWS::NoValue"]
+        ViewerCertificate: !If
+          - HasWebCert
+          - { AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
+          - { CloudFrontDefaultCertificate: true }
+        Origins:
+          - Id: pages
+            DomainName: !Select [2, !Split ["/", !GetAtt ContentBucket.WebsiteURL]]
+            OriginPath: /web
+            CustomOriginConfig: { OriginProtocolPolicy: http-only, HTTPPort: 80 }
+            OriginCustomHeaders:
+              - { HeaderName: Referer, HeaderValue: !Select [2, !Split ["/", !Ref "AWS::StackId"]] }
+          - Id: api
+            DomainName: !Select [2, !Split ["/", !GetAtt ApiUrl.FunctionUrl]]
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+          - Id: ads
+            DomainName: !Ref AdsLambdaHost
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2], OriginReadTimeout: 60 }
+          - Id: supabase
+            DomainName: !Ref SupabaseHost
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2], OriginReadTimeout: 60 }
+        DefaultCacheBehavior:
+          TargetOriginId: pages
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: !Ref PagesCachePolicy
+          FunctionAssociations:
+            - { EventType: viewer-request, FunctionARN: !GetAtt WebRequestFunction.FunctionARN }
+            - { EventType: viewer-response, FunctionARN: !GetAtt WebResponseFunction.FunctionARN }
+        CacheBehaviors:
+__WEB_BEHAVIORS__
+
+  # ------------------------------------------------------------------ customer sites address
+  SitesDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: "Revora customer websites (sites.revoracrm.app and customer domains)"
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_All
+        Aliases: !If [HasSitesCert, !Ref SitesAliases, !Ref "AWS::NoValue"]
+        ViewerCertificate: !If
+          - HasSitesCert
+          - { AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
+          - { CloudFrontDefaultCertificate: true }
+        Origins:
+          - Id: pages
+            DomainName: !Select [2, !Split ["/", !GetAtt ContentBucket.WebsiteURL]]
+            OriginPath: /sites
+            CustomOriginConfig: { OriginProtocolPolicy: http-only, HTTPPort: 80 }
+            OriginCustomHeaders:
+              - { HeaderName: Referer, HeaderValue: !Select [2, !Split ["/", !Ref "AWS::StackId"]] }
+          - Id: site
+            DomainName: !Select [2, !Split ["/", !GetAtt SiteUrl.FunctionUrl]]
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2], OriginReadTimeout: 30 }
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: !Ref SitesCachePolicy
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac   # AllViewerExceptHostHeader
+          FunctionAssociations:
+            - { EventType: viewer-request, FunctionARN: !GetAtt SitesRequestFunction.FunctionARN }
+            - { EventType: viewer-response, FunctionARN: !GetAtt SitesResponseFunction.FunctionARN }
+        CacheBehaviors:
+__SITES_BEHAVIORS__
+
+Outputs:
+  BucketName:
+    Value: !Ref ContentBucket
+    Description: The deploy workflow uploads pages here (web/ and sites/ folders, 404.html at the top).
+  WebDistributionId:
+    Value: !Ref WebDistribution
+  WebDomainName:
+    Value: !GetAtt WebDistribution.DomainName
+    Description: Test address of the main site, before any real domain points at it.
+  SitesDistributionId:
+    Value: !Ref SitesDistribution
+  SitesDomainName:
+    Value: !GetAtt SitesDistribution.DomainName
+    Description: Test address of the customer-sites address.
+  SiteFunctionUrl:
+    Value: !GetAtt SiteUrl.FunctionUrl
+  ApiFunctionUrl:
+    Value: !GetAtt ApiUrl.FunctionUrl

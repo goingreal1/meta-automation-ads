@@ -1,4 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch.ts";
+import { callFn } from "../_shared/endpoints.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // launch-wa: WhatsApp approval for ad launches that an AI assistant prepared through the Revora MCP.
 //   event "prepare"  { approval_id }      called by a DB trigger when launch_plan creates a launch approval:
@@ -141,6 +143,9 @@ async function describe(planId) {
   const paused = plan.launch_paused === true;
   const startText = lagos(opt?.start_time) ?? "Right away";
   const endText = lagos(opt?.end_time);
+  const platformLines: string[] = Array.isArray(plan.extras_summary) ? plan.extras_summary.map((x)=>String(x?.line ?? "")).filter(Boolean) : [];
+  const multiOnly = plan.multi_only === true;
+  const bb = budgetBreakdown(plan.extras_summary);
   const perSet = sets.map((s, i)=>`• ${s?.label ?? "Ad set " + (i + 1)}: ${nums[i]?.length ?? 0} ad${(nums[i]?.length ?? 0) === 1 ? "" : "s"}${s?.budget_naira ? " (" + naira(s.budget_naira) + "/day)" : ""}`);
   const adBlocks = master.slice(0, 6).map((m, k)=>{
     const f = fileOf.get(m.asset_id);
@@ -156,20 +161,23 @@ async function describe(planId) {
     `🚀 *Launch request: ${campaign}*`,
     plan.product_name ? `Product: ${plan.product_name}` : null,
     plan.objective ? `Objective: ${plan.objective}` : null,
-    `Budget: ${budgetN ? naira(budgetN) + "/day" : "not set"} (${String(plan.budget_type ?? "abo").toUpperCase()})`,
-    `Ad sets: ${sets.length} · Ads: ${totalAds}`,
-    ...perSet,
+    platformLines.length ? "Launches on all of these with one tap:" : null,
+    ...platformLines.map((x)=>`• ${x}`),
+    bb ? `Total budget: ${bb.text}` : multiOnly ? null : `Budget: ${budgetN ? naira(budgetN) + "/day" : "not set"} (${String(plan.budget_type ?? "abo").toUpperCase()})`,
+    multiOnly ? null : `Ad sets: ${sets.length} · Ads: ${totalAds}`,
+    ...(multiOnly ? [] : perSet),
     `Starts: ${startText}${endText ? " · Ends: " + endText : ""}`,
     `Status: ${paused ? "starts paused" : "goes live as soon as you approve"}`,
     "",
     ...adBlocks,
     master.length > 6 ? `…and ${master.length - 6} more ad(s)` : null
   ].filter((x)=>x !== null).join("\n");
-  const question = `Launch *${campaign}*? ${budgetN ? naira(budgetN) + "/day, " : ""}${totalAds} ad${totalAds === 1 ? "" : "s"}, ${paused ? "starts paused" : "goes live on approval"}. Only you can approve: your AI assistant cannot tap these buttons.`;
+  const question = multiOnly ? `Launch *${campaign}* on ${platformLines.map((x)=>x.split(" · ")[0]).join(" + ")} now?${bb ? " Total " + bb.text + "." : ""} Only you can approve: your AI assistant cannot tap these buttons.` : `Launch *${campaign}*${platformLines.length ? " on " + ["Meta", ...platformLines.filter((x)=>!x.startsWith("Meta")).map((x)=>x.split(" · ")[0])].join(" + ") : ""}? ${bb ? "Total " + bb.text + ", " : budgetN ? naira(budgetN) + "/day, " : ""}${totalAds} ad${totalAds === 1 ? "" : "s"}, ${paused ? "starts paused" : "goes live on approval"}. Only you can approve: your AI assistant cannot tap these buttons.`;
   return {
     campaign,
-    budget: budgetN ? naira(budgetN) + "/day" : "not set",
-    adsText: `${totalAds} ad${totalAds === 1 ? "" : "s"} in ${sets.length} ad set${sets.length === 1 ? "" : "s"}`,
+    budget: bb ? "Total " + bb.text : multiOnly ? platformLines.join(" · ") : budgetN ? naira(budgetN) + "/day" : "not set",
+    adsText: multiOnly ? "all platforms together" : `${totalAds} ad${totalAds === 1 ? "" : "s"} in ${sets.length} ad set${sets.length === 1 ? "" : "s"}`,
+    multiOnly,
     startText,
     details,
     question,
@@ -501,20 +509,33 @@ async function reply(payload, from) {
     });
     const vj = await vr.json().catch(()=>null);
     if (!vj?.access_token) return await fail("Could not sign in to start the launch.");
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${vj.access_token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        action: "approve_plan",
-        plan_id: ap.plan_id
-      })
-    });
-    const j = await r.json().catch(()=>({
-        error: `Unexpected reply (${r.status})`
-      }));
+    // A combined plan also carries TikTok / Snapchat parts: they launch at the same moment as the Meta part (or alone when there is no Meta part).
+    const multiOnly = pl?.plan?.multi_only === true;
+    const hasExtras = Object.keys(pl?.plan?.extras ?? {}).length > 0;
+    const [j, xr]: [any, any[]] = await Promise.all([
+      // ai-chat on AWS when app_secrets ai_chat_url is set, otherwise on Supabase. One call, one place: a launch is never repeated on the other side.
+      multiOnly ? Promise.resolve({}) : callFn("ai-chat", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${vj.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          action: "approve_plan",
+          plan_id: ap.plan_id
+        })
+      }).then(async (r)=>await r.json().catch(()=>({
+            error: `Unexpected reply (${r.status})`
+          }))),
+      hasExtras ? runExtras(admin, ap.plan_id, vj.access_token) : Promise.resolve([])
+    ]);
+    const lines = resultLines(xr);
+    const extrasFailed = xr.some((x)=>!x.ok);
+    if (multiOnly && !extrasFailed && xr.length) await admin.from("ai_plans").update({
+      status: "launched",
+      launched_at: new Date().toISOString()
+    }).eq("id", ap.plan_id);
+    if (multiOnly && extrasFailed) j.error = lines.filter((x)=>x.startsWith("⚠️")).join(" ");
     await admin.from("mcp_audit").insert({
       company_id: ap.company_id,
       user_id: ap.user_id,
@@ -532,7 +553,7 @@ async function reply(payload, from) {
       wa_secret_hash: null
     }).eq("id", id);
     const d = await describe(ap.plan_id);
-    await waText(to, `✅ Launched: ${d.campaign}\n${d.budget} · ${d.adsText}\n${d.paused ? "Created paused. Turn it on in Ads Manager or Revora." : "It is going live now. Check it in Ads Manager."}`).catch(()=>{});
+    await waText(to, xr.length ? `${lines.some((x)=>x.startsWith("⚠️")) ? "⚠️ Launched with a problem" : "✅ Launched"}: ${d.campaign}\n${lines.join("\n")}${d.multiOnly ? "" : `\n${d.budget} · ${d.adsText}`}` : `✅ Launched: ${d.campaign}\n${d.budget} · ${d.adsText}\n${d.paused ? "Created paused. Turn it on in Ads Manager or Revora." : "It is going live now. Check it in Ads Manager."}`).catch(()=>{});
     return {
       ok: true,
       launched: true

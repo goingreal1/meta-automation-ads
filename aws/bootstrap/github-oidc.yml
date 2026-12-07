@@ -17,6 +17,10 @@ Parameters:
   StackName:
     Type: String
     Default: revora-heavy
+  WebStackName:
+    Type: String
+    Default: revora-web
+    Description: Second stack, for the website on AWS (S3 + CloudFront + two Lambdas). See web-aws/template.yaml and .github/workflows/deploy-web.yml.
   ArtifactBucketName:
     Type: String
     Default: revora-deploy-artifacts-751702759480-af-south-1
@@ -60,7 +64,9 @@ Resources:
               - Sid: Stack
                 Effect: Allow
                 Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:DescribeStackEvents, cloudformation:GetTemplateSummary, cloudformation:GetTemplate]
-                Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}/*"
+                Resource:
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${WebStackName}/*"
               - Sid: BuildFiles
                 Effect: Allow
                 Action: [s3:PutObject, s3:GetObject, s3:ListBucket, s3:GetBucketLocation]
@@ -77,6 +83,20 @@ Resources:
                 Effect: Allow
                 Action: [logs:CreateLogGroup, logs:DeleteLogGroup, logs:PutRetentionPolicy, logs:TagResource, logs:UntagResource, logs:ListTagsForResource]
                 Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/revora-*"
+              # The website stack (revora-web): its pages bucket, its CloudFront addresses, functions and cache rules.
+              # CloudFront has no per-name limits for creating things, so these two are scoped to the account and the bucket name only.
+              - Sid: WebsiteBucket
+                Effect: Allow
+                Action: ["s3:*"]
+                Resource: ["arn:aws:s3:::revora-web-*", "arn:aws:s3:::revora-web-*/*"]
+              - Sid: WebsiteCloudFront
+                Effect: Allow
+                Action: ["cloudfront:*"]
+                Resource: "*"
+              - Sid: WebsiteCertificateRead
+                Effect: Allow
+                Action: [acm:DescribeCertificate, acm:ListCertificates, acm:GetCertificate]
+                Resource: "*"
               - Sid: LogGroupLookup
                 Effect: Allow
                 Action: [logs:DescribeLogGroups]

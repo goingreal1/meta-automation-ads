@@ -85,7 +85,7 @@ function render(d, query, preview) {
 
 // The dedicated sites project ships a marker file next to this handler (see sites-app/build.js). Only that
 // project serves customer custom domains; the dashboard project keeps redirecting /s/... to the sites origin.
-const IS_SITES_PROJECT = fs.existsSync(path.join(ROOT, ".rv-sites"));
+const IS_SITES_PROJECT = fs.existsSync(path.join(ROOT, ".rv-sites")) || process.env.RV_SITES === "1";   // the AWS site Lambda sets RV_SITES=1
 
 module.exports = async function handler(req, res) {
   try {

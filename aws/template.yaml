@@ -394,6 +394,14 @@ Resources:
             Principal: { Service: lambda.amazonaws.com }
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: read-save-own-settings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                # The Lambda creates the secret itself the first time (the GitHub deploy role is not allowed to create secrets), then only reads/updates it.
+                Action: [secretsmanager:GetSecretValue, secretsmanager:PutSecretValue, secretsmanager:CreateSecret]
+                Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:revora/env*"
         - PolicyName: write-own-logs-only
           PolicyDocument:
             Version: "2012-10-17"
@@ -467,6 +475,14 @@ Resources:
             Principal: { Service: lambda.amazonaws.com }
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: read-save-own-settings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                # The Lambda creates the secret itself the first time (the GitHub deploy role is not allowed to create secrets), then only reads/updates it.
+                Action: [secretsmanager:GetSecretValue, secretsmanager:PutSecretValue, secretsmanager:CreateSecret]
+                Resource: !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:revora/env*"
         - PolicyName: write-own-logs-only
           PolicyDocument:
             Version: "2012-10-17"
@@ -801,6 +817,274 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  McpMultiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-multi
+      RetentionInDays: 14
+
+  McpMultiFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpMultiLogs
+    Properties:
+      FunctionName: revora-mcp-multi
+      Description: "MCP multi-platform launch (one combined card for Meta, TikTok and Snapchat) tools (same code as the Supabase function mcp-multi). Switched off until the mcp router points at it."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpMultiLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp-multi
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+
+  McpMultiUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpMultiFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpMultiUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpMultiFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpMultiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpMultiFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  McpRouterLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-mcp-router
+      RetentionInDays: 14
+
+  McpRouterFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: McpRouterLogs
+    Properties:
+      FunctionName: revora-mcp-router
+      Description: "The MCP router (same code as the Supabase function mcp): the address every AI app talks to, the Launch card and the PIN forms. Switched off until the Vercel /mcp rewrite points at it; the Supabase copy keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref McpRouterLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: mcp
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+
+  McpRouterUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt McpRouterFunction.Arn
+      AuthType: NONE   # public address; the code refuses any call without the x-internal-key. Server-to-server only, so no CORS.
+
+  McpRouterUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpRouterFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  McpRouterInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref McpRouterFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  AiChatLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-ai-chat
+      RetentionInDays: 14
+
+  AiChatFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: AiChatLogs
+    Properties:
+      FunctionName: revora-ai-chat
+      Description: "ai-chat (chat brain, approve_plan, Meta launch): same code as the Supabase function. Switched off until callers point at it; Supabase keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref AiChatLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: ai-chat
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+          OPENAI_API_KEY: !Ref McpOpenAiKey
+          PAYSTACK_SECRET_KEY: !Ref McpPaystackKey
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+
+  AiChatUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt AiChatFunction.Arn
+      AuthType: NONE   # public address; the function checks its own callers (user login, Meta signature, or the internal key).
+
+  AiChatUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AiChatFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  AiChatInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AiChatFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  HandleWhatsappReplyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-handle-whatsapp-reply
+      RetentionInDays: 14
+
+  HandleWhatsappReplyFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: HandleWhatsappReplyLogs
+    Properties:
+      FunctionName: revora-handle-whatsapp-reply
+      Description: "handle-whatsapp-reply (WhatsApp inbound, buttons, pushes): same code as the Supabase function. Switched off until Meta's webhook and the callers point at it; Supabase keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref HandleWhatsappReplyLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: handle-whatsapp-reply
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+          META_ACCESS_TOKEN: !Ref McpMetaAccessToken
+          R2_ACCESS_KEY_ID: !Ref McpR2AccessKeyId
+          R2_SECRET_ACCESS_KEY: !Ref McpR2SecretAccessKey
+          R2_ACCOUNT_ID: !Ref McpR2AccountId
+          R2_BUCKET: !Ref McpR2Bucket
+          R2_PUBLIC_URL: !Ref McpR2PublicUrl
+
+  HandleWhatsappReplyUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt HandleWhatsappReplyFunction.Arn
+      AuthType: NONE   # public address; the function checks its own callers (user login, Meta signature, or the internal key).
+
+  HandleWhatsappReplyUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref HandleWhatsappReplyFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  HandleWhatsappReplyInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref HandleWhatsappReplyFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  LaunchWaLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/revora-launch-wa
+      RetentionInDays: 14
+
+  LaunchWaFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: LaunchWaLogs
+    Properties:
+      FunctionName: revora-launch-wa
+      Description: "launch-wa (WhatsApp Launch / Cancel approval for AI-prepared launches): same code as the Supabase function. Switched off until the database trigger and callers point at it; Supabase keeps running as the fallback."
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      Code: ./mcp-build
+      Role: !GetAtt McpGroupsRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [ReserveMcp, !Ref McpReservedConcurrency, !Ref "AWS::NoValue"]
+      LoggingConfig:
+        LogGroup: !Ref LaunchWaLogs
+      Environment:
+        Variables:
+          MCP_ENTRY: launch-wa
+          SUPABASE_URL: !Ref SupabaseUrl
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          SUPABASE_ANON_KEY: !Ref McpAnonKey
+
+  LaunchWaUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt LaunchWaFunction.Arn
+      AuthType: NONE   # public address; the function checks its own callers (user login, Meta signature, or the internal key).
+
+  LaunchWaUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LaunchWaFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  LaunchWaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LaunchWaFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
 Outputs:
   ScreenshotFunctionUrl:
     Value: !GetAtt ScreenshotUrl.FunctionUrl
@@ -832,3 +1116,18 @@ Outputs:
   McpHousingFunctionUrl:
     Value: !GetAtt McpHousingUrl.FunctionUrl
     Description: Goes into MCP_GROUP_URLS on the Supabase mcp function as "mcp-housing". Until then nothing calls it.
+  McpMultiFunctionUrl:
+    Value: !GetAtt McpMultiUrl.FunctionUrl
+    Description: Goes into MCP_GROUP_URLS (or the app_secrets row mcp_group_urls) as "mcp-multi". Until then the mcp router runs the same code itself.
+  McpRouterFunctionUrl:
+    Value: !GetAtt McpRouterUrl.FunctionUrl
+    Description: The MCP router on AWS. To switch over, point the Vercel /mcp rewrites (vercel.json) at this address plus /mcp/_site. Undo by pointing them back at Supabase.
+  AiChatFunctionUrl:
+    Value: !GetAtt AiChatUrl.FunctionUrl
+    Description: The ai-chat function on AWS (switched off until callers point at it).
+  HandleWhatsappReplyFunctionUrl:
+    Value: !GetAtt HandleWhatsappReplyUrl.FunctionUrl
+    Description: The handle-whatsapp-reply function on AWS (switched off until callers point at it).
+  LaunchWaFunctionUrl:
+    Value: !GetAtt LaunchWaUrl.FunctionUrl
+    Description: The launch-wa function on AWS (switched off until callers point at it).

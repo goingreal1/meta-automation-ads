@@ -1,0 +1,39 @@
+name: Compare Vercel and AWS website
+
+# Read-only. Requests the live Vercel site and the new AWS test addresses and lists every difference (status, redirect, headers, page content).
+# Run it by hand after "Deploy website to AWS" has run; the two test addresses are printed in that job's summary.
+on:
+  workflow_dispatch:
+    inputs:
+      web_domain:
+        description: Main site test address (looks like d1234abcd.cloudfront.net)
+        required: true
+      sites_domain:
+        description: Customer sites test address (looks like d5678efgh.cloudfront.net)
+        required: true
+      site_slug:
+        description: A published site to compare (optional, for example my-shop)
+        required: false
+      site_page:
+        description: Page of that site (optional)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare
+        env:
+          WEB: ${{ inputs.web_domain }}
+          SITES: ${{ inputs.sites_domain }}
+          SLUG: ${{ inputs.site_slug }}
+          PAGE: ${{ inputs.site_page }}
+        run: node web-aws/compare.js --web "$WEB" --sites "$SITES" --slug "$SLUG" --page "$PAGE"

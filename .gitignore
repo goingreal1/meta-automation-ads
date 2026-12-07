@@ -14,3 +14,6 @@ sites/
 sites-app/.vercel/
 aws/*-build/
 aws/**/node_modules/
+
+# web-aws build output
+web-aws/build/

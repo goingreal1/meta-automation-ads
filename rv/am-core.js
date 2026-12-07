@@ -55,7 +55,7 @@
   AM.money = (v, a, dec) => { a = a || AM.acct(); const d = dec ?? a.dec; return a.cur + (+v || 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
   AM.num = (v) => (+v || 0).toLocaleString("en-US");
   AM.acct = () => AM.accounts.find((a) => a.key === S.acct) || AM.accounts[0] || null;
-  AM.toast = (m) => { const t = $("#toast"); if (!t) return; t.textContent = m; t.style.display = "block"; clearTimeout(AM._tt); AM._tt = setTimeout(() => { t.style.display = "none"; }, 3800); };
+  AM.toast = (m) => { const t = $("#toast"); if (!t) return; t.textContent = m; t.style.display = "block"; clearTimeout(AM._tt); AM._tt = setTimeout(() => { t.style.display = "none"; }, Math.min(12000, Math.max(3800, String(m).length * 70))); };
 
   // ---------- calls ----------
   AM.token = async () => (await sb.auth.getSession()).data.session?.access_token || "";
@@ -102,11 +102,13 @@
     if (!out.some((a) => a.key === S.acct)) S.acct = out[0]?.key || null;
   }
   AM.loadAccounts = loadAccounts;
+  // How many unfinished campaigns this person has (shown on the Drafts button). Quiet on any error: the button still works.
+  AM.loadDrafts = async () => { try { const r = await sb.from("campaign_drafts").select("id", { count: "exact", head: true }); if (!r.error && typeof r.count === "number" && r.count !== AM.drafts) { AM.drafts = r.count; if (AM.view === "app") drawTop(); } } catch (_) { /* no count */ } };
 
   // ---------- shell ----------
   function drawNav() {
     const wide = window.innerWidth > 860;
-    $("#nav").innerHTML = `<div class="brand"><i>R</i>Ads Manager</div><small>Manage</small>` +
+    $("#nav").innerHTML = `<div class="brand"><img src="/images/brands/revora-logo-64.png" alt="" width="28" height="28">Ads Manager</div><small>Manage</small>` +
       NAV.map((n) => `<button class="it${S.page === n[0] ? " on" : ""}" data-p="${n[0]}">${ic(n[1])}<span class="lbl">${wide ? n[2] : n[3]}</span></button>`).join("") +
       `<div class="grow"></div><a class="ext" href="${DASH}" data-dash="1">${ic("set")}Revora dashboard</a>`;
   }
@@ -130,6 +132,7 @@
       <h6>Link another</h6><a class="menu-link" href="${DASH}" data-dash="1">${ic("plus")}<span class="nm"><b>Link an ad account</b><span>Opens the Revora dashboard, Settings</span></span></a></div>` : ""}</div>
     <span class="sp"></span>
     ${S.page === "campaigns" ? rangeSeg() : `<select class="sel-s" id="rng" aria-label="Date range">${RANGES.map((r) => `<option value="${r[0]}"${r[0] === S.range ? " selected" : ""}>${r[1]}</option>`).join("")}</select>`}
+    <button type="button" class="btn drafts" data-drafts title="Continue a campaign you started">Drafts${AM.drafts ? `<span class="cnt">${AM.drafts}</span>` : ""}</button>
     <button type="button" class="btn pri" data-create title="Set up a new campaign">${ic("plus")}<span class="hide-m">Create</span></button>
     <div class="acct" style="position:relative"><button class="avatar" id="userBtn" aria-label="Your account" aria-haspopup="menu" style="border:0">${initial}</button>
      ${S.userMenu ? `<div class="menu" style="left:auto;right:0;width:240px"><h6>${esc(AM.user?.email || "")}</h6><a class="menu-link" href="${DASH}" data-dash="1"><span class="nm"><b>Revora dashboard</b></span></a><button data-signout><span class="nm"><b>Sign out</b></span></button></div>` : ""}</div>`;
@@ -169,24 +172,25 @@
   };
   // Create: shows the campaign setup (the dashboard's own screens) in a window on top of THIS page. It is a same-site frame with the setup opened at
   // once (#go=new&embed=1), so there is no new tab and no dashboard around it. When the setup closes (Cancel, or after launching) the frame goes away.
-  AM.create = async (fromRoute) => {
+  AM.create = async (fromRoute, go) => {
     if (document.getElementById("createFrame")) return;
     if (!fromRoute) setRoute(S.page + "/new");
     const box = document.createElement("div");
     box.id = "createFrame"; box.className = "create-frame";
     box.innerHTML = '<div class="create-spin"><div class="skel" style="width:56px;height:56px;border-radius:50%"></div><p>Opening campaign setup…</p></div><button type="button" class="create-x" aria-label="Close">✕</button>';
     document.body.appendChild(box);
-    const close = (refresh) => { window.removeEventListener("message", onMsg); box.remove(); if (location.hash.endsWith("/new")) setRoute(S.page, true); if (refresh) AM.go(S.page, true); };
+    const close = (refresh) => { window.removeEventListener("message", onMsg); box.remove(); if (location.hash.endsWith("/new")) setRoute(S.page, true); if (refresh) AM.go(S.page, true); AM.loadDrafts(); };
     box.querySelector(".create-x").addEventListener("click", () => close(false));
     const origin = new URL(DASH).origin;
     const onMsg = (e) => {
       if (e.origin !== origin || !e.data || e.data.revora !== "embed") return;
       if (e.data.type === "login") { location.href = AM.loginUrl(false); return; }
       if (e.data.type === "ready") { const f = box.querySelector("iframe"); if (f) f.classList.add("on"); box.querySelector(".create-spin")?.remove(); box.querySelector(".create-x")?.remove(); }
+      else if (e.data.type === "toast") AM.toast(String(e.data.message || "").slice(0, 300)); // launch result from the frame, which closes right after
       else if (e.data.type === "closed") close(true);
     };
     window.addEventListener("message", onMsg);
-    let hash = "go=new&embed=1" + (AM.acct() && AM.acct().p === "tt" ? "&p=tt" : "");
+    let hash = "go=" + (go === "drafts" ? "drafts" : "new") + "&embed=1" + (AM.acct() && AM.acct().p === "tt" ? "&p=tt" : "") + (AM.acct() && AM.acct().p === "meta" ? "&a=" + encodeURIComponent(AM.acct().id) : ""); // the ad account picked here is the one the setup must use
     if (location.origin !== origin) { // another address has its own login: pass a one-time code so the frame opens signed in
       try { const j = await AM.ads("auth/handoff", {}); if (j && j.token_hash) hash = "h=" + encodeURIComponent(j.token_hash) + "&" + hash; } catch (_) { /* the frame shows the dashboard sign-in */ }
     }
@@ -202,6 +206,7 @@
     if (t.closest("[data-signout]")) { e.preventDefault(); AM.signOut(); return; }
     const rg = t.closest("[data-rng]"); if (rg) { S.range = rg.dataset.rng; try { localStorage.setItem("am_range", S.range); } catch (_) { /* ignore */ } AM.draw(); if (AM.onRange) AM.onRange(); return; }
     if (t.closest("[data-create]")) { e.preventDefault(); AM.create(); return; }
+    if (t.closest("[data-drafts]")) { e.preventDefault(); AM.create(false, "drafts"); return; }
     if (t.closest("a[data-dash]")) { e.preventDefault(); AM.openDash(); return; }
     if (t.closest("#userBtn")) { S.userMenu = !S.userMenu; S.menu = false; AM.draw(); return; }
     if (t.closest("#acctBtn")) { S.menu = !S.menu; S.userMenu = false; AM.draw(); return; }
@@ -239,6 +244,7 @@
     drawNav(); drawTop();
     try { await loadAccounts(); } catch (e) { AM.toast("Could not load your ad accounts. " + (e.message || "")); }
     AM.draw();
+    AM.loadDrafts();
     if (AM.onPage) AM.onPage(S.page);
   }
   AM.boot = async function boot() {

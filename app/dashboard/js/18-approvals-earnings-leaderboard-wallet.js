@@ -145,6 +145,7 @@ const BV_TOAST_ICONS = {
   err: '<path d="M12 7v6.5M12 17.2v.1"/>',
 };
 function bvToast(message, type = "ok") {
+  if (window.bvEmbed) { try { parent.postMessage({ revora: "embed", type: "toast", message: String(message ?? "") }, location.origin); } catch (_) { /* parent is on another site */ } }
   const wrap = document.getElementById("bvToastWrap");
   if (!wrap) return;
   const text = String(message ?? "");

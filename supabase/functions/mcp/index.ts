@@ -1,4 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch.ts";
+import { multiGroup } from "../_shared/multi-tools.ts";
+import { callFn } from "../_shared/endpoints.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 // Revora MCP server (Model Context Protocol, streamable HTTP, stateless JSON): the ROUTER.
 // Lets the Claude app and ChatGPT use Revora: the person signs in with their own Revora account (Supabase OAuth),
@@ -6,7 +9,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 //
 // This function only does what rarely changes: sign-in, the JSON-RPC protocol, the inline PIN form, receipts, the transfer-PIN
 // endpoints, and the audit log and daily limits. The tools themselves live in small functions it calls internally:
-//   mcp-ads (ads, products, kill rules, playbook), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
+//   mcp-ads (ads, products, kill rules, playbook), mcp-multi (one launch on two or three platforms with one combined card; runs inside this function, see _shared/multi-tools.ts), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
 //   mcp-social (Revora's own Facebook and Instagram posts, HQ admins only), mcp-plan (ads per ad set in plan_campaign and update_plan),
 //   mcp-code (sites as real files: read, search, patch, history and rollback).
 // To change a tool, redeploy only the function that holds it. Each group answers { action: "list" } and { action: "call", tool, args, ctx }.
@@ -300,20 +303,34 @@ async function launchWidgetApprove(req) {
     });
     const vj = await vr.json().catch(()=>null);
     if (!vj?.access_token) throw new Error("sign-in failed");
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/ai-chat`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${vj.access_token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        action: "approve_plan",
-        plan_id: ap.plan_id
-      })
-    });
-    const j = await r.json().catch(()=>({
-        error: `Unexpected reply (${r.status})`
-      }));
+    // A combined plan also carries TikTok / Snapchat parts: they launch at the same moment as the Meta part (or alone when there is no Meta part).
+    const { data: prow } = await admin.from("ai_plans").select("plan").eq("id", ap.plan_id).maybeSingle();
+    const multiOnly = prow?.plan?.multi_only === true;
+    const hasExtras = Object.keys(prow?.plan?.extras ?? {}).length > 0;
+    const [j, xr]: [any, any[]] = await Promise.all([
+      // ai-chat on AWS when app_secrets ai_chat_url is set, otherwise on Supabase. One call, one place: a launch is never repeated on the other side.
+      multiOnly ? Promise.resolve({}) : callFn("ai-chat", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${vj.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          action: "approve_plan",
+          plan_id: ap.plan_id
+        })
+      }).then(async (r)=>await r.json().catch(()=>({
+            error: `Unexpected reply (${r.status})`
+          }))),
+      hasExtras ? runExtras(admin, ap.plan_id, vj.access_token) : Promise.resolve([])
+    ]);
+    const lines = resultLines(xr);
+    const extrasFailed = xr.some((x)=>!x.ok);
+    if (multiOnly && !extrasFailed && xr.length) await admin.from("ai_plans").update({
+      status: "launched",
+      launched_at: new Date().toISOString()
+    }).eq("id", ap.plan_id);
+    if (multiOnly && extrasFailed) j.error = lines.filter((x)=>x.startsWith("⚠️")).join(" ");
     await admin.from("mcp_audit").insert({
       company_id: ap.company_id,
       user_id: ap.user_id,
@@ -340,7 +357,14 @@ async function launchWidgetApprove(req) {
     return jres({
       ok: true,
       launched: true,
-      message: String(j?.message ?? j?.summary ?? "").slice(0, 300)
+      message: [
+        String(j?.message ?? j?.summary ?? "").slice(0, 300),
+        ...lines
+      ].filter(Boolean).join("\n").slice(0, 600),
+      platforms: xr.map((x)=>({
+          platform: x.platform,
+          ok: x.ok
+        }))
     });
   } catch (e) {
     await admin.from("launch_approvals").update({
@@ -602,7 +626,7 @@ a{color:var(--accent)}
   function drawLaunch() {
     if (W.state === "launched") { root.innerHTML = '<div class="brand">REVORA</div><div class="amt">Launched ✅</div><div class="note">' + esc(W.campaign) + ' is going live' + (W.paused ? ' (starts paused)' : '') + '. Check it in Ads Manager.</div>'; resize(); return; }
     root.innerHTML = '<div class="brand">REVORA · LAUNCH</div><div class="amt" style="font-size:20px">' + esc(W.campaign) + '</div>' +
-      lrow("Objective", W.objective) + lrow("Budget type", W.budget_type) + lrow("Daily budget", W.daily_budget) + lrow("Ad sets", W.ad_sets) + lrow("Ads", W.ads) + lrow("Starts", W.start) + lrow("Ends", W.ends) + lrow("Status", W.paused ? "Starts paused" : "Goes live now") +
+      lrow("Objective", W.objective) + (W.platforms ? W.platforms.map(function (x) { return lrow("Launches on", x); }).join("") : "") + lrow("Budget type", W.budget_type) + lrow(W.platforms ? "Total per day" : "Daily budget", W.daily_budget) + lrow("Ad sets", W.ad_sets) + lrow("Ads", W.ads) + lrow("Starts", W.start) + lrow("Ends", W.ends) + lrow("Status", W.paused ? "Starts paused" : "Goes live now") +
       (SECRET ? '<button id="go">Launch</button><div id="m"></div><div class="note">Tapping Launch is your approval. Your assistant cannot do this for you.</div>' : '<div class="note">This card cannot launch here. Ask your assistant to prepare the launch again.</div>');
     var go = document.getElementById("go");
     if (go) go.onclick = function () {
@@ -700,6 +724,7 @@ function clip(args) {
 const GROUPS = [
   "mcp-plan",
   "mcp-ads",
+  "mcp-multi",
   "mcp-money",
   "mcp-studio",
   "mcp-social",
@@ -707,7 +732,12 @@ const GROUPS = [
   "mcp-housing"
 ];
 // Deliberately NOT listed: PAYSTACK_SECRET_KEY, RESEND_API_KEY, RESEND_FROM_EMAIL (they can move money or send email as Revora). Those are set on the AWS side by hand (GitHub secrets).
-const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL"];
+// Everything the one-time copy to AWS may carry (names only; the Supabase built-ins SUPABASE_URL / SERVICE_ROLE are never copied: AWS already has them).
+const MCP_ALL_ENV_NAMES = ["ADMIN_WHATSAPP_NUMBER", "AI_BUILDER_DAILY_LIMIT", "AI_TEAM_MODEL", "ALERT_TO_NUMBER", "ANTHROPIC_API_KEY", "AUTOPILOT_PAGE_MODEL", "BUSINESS_NAME", "CAPI_ALLOWED_ORIGIN", "CLOUDFLARE_API_TOKEN", "CRON_SECRET", "DAILY_BUDGET_LIMIT_NAIRA", "DASHBOARD_BASE_URL", "DASHBOARD_URL", "ELEVENLABS_AGENT_ID", "ELEVENLABS_API_KEY", "ELEVENLABS_PHONE_NUMBER_ID", "ELEVENLABS_WEBHOOK_SECRET", "FB_ACCESS_TOKEN", "FB_PIXEL_ID", "IMAGE_DAILY_CAP", "IMAGE_MODEL", "LEARN_VIDEO_MODEL", "LEARN_VISION_MODEL", "MCP_GROUP_URLS", "MCP_TRANSFER_DAY_MAX", "MCP_TRANSFER_MAX", "OPENAI_API_KEY", "PAYSTACK_PREFERRED_BANK", "PAYSTACK_SECRET_KEY", "RESEND_API_KEY", "RESEND_FROM_EMAIL", "REVORA_WABA_ID", "RUNWAY_API_KEY", "SCREENSHOT_URL", "SHIPBUBBLE_API_KEY", "SHIPBUBBLE_FALLBACK_EMAIL_DOMAIN", "SITE_AI_MODEL", "TERMII_API_KEY", "TERMII_SENDER_ID", "TRANSCODE_URL", "WEBHOOK_VERIFY_TOKEN", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_ES_CONFIG_ID", "WHATSAPP_PHONE_NUMBER_ID", "BEOLIV_WHATSAPP_ACCESS_TOKEN", "BEOLIV_WHATSAPP_PHONE_NUMBER_ID", "ADS_LAMBDA_URL", "SUPABASE_ANON_KEY"];
+const MCP_ALL_ENV_PREFIXES = ["META_", "R2_", "WHATSAPP_TPL_", "VERCEL_"];
+const MCP_ENV_NAMES = ["META_ACCESS_TOKEN", "META_BUSINESS_ID", "SUPABASE_ANON_KEY", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_PUBLIC_URL", "OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_DAILY_CAP", "MCP_TRANSFER_MAX", "MCP_TRANSFER_DAY_MAX", "TRANSCODE_URL",
+  // used by ai-chat, handle-whatsapp-reply and launch-wa when they run on AWS (they read them from here at start-up, like the groups above)
+  "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "BEOLIV_WHATSAPP_ACCESS_TOKEN", "BEOLIV_WHATSAPP_PHONE_NUMBER_ID", "META_APP_SECRET", "WEBHOOK_VERIFY_TOKEN", "WHATSAPP_TPL_LAUNCH_APPROVAL", "WHATSAPP_TPL_LAUNCH_APPROVAL_V2", "CLOUDFLARE_API_TOKEN"];
 const known = new Map();
 // A group can run on AWS instead of Supabase. The addresses are JSON like {"mcp-housing":"https://....lambda-url.af-south-1.on.aws/"},
 // read from the app_secrets row "mcp_group_urls" (changeable with one SQL statement, no redeploy; remembered for 20 seconds) or, if the row
@@ -715,16 +745,24 @@ const known = new Map();
 let awsUrls = {};
 let awsUrlsAt = 0;
 try { awsUrls = JSON.parse(Deno.env.get("MCP_GROUP_URLS") || "{}"); } catch  { awsUrls = {}; }
-async function groupUrls() {
-  if (Date.now() - awsUrlsAt < 20_000) return awsUrls;
+let awsUrlsLoad: Promise<Record<string, string>> | null = null;
+function groupUrls() {
+  // Everyone who asks while the addresses are being read waits for that same read. (Before, only the first caller waited and the others
+  // used the empty starting list, so a fresh worker sent most groups to Supabase.)
+  if (awsUrlsLoad && Date.now() - awsUrlsAt < 20_000) return awsUrlsLoad;
   awsUrlsAt = Date.now();
-  try {
-    const { data } = await admin.from("app_secrets").select("value").eq("key", "mcp_group_urls").maybeSingle();
-    if (data?.value) awsUrls = JSON.parse(data.value);
-  } catch  { /* keep what we had */ }
-  return awsUrls;
+  awsUrlsLoad = (async ()=>{
+    try {
+      const { data } = await admin.from("app_secrets").select("value").eq("key", "mcp_group_urls").maybeSingle();
+      if (data?.value) awsUrls = JSON.parse(data.value);
+    } catch  { /* keep what we had */ }
+    return awsUrls;
+  })();
+  return awsUrlsLoad;
 }
 async function groupCall(group, payload) {
+  // mcp-multi runs inside this function: the project has no room for another function.
+  if (group === "mcp-multi") return await multiGroup(payload);
   const post = (url)=>fetch(url, {
       method: "POST",
       headers: {
@@ -962,8 +1000,18 @@ async function callTool(name, args, c, client) {
       ads: adsShown,
       paused: pl2.launch_paused === true,
       start: fmt(opt?.start_time) ?? "Right away",
-      ends: fmt(opt?.end_time)
+      ends: fmt(opt?.end_time),
+      platforms: Array.isArray(pl2.extras_summary) && pl2.extras_summary.length ? pl2.extras_summary.map((x)=>String(x?.line ?? "")).filter(Boolean) : null
     };
+    const bb = budgetBreakdown(pl2.extras_summary);
+    if (bb) widget.daily_budget = bb.text;
+    if (pl2.multi_only === true) {
+      widget.objective = pl2.objective ?? null;
+      widget.budget_type = null;
+      widget.daily_budget = bb ? bb.text : null;
+      widget.ad_sets = null;
+      widget.ads = null;
+    }
     const approveLines = [
       "NOT launched yet. Nothing is spent until the person approves. They can approve in either of two ways, and one is enough:",
       "1) The Launch card now showing under your reply: they tap Launch on it.",
@@ -1341,6 +1389,13 @@ Deno.serve(async (req)=>{
     let diff = a.length ^ b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a[i] ^ b[i];
     if (!SERVICE_KEY || diff !== 0) return jres({ error: "forbidden" }, 403);
     const out = {};
+    const want = await req.json().then((b) => !!b?.all).catch(() => false);
+    if (want) {
+      // One-time copy of every setting to AWS (the AWS side saves them in its own secret store the first time it starts empty). Remove this branch once the copy is done.
+      const env = Deno.env.toObject();
+      for (const k of Object.keys(env)) if (env[k] && (MCP_ALL_ENV_NAMES.includes(k) || MCP_ALL_ENV_PREFIXES.some((p) => k.startsWith(p)))) out[k] = env[k];
+      return jres({ env: out });
+    }
     for (const k of MCP_ENV_NAMES) { const v = Deno.env.get(k); if (v) out[k] = v; }
     return jres({ env: out });
   }

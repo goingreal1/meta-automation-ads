@@ -1,0 +1,80 @@
+name: Deploy website to AWS (S3 + CloudFront)
+
+# Builds the website for AWS and publishes it. It does NOT change which address visitors reach: real domains keep pointing at Vercel
+# until the cutover. Switched off until the repository variable WEB_DEPLOY is "on" (so it never shows a red check before AWS is ready).
+# No AWS keys are stored: GitHub proves who it is to AWS (OIDC) and assumes the role in AWS_ROLE_ARN (same role as deploy-aws.yml).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["supabase/**", "aws/**", "docs/**", "scripts/**", "voice-agent/**", "**/*.md", "**/*.sql", ".github/workflows/deploy-aws.yml"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'af-south-1' }}
+  STACK_NAME: revora-web
+
+jobs:
+  deploy:
+    if: ${{ vars.WEB_DEPLOY == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests (edge rules against vercel.json, both Lambdas)
+        run: |
+          node web-aws/test/edge.test.js
+          node web-aws/test/lambda.test.js
+      - name: Build
+        run: node web-aws/build.js
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Package (uploads the Lambda zips to S3)
+        working-directory: web-aws/build
+        run: |
+          aws cloudformation package \
+            --template-file template.yaml \
+            --s3-bucket "${{ vars.AWS_DEPLOY_BUCKET }}" \
+            --s3-prefix revora-web \
+            --output-template-file packaged.yaml
+      - name: Deploy the stack
+        working-directory: web-aws/build
+        run: |
+          aws cloudformation deploy \
+            --template-file packaged.yaml \
+            --stack-name "$STACK_NAME" \
+            --s3-bucket "${{ vars.AWS_DEPLOY_BUCKET }}" \
+            --s3-prefix revora-web \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              "CertificateArn=$(jq -r .certificateArn ../domains.json)" \
+              "WebAliases=$(jq -r '.webAliases | join(",")' ../domains.json)" \
+              "SitesAliases=$(jq -r '.sitesAliases | join(",")' ../domains.json)"
+      - name: Upload the pages
+        id: up
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          BUCKET=$(out BucketName)
+          aws s3 sync web-aws/build/static/web "s3://$BUCKET/web" --delete --only-show-errors
+          aws s3 sync web-aws/build/static/sites "s3://$BUCKET/sites" --delete --only-show-errors
+          aws s3 cp web-aws/build/static/404.html "s3://$BUCKET/404.html" --only-show-errors
+          aws cloudfront create-invalidation --distribution-id "$(out WebDistributionId)" --paths "/*" > /dev/null
+          aws cloudfront create-invalidation --distribution-id "$(out SitesDistributionId)" --paths "/*" > /dev/null
+          {
+            echo "### Website deployed to AWS"
+            echo "Main site test address: https://$(out WebDomainName)"
+            echo "Customer sites test address: https://$(out SitesDomainName)"
+          } >> "$GITHUB_STEP_SUMMARY"

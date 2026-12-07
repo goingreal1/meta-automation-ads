@@ -136,6 +136,17 @@ function bcChooseDataset(id) {
   CB.error = ""; bcRender(); bcChanged();
 }
 
+// The ad account the campaign is built on. It starts on the one picked in Ads Manager (or the dashboard); changing it clears what belongs to
+// the old account (Page, dataset, audiences) and reads the new account's lists.
+function bcChooseAccount(id) {
+  if (!CB || !id || id === activeAccountId || !accountsList.some((a) => a.id === id)) return;
+  activeAccountId = id;
+  ["acctSelector", "acctSelectorMobile"].forEach((sid) => { const el = document.getElementById(sid); if (el) el.value = id; });
+  Object.assign(CB, { pageId: "", pixelId: "", assets: null, assetState: "", assetError: "", audiences: null, audienceState: "", audienceError: "" });
+  for (const r of bvAdSetRows) { r.custom_audiences = []; r.excluded_custom_audiences = []; }
+  CB.error = ""; bcLoadAssets(); bcLoadAudiences(); bcRender(); bcChanged();
+}
+
 // ── the ad account's audiences ──
 async function bcLoadAudiences() {
   const mine = CB;
@@ -622,7 +633,7 @@ async function bvOpenDraftsModal() {
   if (!body) return;
   // campaigns planned by an AI assistant wait here until you approve them
   let plans = [];
-  try { plans = await sbQuery("ai_plans", "select=id,created_at&status=eq.draft&order=created_at.desc&limit=5"); } catch (e) { console.error("ai plans", e); }
+  try { plans = await sbQuery("ai_plans", "select=id,created_at&status=eq.draft&plan-%3E%3Emulti_only=is.null&order=created_at.desc&limit=5"); } catch (e) { console.error("ai plans", e); }
   const assistant = document.createElement("div");
   if (Array.isArray(plans) && plans.length) {
     assistant.innerHTML = `<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 8px;">From your AI assistant (waiting for your approval)</div>`;
