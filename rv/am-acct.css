@@ -94,3 +94,8 @@
   .ax-pw{align-items:flex-end}.ax-panel,.ax-panel.wide{width:100%;height:auto;max-height:92vh;border-radius:22px 22px 0 0}.ax-pb,.ax-ph,.ax-pf{padding-left:18px;padding-right:18px}
 }
 @media(prefers-reduced-motion:reduce){.ax-chev{transition:none}}
+
+/* Overview: small icon chips and the number blocks beside them */
+.ax-ico.sm{width:36px;height:36px;border-radius:12px}.ax-ico.sm svg{width:19px;height:19px}
+.facts>div{display:flex;align-items:center;gap:12px}.facts>div>span{display:block}
+.lst4>div>.ax-ico{flex:none}
