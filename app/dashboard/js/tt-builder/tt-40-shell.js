@@ -30,16 +30,16 @@
   const foot = () => {
     const D = T.D, last = D.step === T.STEPS.length - 1;
     const left = D.error && !D.busy ? `<span class="ttb-err">${esc(D.error)}</span>` : `<span class="ttb-saved">${D.savedAt ? "Draft saved" : ""}</span>`;
-    return `<footer class="ttb-ft">${left}<span class="sp"></span>${D.step ? `<button type="button" class="ttb-btn" data-act="back"${D.busy ? " disabled" : ""}>Back</button>` : ""}<button type="button" class="ttb-btn pri" data-act="next"${D.busy ? " disabled" : ""}>${D.busy ? "Launching…" : last ? (D.paused ? "Create on TikTok" : "Launch on TikTok") : "Continue"}</button></footer>`;
+    return `<footer class="ttb-ft">${left}<span class="sp"></span>${D.step ? `<button type="button" class="ttb-btn" data-act="back"${D.busy ? " disabled" : ""}>Back</button>` : ""}<button type="button" class="ttb-btn pri" data-act="next"${D.busy ? " disabled" : ""}>${D.busy ? "Launching…" : last ? T.launchWord() : "Continue"}</button></footer>`;
   };
 
   T.draw = function () {
     const w = $(".ttb-win"); if (!w) return;
     if (T.D.done) { w.innerHTML = T.doneHtml(); return; }
-    w.innerHTML = header() + `<div class="ttb-body"><div class="ttb-rail">${stepper()}${T.treeHtml()}</div><main class="ttb-main" id="ttbMain">${T.steps[T.D.step].html()}</main><aside class="ttb-side" id="ttbPreview">${T.previewHtml()}</aside></div>` + foot();
+    w.innerHTML = header() + `<div class="ttb-body"><div class="ttb-rail">${stepper()}${T.treeHtml()}</div><main class="ttb-main" id="ttbMain">${T.barHtml()}${T.steps[T.D.step].html()}</main><aside class="ttb-side" id="ttbPreview">${T.previewHtml()}</aside></div>` + foot();
   };
   T.drawRail = () => { const r = $(".ttb-rail"); if (r) r.innerHTML = stepper() + T.treeHtml(); };
-  const redrawMain = () => { const m = $("#ttbMain"); if (m) { const y = m.scrollTop; m.innerHTML = T.steps[T.D.step].html(); m.scrollTop = y; } T.drawPreview(); };
+  const redrawMain = () => { const m = $("#ttbMain"); if (m) { const y = m.scrollTop; m.innerHTML = T.barHtml() + T.steps[T.D.step].html(); m.scrollTop = y; } T.drawPreview(); };
   let saveT = null;
   const touch = () => { if (T.D.error) { T.D.error = ""; const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); } T.drawPreview(); clearTimeout(saveT); saveT = setTimeout(() => { T.saveDraft(); const s = $(".ttb-saved"); if (s) s.textContent = "Draft saved"; }, 500); };
 
@@ -58,14 +58,16 @@
       const pick = t.closest("button[data-pick]");
       if (pick) { T.put(pick.dataset.pick, pick.dataset.v); T.afterPick(pick.dataset.pick); return; }
       const go = t.closest("[data-go]"); if (go) { if (go.dataset.gi !== undefined) { T.D.gi = Number(go.dataset.gi); T.D.ai = Number(go.dataset.ai || 0); } return T.go(Number(go.dataset.go)); }
-      const tree = t.closest("[data-open],[data-dup],[data-del],[data-addad],[data-addgrp]");
-      if (tree) {
-        const d = tree.dataset, [k, gi, ai] = String(d.open || d.dup || d.del || "").split(":");
-        if (d.open) T.rail.open(k, +gi, +ai); else if (d.dup) T.rail.dup(k, +gi, +ai);
-        else if (d.del) { if (!confirm("Delete this " + (k === "g" ? "ad group and its ads" : "ad") + "?")) return; T.rail.del(k, +gi, +ai); }
-        else if (d.addad !== undefined) T.rail.addAd(+d.addad); else T.rail.addGroup();
-        T.draw(); T.saveDraft(); return;
-      }
+      const open = t.closest("[data-open]");
+      if (open) { const [k, gi, ai] = open.dataset.open.split(":"); T.rail.open(k, +gi, +ai); T.draw(); T.saveDraft(); return; }
+      const menu = t.closest("[data-menu]");
+      if (menu) { T.D.menu = T.D.menu === menu.dataset.menu ? null : menu.dataset.menu; T.drawRail(); return; }
+      const m = t.closest("[data-m]");
+      if (m) { const [act, ...rest] = m.dataset.m.split(":"); const r = T.railAct(act, rest.join(":")); if (r === false || r === "stay") return; T.draw(); T.saveDraft(); if (T.D.focusName) { T.D.focusName = false; const f = $("[data-set=gname],[data-set=aname]"); if (f) { f.focus(); f.select(); } } return; }
+      if (t.closest("[data-manyx]") || t.id === "ttbMany") { document.getElementById("ttbMany")?.remove(); return; }
+      const go2 = t.closest("[data-manygo]");
+      if (go2) { const [k, gi, ai] = go2.dataset.manygo.split(":"), n = Math.max(1, Math.min(10, +document.getElementById("ttbManyN").value || 1)); document.getElementById("ttbMany")?.remove(); T.rail.dup(k, +gi, +ai, n); T.draw(); T.saveDraft(); return; }
+      if (T.D.menu && !t.closest(".ttb-menu")) { T.D.menu = null; T.drawRail(); }
       const act = t.closest("[data-act]"); if (!act) return;
       if (act.dataset.act === "close") return T.close();
       if (act.dataset.act === "back") return T.go(T.D.step - 1);
@@ -73,12 +75,12 @@
       if (act.dataset.act === "drop") { T.setFile(null); redrawMain(); touch(); }
       if (act.dataset.act === "library") T.openLibrary();
     });
-    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
+    el.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.set; if (!k) return; T.put(k, e.target.value); if (k === "startAt") { const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); const h = e.target.closest("label")?.querySelector("small"); if (h) h.textContent = e.target.value ? "Scheduled: it spends nothing until this time." : "Leave empty to start as soon as TikTok has reviewed the ads."; } if (k === "text") { const l = e.target.closest("label")?.querySelector("span"); if (l) l.textContent = `Ad text (${e.target.value.length} / 100)`; } touch(); });
     el.addEventListener("change", (e) => {
       const t = e.target;
       if (t.matches("select[data-pick]")) { T.put(t.dataset.pick, t.value); return T.afterPick(t.dataset.pick); }
       if (t.matches("input[data-set=gname],input[data-set=aname]")) return T.drawRail();
-      if (t.matches("input[data-chk]")) { T.D[t.dataset.chk] = t.checked; touch(); const b = $("[data-act=next]"); if (b) b.textContent = T.D.paused ? "Create on TikTok" : "Launch on TikTok"; redrawMain(); return; }
+      if (t.matches("input[data-chk]")) { T.D[t.dataset.chk] = t.checked; touch(); const b = $("[data-act=next]"); if (b) b.textContent = T.launchWord(); if (T.D.paused) T.D.startAt = ""; redrawMain(); return; }
       if (t.id === "ttbFile") { const err = T.setFile(t.files && t.files[0]); T.D.error = err; redrawMain(); const f = $(".ttb-ft"); if (f) f.outerHTML = foot(); if (!err) touch(); }
     });
   }
