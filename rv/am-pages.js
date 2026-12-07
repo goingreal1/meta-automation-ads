@@ -11,25 +11,36 @@
   const money = (v, a, dec) => AM.money(v, a, dec), num = AM.num;
   const sum = (arr) => arr.reduce((x, y) => x + y, 0);
 
-  // Which numbers each view shows. "st" is the status pill. The first view lists the columns for each platform in that platform's own words.
+  // Every number each platform gives us, in the order they are shown. "st" is the status pill.
+  const ALL = {
+    meta: ["st", "bud", "spend", "res", "cpr", "reach", "imp", "freq", "cpm", "clk", "ctr", "cpc", "out", "pv", "cpv", "vc", "cpvc", "atc", "cpa", "co", "cpco", "pur", "cpp", "val", "roas", "conv", "cpconv", "leads", "cpl", "regs", "cpreg", "eng", "react", "cmt", "shr", "sav", "vp", "vth", "cpvth", "v25", "v50", "v75", "v100", "vavg"],
+    snap: ["st", "bud", "spend", "imp", "clk", "ctr", "cpc", "cpm", "reach", "freq", "pv", "cpv", "vc", "cpvc", "atc", "cpa", "co", "cpco", "pur", "cpp", "val", "roas", "signups", "cpsu", "vp", "vth", "cpvth", "v25", "v50", "v75", "shr", "sav"],
+    tt: ["st", "bud", "spend", "imp", "clk", "ctr", "cpc", "cpm", "reach", "freq", "res", "cpr", "cvr", "pv", "cpv", "atc", "cpa", "val", "roas", "vp", "vth", "cpvth", "v25", "v50", "v75", "v100", "react", "cmt", "shr"],
+  };
   const PRESETS = {
+    "All metrics": null,
     Performance: {
       meta: ["st", "bud", "spend", "res", "cpr", "reach", "imp", "freq", "clk", "ctr", "cpm", "roas"],
       snap: ["st", "bud", "spend", "imp", "clk", "ctr", "cpm", "reach", "freq", "pur", "cpp", "roas"],
       tt: ["st", "bud", "spend", "imp", "clk", "ctr", "cpc", "cpm", "res", "cpr", "cvr", "roas"],
     },
-    Sales: ["st", "spend", "pur", "cpp", "val", "roas"],
-    "Website funnel": ["st", "spend", "pv", "cpv", "vc", "atc", "cpa", "co", "pur", "cpp", "val", "roas"],
-    Delivery: ["st", "bud", "spend", "reach", "imp", "freq", "cpm", "clk", "ctr", "cpc"],
+    Sales: ["st", "spend", "pur", "res", "cpp", "cpr", "val", "roas"],
+    "Website funnel": ["st", "spend", "pv", "cpv", "vc", "cpvc", "atc", "cpa", "co", "cpco", "pur", "cpp", "val", "roas"],
+    Delivery: ["st", "bud", "spend", "reach", "imp", "freq", "cpm", "clk", "ctr", "cpc", "out"],
+    Video: ["st", "spend", "vp", "vth", "cpvth", "v25", "v50", "v75", "v100", "vavg"],
+    Engagement: ["st", "spend", "eng", "react", "cmt", "shr", "sav", "clk", "ctr", "cpc"],
   };
-  const PRESET_NAMES = [["Performance", "Performance"], ["Sales", "Sales"], ["Website funnel", "Website funnel"], ["Delivery", "Delivery"]];
-  const colsFor = (a) => { const p = PRESETS[S.preset] || PRESETS.Performance; return Array.isArray(p) ? p : p[a.p] || p.meta; };
-  const COL = { st: "Status", res: "Results", cpr: "Cost per result", spend: "Amount spent", reach: "Reach", imp: "Impressions", freq: "Frequency", clk: "Clicks", ctr: "CTR", cpc: "CPC", cvr: "Conversion rate", pv: "Page views", cpv: "Cost per page view", roas: "ROAS", vc: "View content", atc: "Add to cart", cpa: "Cost per add to cart", co: "Checkout", pur: "Purchases", cpp: "Cost per purchase", val: "Purchase value", bud: "Budget", cpm: "CPM" };
+  const PRESET_NAMES = [["All metrics", "All metrics"], ["Performance", "Performance"], ["Sales", "Sales"], ["Website funnel", "Website funnel"], ["Delivery", "Delivery"], ["Video", "Video"], ["Engagement", "Engagement"]];
+  // A view lists the numbers it wants; each platform shows the ones it has.
+  const colsFor = (a) => { const have = ALL[a.p] || ALL.meta, p = PRESETS[S.preset], want = !p ? have : Array.isArray(p) ? p : p[a.p] || p.meta, c = want.filter((k) => have.includes(k)); return c.length > 1 ? c : have; };
+  const COL = { st: "Status", res: "Results", cpr: "Cost per result", spend: "Amount spent", reach: "Reach", imp: "Impressions", freq: "Frequency", clk: "Clicks", ctr: "CTR", cpc: "CPC", cvr: "Conversion rate", pv: "Page views", cpv: "Cost per page view", roas: "ROAS", vc: "View content", cpvc: "Cost per view content", atc: "Add to cart", cpa: "Cost per add to cart", co: "Checkouts started", cpco: "Cost per checkout", pur: "Purchases", cpp: "Cost per purchase", val: "Purchase value", bud: "Budget", cpm: "CPM",
+    out: "Outbound clicks", conv: "Conversations", cpconv: "Cost per conversation", leads: "Leads", cpl: "Cost per lead", regs: "Sign-ups completed", cpreg: "Cost per sign-up", signups: "Sign-ups", cpsu: "Cost per sign-up", eng: "Post engagement", react: "Reactions", cmt: "Comments", shr: "Shares", sav: "Saves",
+    vp: "Video plays", vth: "ThruPlays", cpvth: "Cost per ThruPlay", v25: "Watched 25%", v50: "Watched 50%", v75: "Watched 75%", v100: "Watched 100%", vavg: "Avg watch time" };
   // Each platform has its own words for the same number.
   const SHAPE = {
-    meta: { st: "Delivery", clk: "Link clicks", ctr: "CTR (link)" },
-    snap: { spend: "Spend", clk: "Swipes", ctr: "Swipe-up rate", cpm: "eCPM", res: "Purchases", cpr: "Cost per purchase" },
-    tt: { spend: "Cost", res: "Conversions", cpr: "Cost per conversion" },
+    meta: { st: "Delivery", clk: "Link clicks", ctr: "CTR (link)", cpc: "CPC (link)", cvr: "Conversion rate" },
+    snap: { spend: "Spend", clk: "Swipes", ctr: "Swipe-up rate", cpc: "Cost per swipe", cpm: "eCPM", vp: "Video views", vth: "Completed views", cpvth: "Cost per completed view", shr: "Shares", sav: "Saves" },
+    tt: { spend: "Cost", res: "Conversions", cpr: "Cost per conversion", vp: "Video plays", vth: "6-second views", cpvth: "Cost per 6-second view", react: "Likes" },
   };
   const label = (k, a) => (SHAPE[a.p] && SHAPE[a.p][k]) || COL[k];
 
@@ -40,7 +51,9 @@
     return { id: r.id, kind, n: r.name || "(no name)", on: String(r.status || "").toUpperCase() === "ACTIVE", eff, parent: parent || "", rl: r.result_label || "",
       cid: String(kind === "campaign" ? r.id : r.campaign_id || (kind === "ad" ? byId.setCamp.get(r.adset_id) : "") || ""), sid: String(kind === "adset" ? r.id : kind === "ad" ? r.adset_id || "" : ""),
       spend: +r.spend || 0, res: +r.results || 0, reach: +r.reach || 0, imp: +r.impressions || 0, clk: +r.clicks || 0, pv: +r.landing_page_views || 0, atc: +r.add_to_cart || 0, vc: +r.view_content || 0,
-      co: +r.initiate_checkout || 0, pur: +r.purchases || 0, val: +r.purchase_value || 0, bud: r.daily_budget || 0, start: r.start_time || null, raw: r };
+      co: +r.initiate_checkout || 0, pur: +r.purchases || 0, val: +r.purchase_value || 0, bud: r.daily_budget || 0, start: r.start_time || null,
+      out: +r.outbound_clicks || 0, conv: +r.conversations || 0, leads: +r.leads || 0, regs: +r.registrations || 0, signups: +r.sign_ups || 0, eng: +r.post_engagement || 0, react: +r.reactions || 0, cmt: +r.comments || 0, shr: +r.shares || 0, sav: +r.saves || 0,
+      vp: +r.video_plays || 0, vth: +r.video_thruplays || 0, v25: +r.video_p25 || 0, v50: +r.video_p50 || 0, v75: +r.video_p75 || 0, v100: +r.video_p100 || 0, vavg: +r.video_avg_seconds || 0 };
   }
   function stText(r, a) {
     const e = r.eff;
@@ -75,12 +88,22 @@
       case "val": return r.val ? money(r.val, a) : dash;
       case "bud": return r.bud ? money(r.bud, a) + "<small>/day</small>" : dash;
       case "cpc": return r.clk ? money(r.spend / r.clk, a, dd) : dash;
+      case "cpvc": return r.vc ? money(r.spend / r.vc, a, dd) : dash;
+      case "cpco": return r.co ? money(r.spend / r.co, a, dd) : dash;
+      case "cpconv": return r.conv ? money(r.spend / r.conv, a, dd) : dash;
+      case "cpl": return r.leads ? money(r.spend / r.leads, a, dd) : dash;
+      case "cpreg": return r.regs ? money(r.spend / r.regs, a, dd) : dash;
+      case "cpsu": return r.signups ? money(r.spend / r.signups, a, dd) : dash;
+      case "cpvth": return r.vth ? money(r.spend / r.vth, a, 2) : dash;
+      case "vavg": return r.vavg ? r.vavg.toFixed(1) + "s" : dash;
+      case "out": case "conv": case "leads": case "regs": case "signups": case "eng": case "react": case "cmt": case "shr": case "sav": case "vp": case "vth": case "v25": case "v50": case "v75": case "v100": return r[k] ? num(r[k]) : dash;
       case "cvr": return r.clk && r.res ? (r.res / r.clk * 100).toFixed(2) + "%" : dash;
       case "cpm": return r.imp ? money(r.spend / r.imp * 1000, a, dd) : dash;
     }
     return dash;
   }
-  function totals(rows) { const t = { spend: 0, res: 0, reach: 0, imp: 0, clk: 0, pv: 0, atc: 0, vc: 0, co: 0, pur: 0, val: 0 }; rows.forEach((r) => Object.keys(t).forEach((k) => { t[k] += r[k] || 0; })); return t; }
+  const SUMK = ["spend", "res", "reach", "imp", "clk", "pv", "atc", "vc", "co", "pur", "val", "out", "conv", "leads", "regs", "signups", "eng", "react", "cmt", "shr", "sav", "vp", "vth", "v25", "v50", "v75", "v100"];
+  function totals(rows) { const t = {}; SUMK.forEach((k) => { t[k] = 0; }); rows.forEach((r) => SUMK.forEach((k) => { t[k] += r[k] || 0; })); return t; }
 
   // ---------- loading ----------
   const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -95,21 +118,21 @@
     const by = { camp, set, setCamp: new Map((list.adsets || []).map((c) => [c.id, c.campaign_id])) };
     return { campaigns: (list.campaigns || []).map((r) => norm(r, "campaign", by)), adsets: (list.adsets || []).map((r) => norm(r, "adset", by)), ads: (list.ads || []).map((r) => norm(r, "ad", by)) };
   }
-  async function loadMeta(a) {
-    const { since, until } = dayRange();
-    const [list, daily] = await Promise.all([
-      AM.meta({ action: "list", ad_account_id: a.id, range: S.range, status: "all" }),
-      AM.meta({ action: "daily", ad_account_id: a.id, since, until }).catch(() => null),
-    ]);
-    const d = build(list);
+  const foldDaily = (daily) => {
     const byDay = new Map();
     for (const r of (daily && daily.rows) || []) {
       const x = byDay.get(r.date) || { day: r.date, spend: 0, results: 0, reach: 0, page_views: 0, val: 0 };
       x.spend += +r.spend || 0; x.results += +r.purchases || 0; x.reach += +r.reach || 0; x.page_views += +r.landing_page_views || 0; x.val += +r.purchase_value || 0;
       byDay.set(r.date, x);
     }
-    d.daily = [...byDay.values()].sort((x, y) => x.day < y.day ? -1 : 1).map((x) => ({ ...x, roas: x.spend ? x.val / x.spend : 0 }));
-    d.stale = !!list.stale; d.staleWhy = list.stale_reason || "";
+    return [...byDay.values()].sort((x, y) => x.day < y.day ? -1 : 1).map((x) => ({ ...x, roas: x.spend ? x.val / x.spend : 0 }));
+  };
+  // The campaign list is the slow part (Meta is asked for every campaign, ad set and ad). The daily trend only feeds the Overview chart, so it never holds the table back.
+  async function loadMeta(a, k) {
+    const { since, until } = dayRange();
+    const list = await AM.meta({ action: "list", ad_account_id: a.id, range: S.range, status: "all" }), d = build(list);
+    d.daily = []; d.stale = !!list.stale; d.staleWhy = list.stale_reason || "";
+    AM.meta({ action: "daily", ad_account_id: a.id, since, until }).then((j) => { d.daily = foldDaily(j); lsSet(k, d); if (key() === k) AM.draw(); }).catch(() => {});
     return d;
   }
   async function loadSnap(a) {
@@ -125,14 +148,33 @@
     return d;
   }
   const key = () => (AM.acct() ? AM.acct().key : "") + "|" + S.range;
+  // The last copy of each account's numbers is kept on this device, so switching accounts opens at once and refreshes behind the scenes.
+  const LS = "am_c2|";
+  const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (_) { return null; } };
+  function lsSet(k, d) {
+    try { localStorage.setItem(LS + k, JSON.stringify({ at: Date.now(), d })); }
+    catch (_) { try { Object.keys(localStorage).filter((x) => x.startsWith(LS)).forEach((x) => localStorage.removeItem(x)); } catch (__) { /* ignore */ } }
+  }
   async function ensure(force) {
     const a = AM.acct(); if (!a || !["overview", "campaigns"].includes(S.page)) return;
     const k = key(), cur = store.get(k);
     if (cur && !force && (cur.loading || (!cur.err && Date.now() - cur.at < 90000))) return;
-    store.set(k, { ...(cur || {}), loading: true, err: null });
+    if (!cur || !cur.d) {
+      const c = lsGet(k);
+      if (c && c.d) store.set(k, { d: c.d, at: 0, loading: true, err: null, cached: c.at });
+      else if (a.p === "meta") { // first time on this device: Revora's own saved copy of the list opens straight away while Meta answers
+        AM.meta({ action: "list_cached", ad_account_id: a.id, range: S.range, status: "all" }).then((r) => {
+          const e = store.get(k); if (!r || r.none || !e || !e.loading || e.d) return;
+          const d = build(r); d.daily = []; store.set(k, { ...e, d, cached: Date.parse(r.snapshot_at) || Date.now() }); if (key() === k) AM.draw();
+        }).catch(() => {});
+      }
+    }
+    store.set(k, { ...(store.get(k) || {}), loading: true, err: null });
     AM.draw();
-    try { const d = a.p === "meta" ? await loadMeta(a) : a.p === "tt" ? await loadTT(a) : await loadSnap(a); store.set(k, { d, at: Date.now(), loading: false, err: null }); }
-    catch (e) { store.set(k, { ...(store.get(k) || {}), loading: false, err: e.message || "Could not load." }); }
+    try {
+      const d = a.p === "meta" ? await loadMeta(a, k) : a.p === "tt" ? await loadTT(a) : await loadSnap(a);
+      store.set(k, { d, at: Date.now(), loading: false, err: null }); lsSet(k, d);
+    } catch (e) { const o = store.get(k) || {}; store.set(k, { ...o, loading: false, err: o.d ? null : e.message || "Could not load.", failed: o.d ? e.message || "Could not load." : "" }); }
     if (key() === k) AM.draw();
   }
   AM.onPage = () => ensure(false);
@@ -228,9 +270,22 @@
   const pill = (r, a) => { const st = stText(r, a); return `<span class="pl ${st[1]}">${st[0]}</span>`; };
   const budSum = (rows) => rows.filter((r) => r.on).reduce((x, r) => x + (r.bud || 0), 0);
 
+  // While the numbers load, the page already looks like the finished table: same tabs, same column names, shimmering cells.
+  function skeleton(a) {
+    const cols = colsFor(a), w = (i, j) => 38 + ((i * 37 + j * 23) % 42);
+    const rows = Array.from({ length: 11 }, (_, i) => `<tr class="row sk"><td class="n"><div class="nm4"><i class="ck"></i><i class="skel" style="width:36px;height:20px;border-radius:10px"></i><div class="nmt"><i class="skel" style="width:${150 + (i % 3) * 34}px;height:13px"></i><i class="skel" style="width:64px;height:10px;margin-top:8px"></i></div></div></td>${cols.map((k, j) => k === "st" ? `<td class="l"><i class="skel" style="width:68px;height:24px;border-radius:12px"></i></td>` : `<td><i class="skel" style="width:${w(i, j)}px;height:13px"></i></td>`).join("")}</tr>`).join("");
+    return `<div class="bar4"><div class="seg5">${LEVELS.map((l) => `<button class="${S.level === l[0] ? "on" : ""}" data-l="${l[0]}">${l[0]}</button>`).join("")}</div><span class="sp"></span>
+     <label class="srch"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg><input id="amq" placeholder="Search" aria-label="Search" value="${esc(S.q || "")}" autocomplete="off"></label>
+     <label class="pre"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><select id="pre" aria-label="Numbers to show">${PRESET_NAMES.map((p) => `<option value="${p[0]}"${p[0] === S.preset ? " selected" : ""}>${p[1]}</option>`).join("")}</select><svg class="chv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label></div>
+    <div class="cp-card" aria-busy="true"><div class="cp-load"></div>
+     <div class="mbar"><button type="button" class="mb-btn" disabled aria-label="Scroll left"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><span class="mb-l">Metrics</span><div class="mb-track"><div class="mb-thumb"><i></i></div></div><button type="button" class="mb-btn" data-sc="1" aria-label="Scroll right"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
+     <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh"><i class="ck"></i><span>${(LEVELS.find((l) => l[1] === levelKey()) || LEVELS[0])[2].replace(/^./, (c) => c.toUpperCase())}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : ""}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>${rows}<tr class="fill"><td colspan="${cols.length + 1}"></td></tr></tbody></table></div>
+     <div class="cp-foot"><span>Getting your ${esc(a.plat)} numbers…</span><span></span></div></div>`;
+  }
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "a moment ago" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
   AM.pages.campaigns = function () {
     const a = AM.acct(); if (!a) return emptyState();
-    const c = cur(); if (c.err && !c.d) return errorState(c); if (!c.d) return loadingState();
+    const c = cur(); if (c.err && !c.d) return errorState(c); if (!c.d) return skeleton(a);
     const d = c.d, sc = scope(d), q = (S.q || "").toLowerCase(), lv = levelKey(), L = LEVELS.find((l) => l[1] === lv);
     const rows = sc[lv].filter((r) => !q || r.n.toLowerCase().includes(q) || String(r.id).includes(q));
     const here = rows.filter((r) => S.sel.has(r.id)), sumRows = here.length ? here : rows, t = totals(sumRows);
@@ -250,7 +305,7 @@
     const allOn = rows.length && here.length === rows.length, someOn = here.length && !allOn;
     const body = !rows.length ? empty : narrow
       ? `<div class="cards5">${rows.map((r) => { const st = stText(r, a); return `<div class="c5${S.sel.has(r.id) ? " sel" : ""}" data-open="${esc(r.id)}"><div class="nm4">${ck(S.sel.has(r.id), `data-s="${esc(r.id)}" aria-label="Tick ${esc(r.n)}"`)}<button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch ${esc(r.n)}"></button><div style="flex:1;min-width:0"><b>${esc(r.n)}</b><span class="s"><span class="pl ${st[1]}">${st[0]}</span></span></div></div><div class="mini3"><div><small>${esc(label("spend", a))}</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(label("res", a))}</small><b>${mval("res", r, a)}</b></div><div><small>ROAS</small><b>${mval("roas", r, a)}</b></div></div></div>`; }).join("")}</div>`
-      : `<div class="cp-card">
+      : `<div class="cp-card">${c.loading ? `<div class="cp-load"></div>` : ""}
         <div class="mbar"><button type="button" class="mb-btn" data-sc="-1" aria-label="Scroll the numbers left"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><span class="mb-l">Metrics</span>
           <div class="mb-track" aria-hidden="true"><div class="mb-thumb"><i></i></div></div><button type="button" class="mb-btn" data-sc="1" aria-label="Scroll the numbers right"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
         <div class="tw5"><table class="t5"><thead><tr><th class="n"><span class="nmh">${ck(allOn, "data-sall", someOn)}<span>${L[2][0].toUpperCase() + L[2].slice(1)}</span></span></th>${cols.map((k) => `<th class="${k === "st" ? "l" : ""}">${esc(label(k, a))}</th>`).join("")}</tr></thead><tbody>
@@ -264,14 +319,14 @@
      <label class="srch"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg><input id="amq" placeholder="Search" aria-label="Search" value="${esc(S.q || "")}" autocomplete="off"></label>
      <label class="pre"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9"/></svg><select id="pre" aria-label="Numbers to show">${PRESET_NAMES.map((p) => `<option value="${p[0]}"${p[0] === S.preset ? " selected" : ""}>${p[1]}</option>`).join("")}</select><svg class="chv" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></label></div>
     ${fbar}${body}
-    <div class="hint">Tap a row for every number. Tick rows to see only what is inside them.${c.loading ? " Refreshing…" : ""}${d.note ? " " + esc(d.note) : ""}</div>
+    <div class="hint">Tap a row for every number. Tick rows to see only what is inside them.${c.loading ? ` Updating from ${esc(a.plat)}…${c.cached ? " Showing the copy from " + ago(c.cached) + " meanwhile." : ""}` : ""}${c.failed ? ` ${esc(a.plat)} did not answer just now (${esc(c.failed)}). These are the last numbers we have.` : ""}${d.note ? " " + esc(d.note) : ""}</div>
     ${open ? drawer(open, a) : ""}`;
   };
   function drawer(r, a) {
-    const st = stText(r, a), g = (title, ks) => `<div class="dg"><h4>${title}</h4>${ks.map((k) => `<div class="r"><span>${label(k, a)}</span><b>${mval(k, r, a)}</b></div>`).join("")}</div>`;
+    const st = stText(r, a), have = ALL[a.p] || ALL.meta, g = (title, ks) => { ks = ks.filter((k) => have.includes(k)); return ks.length ? `<div class="dg"><h4>${title}</h4>${ks.map((k) => `<div class="r"><span>${label(k, a)}</span><b>${mval(k, r, a)}</b></div>`).join("")}</div>` : ""; };
     return `<div class="ov4" data-dclose></div><aside class="drawer" role="dialog" aria-label="${esc(r.n)}"><div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1"><h2>${esc(r.n)}</h2><div class="hint" style="margin-top:4px"><span class="stt ${st[1]}">${st[0]}</span> · ${esc(st[2])}</div></div><button class="sw${r.on ? " on" : ""}" data-t="${esc(r.id)}" aria-label="Switch on or off" style="margin-top:6px"></button><button class="xbtn" data-dclose aria-label="Close">×</button></div>
     <div class="dgrid"><div><small>Spent</small><b>${mval("spend", r, a)}</b></div><div><small>${esc(r.rl || "Results")}</small><b>${mval("res", r, a)}</b></div><div><small>Cost per result</small><b>${mval("cpr", r, a)}</b></div></div>
-    ${g("People", ["reach", "imp", "freq"])}${g("Clicks", ["clk", "ctr", "cpc", "cpm"])}${g("On your website", ["pv", "cpv", "vc", "atc", "co"])}${g("Sales", ["pur", "cpp", "val", "roas"])}
+    ${g("People", ["reach", "imp", "freq", "cpm"])}${g("Clicks", ["clk", "ctr", "cpc", "out"])}${g("On your website", ["pv", "cpv", "vc", "cpvc", "atc", "cpa", "co", "cpco"])}${g("Sales", ["pur", "res", "cpp", "cpr", "val", "roas", "cvr"])}${g("Messages and leads", ["conv", "cpconv", "leads", "cpl", "regs", "cpreg", "signups", "cpsu"])}${g("Video", ["vp", "vth", "cpvth", "v25", "v50", "v75", "v100", "vavg"])}${g("Engagement", ["eng", "react", "cmt", "shr", "sav"])}
     <div style="display:flex;gap:8px;margin-top:22px"><a class="btn" style="flex:1;justify-content:center" href="${AM.DASH}" data-dash="1">Edit in Revora</a></div></aside>`;
   }
 
