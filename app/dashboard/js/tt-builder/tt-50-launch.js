@@ -20,12 +20,13 @@
           country: g.country, ages: (T.AGES.find((x) => x[0] === g.age) || T.AGES[0])[2], gender: g.gender, ads });
       }
       const j = await window.bvPlatformCall("tiktok/launch", {
-        connection_id: r.c.id, ad_account_id: r.a.id, goal: D.goal, name: T.campaignName(), budget_level: D.budgetLevel, budget: shared ? num(D.budget) : undefined, paused: D.paused, groups,
+        connection_id: r.c.id, ad_account_id: r.a.id, goal: D.goal, name: T.campaignName(), budget_level: D.budgetLevel, budget: shared ? num(D.budget) : undefined, paused: D.paused, start_time: D.startAt && !D.paused ? new Date(D.startAt).toISOString() : undefined, groups,
       });
-      D.done = { off: j.status === "off", name: T.campaignName(), groups: groups.length, ads: groups.reduce((n, g) => n + g.ads.length, 0) }; T.clearDraft(); T.draw();
+      D.done = { status: j.status, name: T.campaignName(), groups: groups.length, ads: groups.reduce((n, g) => n + g.ads.length, 0) }; T.clearDraft(); T.draw();
     } catch (e) { busy(false, String(e.message || "Something went wrong.")); }
   };
-  T.doneHtml = () => `<div class="ttb-done"><div class="ttb-tick">✓</div><h2>${T.D.done.off ? "Created on TikTok, switched off" : "Launched on TikTok"}</h2>
-    <p>${esc(T.D.done.name)} is ready: ${T.D.done.groups} ad group${T.D.done.groups === 1 ? "" : "s"}, ${T.D.done.ads} ad${T.D.done.ads === 1 ? "" : "s"}.${T.D.done.off ? " Switch it on in Ads Manager when you want it to run." : " TikTok reviews new ads before they start."}</p>
-    <button type="button" class="ttb-btn pri" data-act="close">Done</button></div>`;
+  T.launchWord = () => (T.D.paused ? "Create switched off" : T.D.startAt ? "Schedule on TikTok" : "Launch on TikTok");
+  T.doneHtml = () => { const d = T.D.done, s = d.status; return `<div class="ttb-done"><div class="ttb-tick">✓</div><h2>${s === "off" ? "Created on TikTok, switched off" : s === "scheduled" ? "Scheduled on TikTok" : "Launched on TikTok"}</h2>
+    <p>${esc(d.name)} is ready: ${d.groups} ad group${d.groups === 1 ? "" : "s"}, ${d.ads} ad${d.ads === 1 ? "" : "s"}. ${s === "off" ? "Switch it on in Ads Manager when you want it to run." : s === "scheduled" ? "It spends nothing until the start time." : "TikTok reviews new ads before they start delivering."}</p>
+    <button type="button" class="ttb-btn pri" data-act="close">Done</button></div>`; };
 })();

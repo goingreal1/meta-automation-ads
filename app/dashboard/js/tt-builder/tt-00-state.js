@@ -26,7 +26,7 @@
   T.newAd = (o) => ({ id: uid("ad"), aname: "", identity: "", file: null, fileUrl: "", fileName: "", libUrl: "", text: "", cta: "SHOP_NOW", url: "", ...o });
   T.newGroup = (o) => ({ id: uid("grp"), gname: "", pixel: "", event: "purchase", gbudget: "5000", country: "NG", age: "all", gender: "", ads: [T.newAd()], ...o });
   T.fresh = () => ({
-    step: 0, seen: 0, goal: "sales", dest: "website", budgetLevel: "campaign", name: "", productId: "", acct: "", budget: "5000", paused: true,
+    step: 0, seen: 0, goal: "sales", dest: "website", budgetLevel: "campaign", name: "", productId: "", acct: "", budget: "5000", paused: false, startAt: "",
     groups: [T.newGroup()], gi: 0, ai: 0, busy: false, error: "", done: null, savedAt: 0,
   });
   T.D = T.fresh();

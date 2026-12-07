@@ -12,9 +12,10 @@
         + D.groups.map((g, gi) => row("Ad group", `${T.groupName(g)} · ${shared ? "" : T.money(g.gbudget) + " / day · "}${country(g)} · ${age(g)}`, 1, gi, 0)
           + g.ads.map((a, ai) => row("Ad", `${T.adName(g, a)} · 1 video · ${cta(a)}`, 2, gi, ai)).join("")).join("");
       const live = T.card("When it starts",
-        `<label class="ttb-check"><input type="checkbox" data-chk="paused"${D.paused ? " checked" : ""}> Create it switched off</label><small class="ttb-note">${D.paused ? "Nothing spends until you switch it on in Ads Manager." : "It starts spending as soon as TikTok has reviewed the ads."}</small>`);
+        T.field("Start time (optional)", `<input type="datetime-local" data-set="startAt" value="${esc(D.startAt)}"${D.paused ? " disabled" : ""}>`, D.paused ? "A switched-off campaign never starts by itself." : D.startAt ? "Scheduled: it spends nothing until this time." : "Leave empty to start as soon as TikTok has reviewed the ads.")
+        + `<label class="ttb-check"><input type="checkbox" data-chk="paused"${D.paused ? " checked" : ""}> Create it switched off (a draft)</label><small class="ttb-note">${D.paused ? "Nothing spends until you switch it on in Ads Manager." : "Leave this off to launch."}</small>`);
       return T.card("Review", rows) + live + (D.error ? T.warn(esc(D.error)) : "");
     },
-    problem() { return ""; },
+    problem() { const D = T.D; return D.startAt && !D.paused && !(new Date(D.startAt).getTime() > Date.now() + 15 * 60000) ? "The start time must be at least 15 minutes from now." : ""; },
   };
 })();
