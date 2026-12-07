@@ -25,7 +25,7 @@
     f.title = page === "accounts" ? "Ad accounts" : "Pages and datasets";
     f.className = "set-iframe"; f.setAttribute("allow", "clipboard-write");
     const show = () => { f.classList.add("on"); box.querySelector(".skel")?.remove(); };
-    const onMsg = (e) => { if (e.origin === origin && e.data && e.data.revora === "embed" && e.data.type === "ready" && e.source === f.contentWindow) { show(); window.removeEventListener("message", onMsg); } };
+    const onMsg = (e) => { if (e.origin === origin && e.data && e.data.revora === "embed" && e.data.type === "login" && e.source === f.contentWindow) { location.href = AM.loginUrl(false); return; } if (e.origin === origin && e.data && e.data.revora === "embed" && e.data.type === "ready" && e.source === f.contentWindow) { show(); window.removeEventListener("message", onMsg); } };
     window.addEventListener("message", onMsg);
     f.addEventListener("load", () => setTimeout(show, 6000)); // the frame says "ready" itself; this is only a fallback
     f.src = dash + "#" + hash;

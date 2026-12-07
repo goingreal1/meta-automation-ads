@@ -61,7 +61,10 @@ async function init() {
     }
   } catch (_) { /* fall through to the normal sign-in check */ }
   const { data: { session }, error } = await supabaseClient.auth.getSession();
+  // Inside an Ads Manager frame the sign-in page must never open in the frame: tell Ads Manager, which opens it on the whole page.
+  const askLogin = () => { if (window.self === window.top) return false; try { parent.postMessage({ revora: "embed", type: "login" }, location.origin); } catch (_) { /* nothing to tell */ } return true; };
   if (error || !session) {
+    if (askLogin()) return;
     window.location.href = "login.html"; // Not logged in
     return;
   }
@@ -70,7 +73,7 @@ async function init() {
   // The emailed code is enforced by the database sign-in gate. Here, only the authenticator step is checked for people who set one up.
   try {
     const aal = await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal.data && aal.data.nextLevel === "aal2" && aal.data.currentLevel !== "aal2") { window.location.href = "/login"; return; }
+    if (aal.data && aal.data.nextLevel === "aal2" && aal.data.currentLevel !== "aal2") { if (!askLogin()) window.location.href = "/login"; return; }
   } catch (_) { /* never block on an error here */ }
 
   // Multi-tenancy (Phase 1): every signed-in user must belong to a company.
