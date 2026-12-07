@@ -24,9 +24,8 @@
   // made, Ads Manager still loads and shows its log in page.
   window.bvOpenAdsManager = async function () {
     const AM_URL = location.origin + "/ads-manager"; // same address as the dashboard, so it always loads and shares the sign-in
-    let url = AM_URL;
-    try { const j = await call("auth/handoff", {}); url = AM_URL + "#h=" + encodeURIComponent(j.token_hash); } catch (err) { /* Ads Manager shows its log in page */ }
-    location.href = url;
+    // Same address, same sign-in: no one-time code. (A code makes a NEW session without the authenticator step, which is what asked for the code again.)
+    location.href = AM_URL;
   };
 
   async function load() {
