@@ -63,16 +63,20 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
           [`${ADS_API}/adaccounts/${acct.id}/targeting/audience_size_v2`, { targeting_spec: spec }],
           [`${ADS_API}/adaccounts/${acct.id}/targeting/audience_size_v2`, { targeting: spec }],
           [`${ADS_API}/adaccounts/${acct.id}/audience_size_v2`, { targeting_spec: spec }],
+          [`${ADS_API}/adaccounts/${acct.id}/targeting/audience_size`, { targeting_spec: spec }],
+          [`${ADS_API}/adaccounts/${acct.id}/targeting/reach_estimate`, { targeting_spec: spec }],
+          [`${ADS_API}/targeting/audience_size_v2`, { ad_account_id: acct.id, targeting_spec: spec }],
+          [`${ADS_API}/adaccounts/${acct.id}/targeting/estimates`, { targeting_spec: spec }],
         ]) {
           try {
             const j = await snapPost(url, token, body);
             const n = numbers(j);
             if (n && n.lo != null) return { ok: true, lower: n.lo, upper: n.hi, via: "snapchat" };
             if (n && n.one != null) return { ok: true, lower: n.one, upper: n.one, via: "snapchat" };
-            tries.push("no number in the answer");
-          } catch (e) { tries.push(short(e)); }
+            tries.push(url.replace(ADS_API, "") .replace(acct.id, "{acct}") + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
+          } catch (e) { tries.push(url.replace(ADS_API, "").replace(acct.id, "{acct}") + ": " + short(e)); }
         }
-        return { ok: false, reason: "Snapchat gave no estimate (" + [...new Set(tries)].join("; ").slice(0, 200) + ")." };
+        return { ok: false, reason: "Snapchat gave no estimate (" + tries.join("; ").slice(0, 700) + ")." };
       });
       return reply(200, out);
     },
@@ -98,7 +102,8 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
           } catch (e) { return { ok: false, reason: "TikTok would not list its countries (" + short(e) + ")." }; }
           if (!ids.length) return { ok: false, reason: "TikTok does not offer that country." };
         }
-        const targeting = { advertiser_id: adv, objective_type: objective, placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"], location_ids: ids, ...(ages.length ? { age_groups: ages } : {}), gender };
+        const goalOf = { sales: "CONVERT", leads: "CONVERT", traffic: "CLICK", video: "ENGAGED_VIEW", reach: "REACH" }[b.goal] || "CLICK";
+        const targeting = { advertiser_id: adv, objective_type: objective, optimize_goal: goalOf, ...(["sales", "leads", "traffic"].includes(b.goal) ? { promotion_type: "WEBSITE" } : {}), placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"], location_ids: ids, ...(ages.length ? { age_groups: ages } : {}), gender };
         const tries = [];
         // TikTok's audience size estimate (the one Ads Manager's "audience size" gauge uses). The first path that answers is used.
         for (const [method, path] of [["POST", "/tool/audience_size/estimate/"], ["POST", "/ad/audience_size/estimate/"], ["POST", "/adgroup/audience_size/estimate/"], ["GET", "/tool/audience_size/estimate/"]]) {
@@ -109,10 +114,10 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
             if (n && n.one != null) return { ok: true, lower: n.one, upper: n.one, via: "tiktok", path };
             const r = rating(j);
             if (r) return { ok: true, rating: r.replace(/_/g, " ").toLowerCase(), via: "tiktok", path };
-            tries.push("no number in the answer");
-          } catch (e) { tries.push(short(e)); }
+            tries.push(path + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
+          } catch (e) { tries.push(path + ": " + short(e)); }
         }
-        return { ok: false, reason: "TikTok gave no estimate (" + [...new Set(tries)].join("; ").slice(0, 200) + ")." };
+        return { ok: false, reason: "TikTok gave no estimate (" + tries.join("; ").slice(0, 600) + ")." };
       });
       return reply(200, out);
     },
