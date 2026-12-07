@@ -24,28 +24,32 @@ async function ask(url, headers) {
   } catch (e) { return { status: 0, type: "error: " + e.message, loc: "", cache: "", frame: "", hash: "", size: 0 }; }
 }
 const DYNAMIC = /^\/(api\/geo|mcp|\.well-known|s\/|v1)/;
+// "Revalidate every time" can be written several ways (max-age=0, no-cache, no-store). Treat those as the same.
+const cacheClass = (c) => (/no-store|no-cache|max-age=0/.test(c) ? "revalidate" : c);
+const jsType = (t) => t.replace("application/javascript", "text/javascript");
 async function compare(host, p, awsDomain) {
   const a = await ask("https://" + host + p), b = await ask("https://" + awsDomain + p, { "x-rv-host": host });
-  const diffs = [];
+  const diffs = [], notes = [];
   if (a.status !== b.status) diffs.push(`status ${a.status} vs ${b.status}`);
   if (norm(a.loc, host) !== norm(b.loc, host)) diffs.push(`location ${a.loc || "-"} vs ${b.loc || "-"}`);
-  if (a.type !== b.type) diffs.push(`type ${a.type} vs ${b.type}`);
-  if (a.status < 300 && a.cache !== b.cache && !DYNAMIC.test(p)) diffs.push(`cache-control "${a.cache}" vs "${b.cache}"`);
-  if (a.frame !== b.frame) diffs.push(`x-frame-options "${a.frame}" vs "${b.frame}"`);
-  if (a.status === 200 && !DYNAMIC.test(p) && a.hash !== b.hash) diffs.push(`body differs (${a.size} vs ${b.size} bytes)`);
-  return diffs;
+  const plainAnswer = a.status >= 300 || b.status >= 300;   // redirect and error pages: their content type is not meaningful
+  if (!plainAnswer && jsType(a.type) !== jsType(b.type)) diffs.push(`type ${a.type} vs ${b.type}`);
+  if (a.status < 300 && !DYNAMIC.test(p) && cacheClass(a.cache) !== cacheClass(b.cache)) diffs.push(`cache-control "${a.cache}" vs "${b.cache}"`);
+  if (a.frame !== b.frame) (a.frame === "" ? notes : diffs).push(`x-frame-options "${a.frame}" vs "${b.frame}"`);   // AWS adding the header is a safety gain, not a risk
+  if (a.status === 200 && b.status === 200 && !DYNAMIC.test(p) && a.hash !== b.hash) diffs.push(`body differs (${a.size} vs ${b.size} bytes)`);
+  return { diffs, notes };
 }
 
 (async () => {
-  const rows = []; let total = 0;
+  const rows = [], infos = []; let total = 0;
   const queue = [];
   for (const h of HOSTS) for (const p of PATHS) queue.push([h, p, args.web]);
   for (const p of ["/rv/form.js", "/icons/favicon-32.png", "/terms.html", "/privacy.html", "/does-not-exist"]) queue.push(["sites.revoracrm.app", p, args.sites]);
   if (args.slug) for (const p of ["/s/" + args.slug + (args.page ? "/" + args.page : "")]) queue.push(["sites.revoracrm.app", p, args.sites]);
   for (let i = 0; i < queue.length; i += 8) {
-    await Promise.all(queue.slice(i, i + 8).map(async ([h, p, d]) => { total++; const diffs = await compare(h, p, d); if (diffs.length) rows.push(`| ${h} | ${p} | ${diffs.join("; ").replace(/\|/g, "/")} |`); }));
+    await Promise.all(queue.slice(i, i + 8).map(async ([h, p, d]) => { total++; const { diffs, notes } = await compare(h, p, d); if (diffs.length) rows.push(`| ${h} | ${p} | ${diffs.join("; ").replace(/\|/g, "/")} |`); else if (notes.length) infos.push(`${h}${p}`); }));
   }
-  const md = `### Vercel vs AWS: ${total} requests, ${rows.length} differences\n\n` + (rows.length ? "| Host | Path | Difference |\n|---|---|---|\n" + rows.sort().join("\n") : "No differences.") + "\n";
+  const md = `### Vercel vs AWS: ${total} requests, ${rows.length} differences\n\n` + (rows.length ? "| Host | Path | Difference |\n|---|---|---|\n" + rows.sort().join("\n") : "No differences.") + `\n\n${infos.length} more pages only differ because AWS adds the anti-framing header (x-frame-options) that Vercel left off clean addresses.\n`;
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
   process.exit(rows.length ? 1 : 0);

@@ -66,6 +66,7 @@ function handler(event) {
     r.uri = '/index.html'; return r;
   }
   if (uri === '/favicon.ico') { r.uri = '/icons/favicon-32.png'; return r; }
+  if (uri === '/index') return go(308, '/' + qs);
   if (/\.html$/.test(uri)) return go(308, (uri === '/index.html' ? '/' : uri.slice(0, -5)) + qs);
   if (uri.charAt(uri.length - 1) === '/') uri = uri.slice(0, -1);
   if (!/\.[A-Za-z0-9]+$/.test(uri.slice(uri.lastIndexOf('/') + 1))) uri += '.html';
