@@ -40,7 +40,7 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
   const snapPost = async (url, token, body) => {
     const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || String(j.request_status || "SUCCESS").toUpperCase() === "ERROR") throw new Error(String(j.display_message || j.debug_message || j.error_description || (j.request_status ? "request " + j.request_status : "HTTP " + r.status)).slice(0, 160));
+    if (!r.ok || String(j.request_status || "SUCCESS").toUpperCase() === "ERROR") throw new Error(String([j.display_message, j.debug_message, j.error_description].filter(Boolean).join(" - ") || (j.request_status ? "request " + j.request_status : "HTTP " + r.status)).slice(0, 220));
     return j;
   };
   return {
@@ -59,24 +59,23 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
         const token = await accessTokenFor(c.id);
         const tries = [];
         // Snapchat's audience size estimate for a targeting spec (no ad squad needed)
+        const base = `${ADS_API}/adaccounts/${acct.id}/audience_size_v2`;
         for (const [url, body] of [
-          [`${ADS_API}/adaccounts/${acct.id}/targeting/audience_size_v2`, { targeting_spec: spec }],
-          [`${ADS_API}/adaccounts/${acct.id}/targeting/audience_size_v2`, { targeting: spec }],
-          [`${ADS_API}/adaccounts/${acct.id}/audience_size_v2`, { targeting_spec: spec }],
-          [`${ADS_API}/adaccounts/${acct.id}/targeting/audience_size`, { targeting_spec: spec }],
-          [`${ADS_API}/adaccounts/${acct.id}/targeting/reach_estimate`, { targeting_spec: spec }],
-          [`${ADS_API}/targeting/audience_size_v2`, { ad_account_id: acct.id, targeting_spec: spec }],
-          [`${ADS_API}/adaccounts/${acct.id}/targeting/estimates`, { targeting_spec: spec }],
+          [base, spec],
+          [base, { targeting: spec }],
+          [base, { adsquads: [{ targeting: spec }] }],
+          [base, { targeting: spec, optimization_goal: "IMPRESSIONS" }],
+          [base, { targeting_spec: spec, optimization_goal: "IMPRESSIONS", placement_v2: { config: "AUTOMATIC" } }],
         ]) {
           try {
             const j = await snapPost(url, token, body);
             const n = numbers(j);
             if (n && n.lo != null) return { ok: true, lower: n.lo, upper: n.hi, via: "snapchat" };
             if (n && n.one != null) return { ok: true, lower: n.one, upper: n.one, via: "snapchat" };
-            tries.push(url.replace(ADS_API, "") .replace(acct.id, "{acct}") + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
-          } catch (e) { tries.push(url.replace(ADS_API, "").replace(acct.id, "{acct}") + ": " + short(e)); }
+            tries.push(Object.keys(body).join("+") + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
+          } catch (e) { tries.push(Object.keys(body).join("+") + ": " + short(e)); }
         }
-        return { ok: false, reason: "Snapchat gave no estimate (" + tries.join("; ").slice(0, 700) + ")." };
+        return { ok: false, reason: "Snapchat gave no estimate (" + tries.join(" | ").slice(0, 900) + ")." };
       });
       return reply(200, out);
     },
@@ -106,16 +105,17 @@ module.exports = function reach({ ttCall, ttTokenFor, ownConnection, reply, acce
         const targeting = { advertiser_id: adv, objective_type: objective, optimize_goal: goalOf, ...(["sales", "leads", "traffic"].includes(b.goal) ? { promotion_type: "WEBSITE" } : {}), placement_type: "PLACEMENT_TYPE_NORMAL", placements: ["PLACEMENT_TIKTOK"], location_ids: ids, ...(ages.length ? { age_groups: ages } : {}), gender };
         const tries = [];
         // TikTok's audience size estimate (the one Ads Manager's "audience size" gauge uses). The first path that answers is used.
-        for (const [method, path] of [["POST", "/tool/audience_size/estimate/"], ["POST", "/ad/audience_size/estimate/"], ["POST", "/adgroup/audience_size/estimate/"], ["GET", "/tool/audience_size/estimate/"]]) {
+        const variants = [["GET", "/ad/audience_size/estimate/", targeting], ["POST", "/ad/audience_size/estimate/", targeting], ["POST", "/ad/audience_size/estimate/", { ...targeting, optimize_goal: undefined, optimization_goal: goalOf }], ["GET", "/adgroup/audience_size/estimate/", targeting], ["POST", "/adgroup/audience_size/estimate/", targeting]];
+        for (const [method, path, params] of variants) {
           try {
-            const j = await ttCall(method, path, token, method === "GET" ? { query: targeting } : { body: targeting });
+            const j = await ttCall(method, path, token, method === "GET" ? { query: params } : { body: params });
             const n = numbers(j);
             if (n && n.lo != null) return { ok: true, lower: n.lo, upper: n.hi, via: "tiktok", path };
             if (n && n.one != null) return { ok: true, lower: n.one, upper: n.one, via: "tiktok", path };
             const r = rating(j);
             if (r) return { ok: true, rating: r.replace(/_/g, " ").toLowerCase(), via: "tiktok", path };
-            tries.push(path + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
-          } catch (e) { tries.push(path + ": " + short(e)); }
+            tries.push(method + " " + path + ": no number in the answer " + JSON.stringify(j).slice(0, 160));
+          } catch (e) { tries.push(method + " " + path + ": " + short(e)); }
         }
         return { ok: false, reason: "TikTok gave no estimate (" + tries.join("; ").slice(0, 600) + ")." };
       });
