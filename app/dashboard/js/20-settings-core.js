@@ -102,8 +102,7 @@ function bvSetupAll() {
     ${i.done ? "" : `<button type="button" class="btn btn-g" style="padding:4px 12px;font-size:11px;" onclick="bvCloseModal();bvSetupGo('${i.go[0]}','${i.go[1] || ""}')">Do it</button>`}</div>`).join("")}</div>`));
 }
 function bvSetupGo(tab, sec) {
-  if (!mobileMq.matches && tab === "settings" && ["accounts", "pages", "events"].includes(sec)) { location.href = "/ads-manager#/" + (sec === "accounts" ? "accounts" : "pixels"); return; }
-  if (mobileMq.matches && tab === "settings" && ["accounts", "pages", "events"].includes(sec)) { bvAdxOpen(sec === "accounts" ? "list" : sec === "pages" ? "pages" : "datasets"); return; }
+  if (tab === "settings" && ["accounts", "pages", "events"].includes(sec)) { location.href = "/ads-manager#/" + (sec === "accounts" ? "accounts" : sec === "pages" ? "pages" : "pixels"); return; }
   if (tab === "__profile") { location.href = "setup-company.html?profile=1"; return; } if (sec) { bvSettingsSec = sec; bvSetOpen = true; } bvGoToTab(tab); }
 async function bvRenderSetupSlot() {
   const slot = document.getElementById("setupCheckSlot"); if (!slot) return;

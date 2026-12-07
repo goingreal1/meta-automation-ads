@@ -112,7 +112,7 @@ Deno.serve(async (req)=>{
       }));
     await supabase.from("meta_connections").update({
       status: "revoked"
-    }).eq("media_buyer_id", mediaBuyerId).eq("status", "active");
+    }).eq("media_buyer_id", mediaBuyerId).eq("status", "active").eq("fb_user_id", me.id); // only a repeat login of the SAME Facebook profile replaces its old one; another profile is added next to it
     const { data: buyerRow } = await supabase.from("media_buyers").select("company_id").eq("id", mediaBuyerId).maybeSingle();
     const { data: connection, error } = await supabase.from("meta_connections").insert({
       media_buyer_id: mediaBuyerId,
@@ -127,7 +127,7 @@ Deno.serve(async (req)=>{
       last_synced_at: new Date().toISOString()
     }).select("id").single();
     if (error || !connection) throw new Error(`Could not save the connection: ${error?.message}`);
-    return finish("connected", `Connected as ${me.name || me.id}. Found ${discoveredAdAccounts.length} ad account(s) -- pick which ones to add in Settings.`, {
+    return finish("connected", `Connected as ${me.name || me.id}. Found ${discoveredAdAccounts.length} ad account(s) -- pick which ones to add in Ads Manager.`, {
       connection_id: connection.id
     });
   } catch (err) {
