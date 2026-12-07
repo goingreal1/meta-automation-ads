@@ -54,7 +54,7 @@ async function init() {
       if (hp.get("embed") === "1") { window.bvEmbed = true; document.documentElement.classList.add("bv-embed"); if (window.bvEmbedStart) window.bvEmbedStart(); }
       const code = hp.get("h");
       history.replaceState(null, "", location.pathname + location.search);
-      if (code) {
+      if (code && !(await supabaseClient.auth.getSession()).data.session) { // already signed in: keep that session (it has the authenticator step done)
         const r = await supabaseClient.auth.verifyOtp({ token_hash: code, type: "magiclink" });
         if (r.error) await supabaseClient.auth.verifyOtp({ token_hash: code, type: "email" });
       }

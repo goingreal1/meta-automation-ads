@@ -246,9 +246,12 @@
     const h = new URLSearchParams(location.hash.replace(/^#/, "")).get("h");
     if (h) {
       history.replaceState(null, "", location.pathname + location.search); // the one-time code never stays in the address bar
-      let r = await sb.auth.verifyOtp({ token_hash: h, type: "magiclink" });
-      if (r.error) r = await sb.auth.verifyOtp({ token_hash: h, type: "email" });
-      if (r.error) note = "That link has expired. Log in to continue.";
+      const have = (await sb.auth.getSession()).data.session; // already signed in here: keep that session (a code would replace it with one that must enter the authenticator code again)
+      if (!have) {
+        let r = await sb.auth.verifyOtp({ token_hash: h, type: "magiclink" });
+        if (r.error) r = await sb.auth.verifyOtp({ token_hash: h, type: "email" });
+        if (r.error) note = "That link has expired. Log in to continue.";
+      }
     }
     const { data } = await sb.auth.getSession();
     if (data.session) { // people with an authenticator app must have entered the code: do it on the real sign-in page, never inside a frame
