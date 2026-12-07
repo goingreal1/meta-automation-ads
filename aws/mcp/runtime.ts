@@ -14,30 +14,25 @@ const pending: Promise<unknown>[] = [];
 (globalThis as any).EdgeRuntime = { waitUntil: (p: Promise<unknown>) => { pending.push(Promise.resolve(p).catch((e) => console.error("waitUntil:", e))); } };
 
 // Settings and secrets live in AWS (Secrets Manager, one JSON secret). Order: values set on the Lambda itself win, then the secret, then (only if
-// the secret could not be read) the Supabase `mcp` router's short list. The first time the secret is found empty, this Lambda fills it once with
-// everything the Supabase router holds (the one-time copy), then reads from AWS from then on. If anything fails we start anyway.
+// the secret could not be read) the Supabase `mcp` router's short list. The one-time copy of everything into the secret is done and removed. If anything fails we start anyway.
 const SECRET_ID = Deno.env.get("MCP_ENV_SECRET") ?? "revora/env";
-async function fromSupabase(all: boolean): Promise<Record<string, string>> {
+async function fromSupabase(): Promise<Record<string, string>> {
   const base = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!base || !key || Deno.env.get("MCP_ENV_FROM_SUPABASE") === "off") return {};
-  const r = await fetch(`${base}/functions/v1/mcp/_env`, { method: "POST", headers: { "x-internal-key": key, "content-type": "application/json" }, body: JSON.stringify(all ? { all: true } : {}), signal: AbortSignal.timeout(8000) });
+  const r = await fetch(`${base}/functions/v1/mcp/_env`, { method: "POST", headers: { "x-internal-key": key, "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(8000) });
   const j = r.ok ? await r.json() : null;
-  console.log("settings from Supabase:", all ? "all" : "short", r.status, Object.keys(j?.env ?? {}).length);
+  console.log("settings from Supabase:", r.status, Object.keys(j?.env ?? {}).length);
   return j?.env ?? {};
 }
 function apply(env: Record<string, unknown>) { for (const [k, v] of Object.entries(env)) if (!Deno.env.get(k) && typeof v === "string") Deno.env.set(k, v); }
 try {
   let loaded = false;
   try {
-    let stored = await readSettings(SECRET_ID);
-    if (Object.keys(stored).length === 0 && Deno.env.get("MCP_ENV_SEED") !== "off") {
-      stored = await fromSupabase(true);
-      if (Object.keys(stored).length > 0) { await saveSettings(SECRET_ID, stored); console.log("one-time copy saved to AWS:", Object.keys(stored).length, "settings"); }
-    }
+    const stored = await readSettings(SECRET_ID);
     apply(stored); loaded = Object.keys(stored).length > 0;
     console.log("settings from AWS:", Object.keys(stored).length);
   } catch (e) { console.error("settings from AWS failed:", String((e as Error).name), String((e as Error).message ?? e).slice(0, 200)); }
-  if (!loaded) apply(await fromSupabase(false));
+  if (!loaded) apply(await fromSupabase());
 } catch (e) { console.error("settings failed:", String((e as Error).message ?? e)); }
 
 await import(`./app/${entry}/index.ts`);
