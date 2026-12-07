@@ -103,13 +103,33 @@ function bvAudienceLabel(row) {
   const extra = (row.interests || []).map(x => x.name);
   return [...named, ...extra].join(" + ");
 }
+// Every country Meta can target (ISO-2). Names come from the browser's own region names.
+const BV_COUNTRY_CODES = "AF AX AL DZ AS AD AO AI AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BA BW BR IO VG BN BG BF BI KH CM CA CV BQ KY CF TD CL CN CX CC CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG NU NF KP MK MP NO OM PK PW PS PA PG PY PE PH PL PT PR QA RE RO RU RW WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA KR SS ES LK BL SH KN LC MF PM VC SD SR SJ SE CH SY TW TJ TZ TH TL TG TK TO TT TN TR TM TC TV UG UA AE GB US UY VI UZ VU VA VE VN WF EH YE ZM ZW".split(" ");
+const bvCountryName = (() => { let dn = null; try { dn = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {} const x = { XK: "Kosovo" }; return c => x[c] || (dn && (() => { try { return dn.of(c); } catch (e) { return ""; } })()) || c; })();
+const bvCountriesOf = row => Array.isArray(row.countries) ? row.countries : [];
 function bvPlacesLabel(row) {
+  if (row.geo_type === "countries") { const c = bvCountriesOf(row); return c.length ? (c.length > 3 ? c.length + " countries" : c.map(bvCountryName).join(", ")) : "Nigeria"; }
   if (row.geo_type !== "states") return "Nationwide";
   const parts = [...bvStatesOf(row).map(bvStateLabel), ...(row.cities || []).map(c => c.name)];
   return parts.length ? parts.join(", ") : "Nationwide";
 }
 
-function bvSetGeoType(i, v) { bvAdSetRows[i].geo_type = v; bvRenderAdSetRows(); }
+function bvSetGeoType(i, v) {
+  const row = bvAdSetRows[i]; row.geo_type = v;
+  if (v === "countries" && !bvCountriesOf(row).length) row.countries = ["NG"];
+  bvRenderAdSetRows();
+}
+function bvAddCountry(i, v) {
+  if (!v) return;
+  const row = bvAdSetRows[i], cur = bvCountriesOf(row);
+  row.countries = v === "ALL" ? [...BV_COUNTRY_CODES] : cur.includes(v) ? cur : [...cur, v];
+  bvRenderAdSetRows();
+}
+function bvRemoveCountry(i, v) {
+  const row = bvAdSetRows[i];
+  row.countries = bvCountriesOf(row).filter(c => c !== v);
+  bvRenderAdSetRows();
+}
 function bvAddState(i, v) {
   if (!v) return;
   const row = bvAdSetRows[i], cur = bvStatesOf(row);
@@ -200,14 +220,26 @@ function bvGeoAudienceHtml(row, i) {
   const chosen = bvStatesOf(row);
   const remaining = BV_NG_STATES.filter(s => !chosen.includes(s.value));
   const specific = row.geo_type === "states";
+  const multi = row.geo_type === "countries";
+  const pickedC = bvCountriesOf(row);
+  const leftC = BV_COUNTRY_CODES.filter(c => !pickedC.includes(c)).map(c => ({ c, n: bvCountryName(c) })).sort((a, b) => a.n.localeCompare(b.n));
   const aud = bvAudienceOf(row);
   const customOnly = (row.interests || []).filter(x => !aud.interests.some(y => y.id === x.id && (row.presets || []).some(k => BV_PRESETS[k]?.interests.some(z => z.id === x.id))));
   return `
       <div class="field bv-geo" style="margin-top:8px;"><label>Location</label>
         <select onchange="bvSetGeoType(${i}, this.value)">
           <option value="nationwide" ${!specific ? "selected" : ""}>Nationwide (Nigeria)</option>
-          <option value="states" ${specific ? "selected" : ""}>Specific states / cities</option>
+          <option value="states" ${specific ? "selected" : ""}>Specific states / cities (Nigeria)</option>
+          <option value="countries" ${multi ? "selected" : ""}>Other countries / worldwide</option>
         </select>
+        ${multi ? `
+        <select style="margin-top:6px;" onchange="bvAddCountry(${i}, this.value)">
+          <option value="">+ Add a country…</option>
+          <option value="ALL">All countries (worldwide)</option>
+          ${leftC.map(x => `<option value="${x.c}">${escH(x.n)}</option>`).join("")}
+        </select>
+        <div>${pickedC.length > 12 ? `<span class="bv-chip">${pickedC.length} countries<button type="button" onclick="bvAdSetRows[${i}].countries=['NG'];bvRenderAdSetRows()" aria-label="Reset">✕</button></span>` : pickedC.map(c => `<span class="bv-chip">${escH(bvCountryName(c))}<button type="button" onclick="bvRemoveCountry(${i}, '${c}')" aria-label="Remove">✕</button></span>`).join("")}</div>
+        ${!pickedC.length ? `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">Nothing picked yet — this ad set will run in Nigeria until you add a country.</div>` : ""}` : ""}
         ${specific ? `
         <select style="margin-top:6px;" onchange="bvAddState(${i}, this.value)">
           <option value="">+ Add a state…</option>
@@ -264,7 +296,7 @@ function bvReachText(r, base) {
   return `Potential reach: <b>${bvCompact(r.lower)}–${bvCompact(r.upper)} people</b>${share != null && share < 100 ? ` · about ${share}% of everyone in Nigeria on these placements` : ""}<small>Meta's estimate for this ad set's age, gender, places, audience and placements. It changes as you change them — not a promise of results.</small>`;
 }
 function bvReachHtml(row) {
-  if (!activeAccountId) return "";
+  if (!activeAccountId || row.geo_type === "countries") return "";
   return bvReachText(bvReachCache.get(JSON.stringify(bvReachPayload(row))), bvReachCache.get(JSON.stringify(bvReachPayload(row, true))));
 }
 function bvScheduleReach() { clearTimeout(bvReachTimer); bvReachTimer = setTimeout(bvRunReach, 500); }
@@ -276,7 +308,7 @@ async function bvRunReach() {
   });
   paint();
   const todo = new Map();
-  for (const row of bvAdSetRows) for (const base of [false, true]) { const p = bvReachPayload(row, base); const k = JSON.stringify(p); if (!bvReachCache.has(k)) todo.set(k, p); }
+  for (const row of bvAdSetRows) if (row.geo_type !== "countries") for (const base of [false, true]) { const p = bvReachPayload(row, base); const k = JSON.stringify(p); if (!bvReachCache.has(k)) todo.set(k, p); }
   await Promise.all([...todo].map(async ([k, p]) => {
     const r = await amCall({ action: "reach_estimate", ad_account_id: activeAccountId, ...p });
     bvReachCache.set(k, r?.ok ? r : { ok: false });

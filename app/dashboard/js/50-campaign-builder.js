@@ -185,6 +185,8 @@ function bcApplySavedAudience(id) {
   if (states.length === (geo.regions || []).length && cities.length === (geo.cities || []).length && countries.every((c) => c === "NG")) {
     row.geo_type = states.length || cities.length ? "states" : "nationwide";
     row.states = states; row.cities = cities;
+  } else if (!(geo.regions || []).length && !(geo.cities || []).length && countries.length) {
+    row.geo_type = "countries"; row.countries = countries.filter((c) => /^[A-Z]{2}$/.test(c));
   } else missed.push("its locations");
   bcRender(); bcChanged();
   bvToast(missed.length ? `"${saved.name}" applied, except ${missed.join(", ")}. Check this ad set before launching.` : `"${saved.name}" applied.`, missed.length ? "err" : "ok");
@@ -489,6 +491,7 @@ async function bcLaunchMeta(scheduledIso) {
     return {
       creative_id: ids[0], label: row.label, budget_naira: Number(row.budget_naira) || 5000,
       age_min: Number(row.age_min) || 25, age_max: Number(row.age_max) || 65, gender: row.gender, geo_type: row.geo_type,
+      countries: row.geo_type === "countries" && (row.countries || []).length ? row.countries : null,
       states: row.geo_type === "states" && bvStatesOf(row).length ? bvStatesOf(row) : null,
       cities: cities.length ? cities.map((c) => ({ key: c.key, name: c.name, region: c.region, radius: Number(row.city_radius) || 17 })) : null,
       interests: audience.interests.length ? audience.interests : null, behaviors: audience.behaviors.length ? audience.behaviors : null,
