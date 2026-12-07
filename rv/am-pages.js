@@ -52,7 +52,7 @@
   function norm(r, kind, byId) {
     const eff = String(r.effective_status || r.status || "").toUpperCase();
     const parent = kind === "adset" ? byId.camp.get(r.campaign_id) : kind === "ad" ? (byId.set.get(r.adset_id) || byId.camp.get(r.campaign_id)) : null;
-    return { id: r.id, kind, n: r.name || "(no name)", on: String(r.status || "").toUpperCase() === "ACTIVE", eff, parent: parent || "", rl: r.result_label || "",
+    return { id: r.id, kind, shown: r.shown || null, raw: r.platform_status || null, n: r.name || "(no name)", on: String(r.status || "").toUpperCase() === "ACTIVE", eff, parent: parent || "", rl: r.result_label || "",
       cid: String(kind === "campaign" ? r.id : r.campaign_id || (kind === "ad" ? byId.setCamp.get(r.adset_id) : "") || ""), sid: String(kind === "adset" ? r.id : kind === "ad" ? r.adset_id || "" : ""),
       spend: +r.spend || 0, res: +r.results || 0, reach: +r.reach || 0, imp: +r.impressions || 0, clk: +r.clicks || 0, pv: +r.landing_page_views || 0, atc: +r.add_to_cart || 0, vc: +r.view_content || 0,
       co: +r.initiate_checkout || 0, pur: +r.purchases || 0, val: +r.purchase_value || 0, bud: r.daily_budget || 0, start: r.start_time || null,
@@ -60,6 +60,8 @@
       vp: +r.video_plays || 0, vth: +r.video_thruplays || 0, v25: +r.video_p25 || 0, v50: +r.video_p50 || 0, v75: +r.video_p75 || 0, v100: +r.video_p100 || 0, vavg: +r.video_avg_seconds || 0 };
   }
   function stText(r, a) {
+    // TikTok: say exactly what TikTok says (its own words and reason), not a Revora summary
+    if (r.shown && r.shown.text) return [r.shown.text, r.shown.tone || "mut", r.shown.why || ""];
     const e = r.eff;
     if (!r.on || /PAUSED|ARCHIVED|DELETED/.test(e)) return ["Off", "mut", "Switched off"];
     if (/OUT_OF_FUNDS/.test(e)) return ["Out of funds", "warn", "Add money in " + a.plat + " Ads Manager, Billing"];
@@ -272,7 +274,7 @@
   function prune(d) { const sc = scope(d); S.sel = new Set([...sc.selC, ...sc.selS, ...sc.selA]); }
   const subOf = (r, a) => { const st = stText(r, a); return r.kind !== "campaign" && r.parent ? r.parent : st[0] === "Active" ? "Running" : st[2]; };
   const ck = (on, attr, part) => `<button type="button" class="ck${on ? " on" : part ? " part" : ""}" ${attr} role="checkbox" aria-checked="${on ? "true" : part ? "mixed" : "false"}"><svg viewBox="0 0 16 16" aria-hidden="true">${part && !on ? '<path d="M4 8h8"/>' : '<path d="M3.5 8.5l3 3 6-7"/>'}</svg></button>`;
-  const pill = (r, a) => { const st = stText(r, a); return `<span class="pl ${st[1]}">${st[0]}</span>`; };
+  const pill = (r, a) => { const st = stText(r, a), raw = r.raw ? a.plat + " says: " + [r.raw.operation, r.raw.secondary].filter(Boolean).join(" · ") : ""; return `<span class="pl ${st[1]}"${raw || st[2] ? ` title="${esc([st[2], raw].filter(Boolean).join(" — "))}"` : ""}>${st[0]}</span>`; };
   const budSum = (rows) => rows.filter((r) => r.on).reduce((x, r) => x + (r.bud || 0), 0);
 
   // While the numbers load, the page already looks like the finished table: same tabs, same column names, shimmering cells.
