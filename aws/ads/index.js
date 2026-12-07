@@ -660,7 +660,8 @@ const routes = {
     if (b.end_time && !(endAt > 0)) return reply(400, { error: "That end time is not a valid date." });
     if (endAt && endAt <= Date.parse(start)) return reply(400, { error: "The end time must be after the start time." });
     const end = endAt > Date.parse(start) ? new Date(endAt).toISOString() : null;
-    const cta = ["SHOP_NOW", "ORDER_NOW", "LEARN_MORE", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW";
+    // Snapchat website ads refuse LEARN_MORE ("invalid call to action"), so it is sent as MORE
+    const cta = (b.cta === "LEARN_MORE" ? "MORE" : ["SHOP_NOW", "ORDER_NOW", "MORE", "SIGN_UP", "BOOK_NOW", "GET_NOW", "VIEW"].includes(b.cta) ? b.cta : "SHOP_NOW");
     const micro = Math.round(budget * 1e6);
 
     const row = { company_id: who.companyId, platform: "snapchat", connection_id: c.id, ad_account_id: acct.id, currency: acct.currency, name, goal, daily_budget_micro: micro, landing_url: url.href, creative_url: ads[0].media_url.slice(0, 500), created_by: who.userId || null, status: "created", start_time: start, end_time: end };

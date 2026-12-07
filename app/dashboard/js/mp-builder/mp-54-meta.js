@@ -17,7 +17,7 @@
   };
   M.P.m = {
     key: "m", name: "Meta", goals: ["sales", "leads", "traffic", "reach"],
-    min: (cur) => (cur === "NGN" ? 1000 : 1),
+    min: (cur) => (cur === "NGN" ? 2000 : 1), // Meta refused ₦1,500 for a traffic ad set ("must be more than NGN1,700"), so ₦2,000
     problem(D, at) {
       if (at !== "goal") return "";
       const o = D.ov.m, r = M.row("m");

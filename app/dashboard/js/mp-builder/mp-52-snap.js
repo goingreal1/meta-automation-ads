@@ -2,6 +2,8 @@
 // Snapchat shows a tall screen: a video must be 9:16 and at least 3 seconds, which is checked before anything is created.
 (function () {
   const M = window.MPB, esc = M.esc;
+  // Snapchat website ads accept only some buttons (it refuses LEARN_MORE); the shared button list is mapped to the closest one it takes
+  const CTA = { SHOP_NOW: "SHOP_NOW", ORDER_NOW: "ORDER_NOW", SIGN_UP: "SIGN_UP", BOOK_NOW: "BOOK_NOW", LEARN_MORE: "MORE", CONTACT_US: "MORE", GET_QUOTE: "MORE", WATCH_NOW: "VIEW" };
   const shape = (src) => new Promise((res) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => res({ w: v.videoWidth, h: v.videoHeight, d: v.duration }); v.onerror = () => res(null); v.src = src; });
   M.P.s = {
     key: "s", name: "Snapchat", goals: ["traffic", "sales", "leads"],
@@ -23,7 +25,7 @@
       for (const m of media) { const v = await shape(m.local || m.url); if (!v || Math.abs(v.w / v.h - 9 / 16) > 0.03 || v.d < 3) throw new Error(`"${m.name || "A video"}" must be a tall 9:16 video of at least 3 seconds for Snapchat. Use a video shot tall.`); }
       const j = await window.bvPlatformCall("snap/launch", {
         connection_id: r.c.id, ad_account_id: r.a.id, profile_id: o.profile, name: M.campaignName(), url: D.url.trim(), ads: media.map((m, i) => ({ media_url: m.url, headline: head, name: "Ad " + (i + 1) })),
-        cta: D.cta, daily_budget: M.num(D.bud.s), goal: D.goal, pixel_id: D.goal !== "traffic" ? o.pixel : undefined, countries: [D.country], min_age: Number(D.ageFrom), max_age: Math.min(50, Number(D.ageTo)), gender: D.gender || null, ...M.timing(D),
+        cta: CTA[D.cta] || "SHOP_NOW", daily_budget: M.num(D.bud.s), goal: D.goal, pixel_id: D.goal !== "traffic" ? o.pixel : undefined, countries: [D.country], min_age: Number(D.ageFrom), max_age: Math.min(50, Number(D.ageTo)), gender: D.gender || null, ...M.timing(D),
       });
       return { status: j.status === "scheduled" ? "scheduled" : j.status === "active" ? "on" : "off" };
     },
