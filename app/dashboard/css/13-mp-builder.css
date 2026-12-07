@@ -1,0 +1,27 @@
+/* Multi-platform campaign builder (app/dashboard/js/mp-builder/). Reuses the ttb- look from 11-tt-builder.css; only what is new is here (mp-). */
+.mp-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mp-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mp-pc{border:1.5px solid #e6e8ec;border-radius:16px;padding:18px;background:#fff;position:relative}
+.mp-pc[data-tick]{cursor:pointer}.mp-pc.on{border-color:#2563eb;background:#eff4ff}.mp-pc.off{opacity:.65}
+.mp-pc h4{margin:10px 0 2px;font:600 16px/1.2 Inter,system-ui,sans-serif}.mp-pc p{margin:0;color:#64748b;font-size:12.5px}
+.mp-tick{position:absolute;top:14px;right:14px;width:22px;height:22px;border-radius:50%;border:2px solid #cbd5e1;display:grid;place-items:center;color:#fff;font-size:13px}
+.mp-pc.on .mp-tick{background:#2563eb;border-color:#2563eb}
+.mp-acct{margin-top:14px;font-size:12px;color:#334155}.mp-acct>div,.mp-acct select{border:1px solid #d7dce4;border-radius:9px;padding:8px 10px;background:#fff;margin-top:5px;width:100%;box-sizing:border-box;font:inherit}
+.mp-row{display:grid;grid-template-columns:150px 1fr 90px 190px;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #eef0f3}.mp-row:first-of-type{border-top:0}
+.mp-row .ttb-f{margin:0}
+.mp-ok{color:#15803d;font-size:12px}.mp-bad{color:#b45309;font-size:12px}
+.mp-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.mp-tab{display:flex;align-items:center;gap:8px;border:1.5px solid #e6e8ec;border-radius:10px;padding:8px 12px;background:#fff;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;color:#0f172a}.mp-tab.on{border-color:#2563eb;background:#eff4ff}
+.mp-acc{border:1px solid #e6e8ec;border-radius:12px;margin-bottom:10px;background:#fff}
+.mp-acc>summary{padding:13px 15px;font-weight:600;font-size:13.5px;cursor:pointer}.mp-acc>div{padding:14px 15px 4px;border-top:1px solid #eef0f3}
+.mp-sum{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef0f3;font-size:12.5px}.mp-sum:first-of-type{border-top:0}.mp-sum>span:nth-child(2){flex:1}.mp-sum>span:first-child{flex:none}.mp-sum small{color:#64748b}
+.mp-when{font-size:12px;color:#475569;min-width:120px}
+.mp-res{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:15px 0;border-top:1px solid #eef0f3}.mp-res:first-of-type{border-top:0}
+.mp-res small{color:#64748b}
+.mp-pill{border-radius:20px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap}.mp-g{background:#dcfce7;color:#166534}.mp-r{background:#fee2e2;color:#991b1b}
+.mp-vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:12px}
+.mp-vid{position:relative;border:1px solid #e6e8ec;border-radius:12px;overflow:hidden;background:#fff}.mp-vid video{width:100%;aspect-ratio:9/14;object-fit:cover;background:#111;display:block}
+.mp-vid b{display:block;font-size:11.5px;font-weight:500;padding:6px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-vid .ttb-x{position:absolute;top:4px;right:4px;width:24px;height:24px;background:rgba(255,255,255,.9);font-size:12px}
+.ttb-asset.on{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.25)}
+@media (max-width:900px){.mp-3,.mp-two{grid-template-columns:1fr}.mp-row{grid-template-columns:1fr 1fr}}

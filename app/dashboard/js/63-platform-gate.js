@@ -24,7 +24,7 @@
       };
       overlay.innerHTML = `<div class="pg-win" role="dialog" aria-label="Where do you want to launch?"><button type="button" class="pg-x" aria-label="Close" onclick="this.closest('.bv-overlay').remove()">✕</button>
         <h2>Where do you want to launch?</h2><p>Each platform has its own campaign builder, made for how that platform works.</p>
-        <div class="pg-grid">${PLATFORMS.map(card).join("")}</div></div>`;
+        <div class="pg-grid">${PLATFORMS.map(card).join("")}</div>${window.MPB ? `<button type="button" class="pg-multi" onclick="MPB.open()"><b>Launch on more than one platform</b><span>Set the goal, audience, budget and videos once, then run on TikTok and Snapchat together</span><i>Start →</i></button>` : ""}</div>`;
     };
     const on = { snapchat: null, tiktok: null };
     draw(on);

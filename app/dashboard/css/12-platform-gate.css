@@ -15,3 +15,4 @@
 .pg-card ul{margin:14px 0 0;padding:0 0 0 18px;color:#475569;font-size:13.5px;line-height:1.6;flex:1}
 .pg-go{margin-top:16px;font-weight:600;font-size:14px;color:#2563eb}.pg-card.off .pg-go{color:#94a3b8;font-weight:500}
 @media (max-width:900px){.pg-ov{padding:0;align-items:flex-end}.pg-win{border-radius:20px 20px 0 0;padding:26px 18px 22px;max-height:92vh;overflow-y:auto}.pg-grid{grid-template-columns:1fr}.pg-card{min-height:0}.pg-win h2{font-size:21px}}
+.pg-multi{display:flex;align-items:center;gap:14px;width:100%;margin-top:18px;padding:16px 20px;border:1.5px solid #2563eb;background:#eff4ff;border-radius:16px;cursor:pointer;text-align:left;font:inherit;color:#0f172a}.pg-multi b{font-size:15px}.pg-multi span{flex:1;color:#475569;font-size:13px}.pg-multi i{font-style:normal;font-weight:600;color:#2563eb}
