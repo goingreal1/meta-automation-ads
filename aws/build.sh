@@ -30,7 +30,7 @@ cp -r ../supabase/functions/_shared mcp-build/app/_shared
 for g in $GROUPS_TO_SHIP; do cp -r "../supabase/functions/$g" "mcp-build/app/$g"; done
 # download every import once now, so the Lambda never needs the internet to start
 for g in $GROUPS_TO_SHIP; do DENO_DIR="$PWD/mcp-build/deno-dir" .deno-cache/deno cache --no-lock --config mcp-build/app/deno.json "mcp-build/app/$g/index.ts"; done
-cp mcp/warm-cache.ts mcp-build/warm-cache.ts
-DENO_DIR="$PWD/mcp-build/deno-dir" .deno-cache/deno cache --no-lock --config mcp-build/app/deno.json mcp-build/warm-cache.ts   # downloads the AWS secrets client the runtime loads at start (a dynamic import is not cached by itself)
+cp mcp/aws-settings.ts mcp-build/aws-settings.ts
+DENO_DIR="$PWD/mcp-build/deno-dir" .deno-cache/deno cache --no-lock --config mcp-build/app/deno.json mcp-build/runtime.ts   # runtime.ts + the AWS secrets client it imports
 chmod +x mcp-build/deno mcp-build/bootstrap
 du -sh mcp-build
