@@ -377,6 +377,13 @@ Resources:
   # ------------------------------------------------------------------ mcp-ads
   # The same code as the Supabase edge function mcp-ads (run by aws/mcp/runtime.ts). Deployed SWITCHED OFF: the `mcp` router
   # on Supabase only calls it after MCP_GROUP_URLS names it. Every call must carry x-internal-key = the Supabase service key.
+  # All the settings and keys the MCP/chat Lambdas need, in one AWS secret (JSON). Created empty; the first Lambda that starts fills it once from Supabase.
+  McpEnvSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: revora/env
+      Description: Settings and keys for the Revora Lambdas (one JSON object, name to value). Never printed anywhere.
+
   McpAdsLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -394,6 +401,13 @@ Resources:
             Principal: { Service: lambda.amazonaws.com }
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: read-save-own-settings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [secretsmanager:GetSecretValue, secretsmanager:PutSecretValue]
+                Resource: !Ref McpEnvSecret
         - PolicyName: write-own-logs-only
           PolicyDocument:
             Version: "2012-10-17"
@@ -467,6 +481,13 @@ Resources:
             Principal: { Service: lambda.amazonaws.com }
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: read-save-own-settings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [secretsmanager:GetSecretValue, secretsmanager:PutSecretValue]
+                Resource: !Ref McpEnvSecret
         - PolicyName: write-own-logs-only
           PolicyDocument:
             Version: "2012-10-17"

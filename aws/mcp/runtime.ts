@@ -12,17 +12,36 @@ const pending: Promise<unknown>[] = [];
 // deno-lint-ignore no-explicit-any
 (globalThis as any).EdgeRuntime = { waitUntil: (p: Promise<unknown>) => { pending.push(Promise.resolve(p).catch((e) => console.error("waitUntil:", e))); } };
 
-// Settings and secrets: ask the Supabase `mcp` router for the ones this Lambda does not have (it holds the same secrets the Supabase copies of
-// the groups use), so they are kept in one place. Whatever was set on the Lambda itself wins. If the router cannot be reached we start anyway.
-try {
+// Settings and secrets live in AWS (Secrets Manager, one JSON secret). Order: values set on the Lambda itself win, then the secret, then (only if
+// the secret could not be read) the Supabase `mcp` router's short list. The first time the secret is found empty, this Lambda fills it once with
+// everything the Supabase router holds (the one-time copy), then reads from AWS from then on. If anything fails we start anyway.
+const SECRET_ID = Deno.env.get("MCP_ENV_SECRET") ?? "revora/env";
+async function fromSupabase(all: boolean): Promise<Record<string, string>> {
   const base = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (base && key && Deno.env.get("MCP_ENV_FROM_SUPABASE") !== "off") {
-    const r = await fetch(`${base}/functions/v1/mcp/_env`, { method: "POST", headers: { "x-internal-key": key, "content-type": "application/json" }, body: "{}", signal: AbortSignal.timeout(8000) });
-    const j = r.ok ? await r.json() : null;
-    for (const [k, v] of Object.entries(j?.env ?? {})) if (!Deno.env.get(k) && typeof v === "string") Deno.env.set(k, v);
-    console.log("settings from Supabase:", r.status, Object.keys(j?.env ?? {}).length);
-  }
-} catch (e) { console.error("settings from Supabase failed:", String((e as Error).message ?? e)); }
+  if (!base || !key || Deno.env.get("MCP_ENV_FROM_SUPABASE") === "off") return {};
+  const r = await fetch(`${base}/functions/v1/mcp/_env`, { method: "POST", headers: { "x-internal-key": key, "content-type": "application/json" }, body: JSON.stringify(all ? { all: true } : {}), signal: AbortSignal.timeout(8000) });
+  const j = r.ok ? await r.json() : null;
+  console.log("settings from Supabase:", all ? "all" : "short", r.status, Object.keys(j?.env ?? {}).length);
+  return j?.env ?? {};
+}
+function apply(env: Record<string, unknown>) { for (const [k, v] of Object.entries(env)) if (!Deno.env.get(k) && typeof v === "string") Deno.env.set(k, v); }
+try {
+  let loaded = false;
+  try {
+    const { SecretsManagerClient, GetSecretValueCommand, PutSecretValueCommand } = await import("npm:@aws-sdk/client-secrets-manager@3.700.0");
+    const sm = new SecretsManagerClient({});
+    let stored: Record<string, string> = {};
+    try { stored = JSON.parse((await sm.send(new GetSecretValueCommand({ SecretId: SECRET_ID }))).SecretString ?? "{}"); }
+    catch (e) { if ((e as Error).name !== "ResourceNotFoundException") throw e; }   // no value saved yet
+    if (Object.keys(stored).length === 0 && Deno.env.get("MCP_ENV_SEED") !== "off") {
+      stored = await fromSupabase(true);
+      if (Object.keys(stored).length > 0) { await sm.send(new PutSecretValueCommand({ SecretId: SECRET_ID, SecretString: JSON.stringify(stored) })); console.log("one-time copy saved to AWS:", Object.keys(stored).length, "settings"); }
+    }
+    apply(stored); loaded = Object.keys(stored).length > 0;
+    console.log("settings from AWS:", Object.keys(stored).length);
+  } catch (e) { console.error("settings from AWS failed:", String((e as Error).name), String((e as Error).message ?? e).slice(0, 200)); }
+  if (!loaded) apply(await fromSupabase(false));
+} catch (e) { console.error("settings failed:", String((e as Error).message ?? e)); }
 
 await import(`./app/${entry}/index.ts`);
 if (!handler) throw new Error(`${entry} did not call Deno.serve`);
