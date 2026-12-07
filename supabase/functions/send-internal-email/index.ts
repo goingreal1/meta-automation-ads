@@ -190,6 +190,15 @@ Deno.serve(async (req)=>{
       if (chk?.status !== "ok") return json({ ok: false, error: "Wrong email or password." }, 401);
       const uid = chk.user_id;
       if (type === "check_password") return json({ ok: uid === ownerId });
+      // Accounts on the "no code needed" list (login_code_exempt, e.g. a Meta app-review test account) sign in with the password alone:
+      // the password was just checked, so leave the one-time pass the database sign-in gate needs and tell the page to sign in directly.
+      if (type === "login_start") {
+        const { data: ex } = await supabase.from("login_code_exempt").select("user_id").eq("user_id", uid).maybeSingle();
+        if (ex) {
+          await supabase.from("login_grants").insert({ user_id: uid, expires_at: new Date(Date.now() + 90000).toISOString() });
+          return json({ ok: true, mode: "direct" });
+        }
+      }
       // People who set up an authenticator app are never emailed a code: the password is checked, then ONLY the authenticator code is asked for.
       // login_totp checks both on the server and hands the browser a session only after the authenticator code is right (the half-open session never leaves here).
       const totpFactor = async () => { try { const { data } = await supabase.auth.admin.mfa.listFactors({ userId: uid }); return (data?.factors ?? []).find((f) => f.factor_type === "totp" && f.status === "verified") ?? null; } catch (_) { return null; } };
