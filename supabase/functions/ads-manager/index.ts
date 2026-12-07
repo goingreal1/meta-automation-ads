@@ -1904,7 +1904,8 @@ async function handleSetAdImage(userClient, body) {
 }
 // -- targeting helpers (builder search box + live potential reach) --
 // Same targeting shape ai-auto-launch-tests sends, so the estimate matches what will really launch.
-async function resolveRegionKeys(names, token) {
+const isoCountry = (x, d = "NG")=>/^[A-Za-z]{2}$/.test(String(x ?? "")) ? String(x).toUpperCase() : d;
+async function resolveRegionKeys(names, token, country = "NG") {
   const keys = await Promise.all(names.slice(0, 40).map(async (name)=>{
     try {
       const d = await graphGet("search", {
@@ -1912,7 +1913,7 @@ async function resolveRegionKeys(names, token) {
         location_types: JSON.stringify([
           "region"
         ]),
-        country_code: "NG",
+        country_code: country,
         q: name,
         limit: "1"
       }, token);
@@ -1960,13 +1961,31 @@ async function handleTargetingSearch(userClient, body) {
   };
   const { account } = await getAccount(userClient, body.ad_account_id);
   const token = await resolveToken(createClient(SUPABASE_URL, SERVICE_KEY), account);
+  if (body.kind === "region") {
+    const d = await graphGet("search", {
+      type: "adgeolocation",
+      location_types: JSON.stringify([
+        "region"
+      ]),
+      country_code: isoCountry(body.country),
+      q,
+      limit: "8"
+    }, token);
+    return {
+      ok: true,
+      results: (d.data ?? []).filter((x)=>x.type === "region").map((x)=>({
+          key: String(x.key ?? x.id),
+          name: x.name
+        }))
+    };
+  }
   if (body.kind === "city") {
     const d = await graphGet("search", {
       type: "adgeolocation",
       location_types: JSON.stringify([
         "city"
       ]),
-      country_code: "NG",
+      country_code: isoCountry(body.country),
       q,
       limit: "8"
     }, token);
@@ -2174,7 +2193,11 @@ async function handleReachEstimate(userClient, body) {
       "recent"
     ]
   };
-  const regionKeys = states.length ? await resolveRegionKeys(states, token) : [];
+  const countryList = [
+    ...new Set((Array.isArray(body.countries) ? body.countries : []).map((c)=>String(c).toUpperCase()).filter((c)=>/^[A-Z]{2}$/.test(c)))
+  ];
+  const placeCountry = countryList.length === 1 ? countryList[0] : "NG";
+  const regionKeys = states.length && (countryList.length <= 1) ? await resolveRegionKeys(states, token, placeCountry) : [];
   if (regionKeys.length) geo.regions = regionKeys.map((key)=>({
       key
     }));
@@ -2184,7 +2207,7 @@ async function handleReachEstimate(userClient, body) {
       distance_unit: "kilometer"
     }));
   if (cityList.length) geo.cities = cityList;
-  if (!geo.regions && !geo.cities) geo.countries = [
+  if (!geo.regions && !geo.cities) geo.countries = countryList.length ? countryList : [
     "NG"
   ];
   const ints = (Array.isArray(body.interests) ? body.interests : []).filter((x)=>/^\d+$/.test(String(x?.id))).map((x)=>({

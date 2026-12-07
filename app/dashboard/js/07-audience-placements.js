@@ -108,7 +108,8 @@ const BV_COUNTRY_CODES = "AF AX AL DZ AS AD AO AI AG AR AM AW AU AT AZ BS BH BD 
 const bvCountryName = (() => { let dn = null; try { dn = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {} const x = { XK: "Kosovo" }; return c => x[c] || (dn && (() => { try { return dn.of(c); } catch (e) { return ""; } })()) || c; })();
 const bvCountriesOf = row => Array.isArray(row.countries) ? row.countries : [];
 function bvPlacesLabel(row) {
-  if (row.geo_type === "countries") { const c = bvCountriesOf(row); return c.length ? (c.length > 3 ? c.length + " countries" : c.map(bvCountryName).join(", ")) : "Nigeria"; }
+  if (row.geo_type === "countries") { const c = bvCountriesOf(row);
+    if (c.length === 1 && (bvStatesOf(row).length || (row.cities || []).length)) return [...bvStatesOf(row), ...(row.cities || []).map(x => x.name)].join(", ") + " (" + bvCountryName(c[0]) + ")"; return c.length ? (c.length > 3 ? c.length + " countries" : c.map(bvCountryName).join(", ")) : "Nigeria"; }
   if (row.geo_type !== "states") return "Nationwide";
   const parts = [...bvStatesOf(row).map(bvStateLabel), ...(row.cities || []).map(c => c.name)];
   return parts.length ? parts.join(", ") : "Nationwide";
@@ -119,15 +120,19 @@ function bvSetGeoType(i, v) {
   if (v === "countries" && !bvCountriesOf(row).length) row.countries = ["NG"];
   bvRenderAdSetRows();
 }
+// States and cities belong to ONE country: drop them when the country list changes (they would be the wrong country's places).
+function bvGeoPlacesReset(row) { if (row.geo_type === "countries") { row.states = []; row.cities = []; } }
 function bvAddCountry(i, v) {
   if (!v) return;
   const row = bvAdSetRows[i], cur = bvCountriesOf(row);
   row.countries = v === "ALL" ? [...BV_COUNTRY_CODES] : cur.includes(v) ? cur : [...cur, v];
+  bvGeoPlacesReset(row);
   bvRenderAdSetRows();
 }
 function bvRemoveCountry(i, v) {
   const row = bvAdSetRows[i];
   row.countries = bvCountriesOf(row).filter(c => c !== v);
+  bvGeoPlacesReset(row);
   bvRenderAdSetRows();
 }
 function bvAddState(i, v) {
@@ -202,11 +207,14 @@ function bvTargetSearch(input, i, kind) {
   bvSearchTimers.set(input, setTimeout(async () => {
     if (!activeAccountId) { box.innerHTML = `<button type="button" disabled>Pick an ad account first</button>`; return; }
     box.innerHTML = `<button type="button" disabled>Searching…</button>`;
-    const r = await amCall({ action: "targeting_search", ad_account_id: activeAccountId, kind, q });
+    const rw = bvAdSetRows[i], country = rw?.geo_type === "countries" ? bvCountriesOf(rw)[0] : "NG";
+    const r = await amCall({ action: "targeting_search", ad_account_id: activeAccountId, kind, q, country });
     if (input.value.trim() !== q) return;
     if (!r?.ok) { box.innerHTML = `<button type="button" disabled>Couldn't search right now</button>`; return; }
     if (!r.results.length) { box.innerHTML = `<button type="button" disabled>No match</button>`; return; }
-    box.innerHTML = r.results.map(x => kind === "locale"
+    box.innerHTML = r.results.map(x => kind === "region"
+      ? `<button type="button" data-n="${escH(x.name)}" onclick="bvAddState(${i}, this.dataset.n)">${escH(x.name)}</button>`
+      : kind === "locale"
       ? `<button type="button" data-k="${Number(x.key)}" data-n="${escH(x.name)}" onclick="bvAddLocale(${i}, this.dataset.k, this.dataset.n)">${escH(x.name)}</button>`
       : kind === "city"
       ? `<button type="button" data-k="${escH(x.key)}" data-n="${escH(x.name)}" data-r="${escH(x.region)}" onclick="bvAddCity(${i}, this.dataset.k, this.dataset.n, this.dataset.r)">${escH(x.name)}<small>${escH(x.region)}</small></button>`
@@ -239,7 +247,20 @@ function bvGeoAudienceHtml(row, i) {
           ${leftC.map(x => `<option value="${x.c}">${escH(x.n)}</option>`).join("")}
         </select>
         <div>${pickedC.length > 12 ? `<span class="bv-chip">${pickedC.length} countries<button type="button" onclick="bvAdSetRows[${i}].countries=['NG'];bvRenderAdSetRows()" aria-label="Reset">✕</button></span>` : pickedC.map(c => `<span class="bv-chip">${escH(bvCountryName(c))}<button type="button" onclick="bvRemoveCountry(${i}, '${c}')" aria-label="Remove">✕</button></span>`).join("")}</div>
-        ${!pickedC.length ? `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">Nothing picked yet — this ad set will run in Nigeria until you add a country.</div>` : ""}` : ""}
+        ${!pickedC.length ? `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">Nothing picked yet — this ad set will run in Nigeria until you add a country.</div>` : ""}
+        ${pickedC.length === 1 ? `
+        <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">Optional: narrow ${escH(bvCountryName(pickedC[0]))} to states or cities.</div>
+        <div style="position:relative;margin-top:6px;">
+          <input placeholder="+ Add a state / region" oninput="bvTargetSearch(this, ${i}, 'region')" autocomplete="off">
+          <div class="bv-res"></div>
+        </div>
+        <div style="position:relative;margin-top:6px;">
+          <input placeholder="+ Add a city" oninput="bvTargetSearch(this, ${i}, 'city')" autocomplete="off">
+          <div class="bv-res"></div>
+        </div>
+        <div>${chosen.map(v => `<span class="bv-chip">${escH(v)}<button type="button" onclick="bvRemoveState(${i}, '${escH(v)}')" aria-label="Remove">✕</button></span>`).join("")}${(row.cities || []).map(c => `<span class="bv-chip">📍 ${escH(c.name)}<button type="button" onclick="bvRemoveCity(${i}, '${escH(c.key)}')" aria-label="Remove">✕</button></span>`).join("")}</div>
+        ${(row.cities || []).length ? `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);">City radius
+          <select style="width:auto;" onchange="bvUpdateAdSetRow(${i}, 'city_radius', this.value)">${[10, 17, 25, 40, 80].map(k => `<option value="${k}" ${Number(row.city_radius || 17) === k ? "selected" : ""}>${k} km</option>`).join("")}</select></div>` : ""}` : pickedC.length > 1 ? `<div style="font-size:11.5px;color:var(--muted);margin-top:6px;">States and cities can be chosen when only one country is picked.</div>` : ""}` : ""}
         ${specific ? `
         <select style="margin-top:6px;" onchange="bvAddState(${i}, this.value)">
           <option value="">+ Add a state…</option>
@@ -275,8 +296,9 @@ const bvReachCache = new Map();
 let bvReachTimer = null;
 function bvReachPayload(row, baseline = false) {
   const isWa = bcIsWa();
-  const a = bvAudienceOf(row), specific = row.geo_type === "states" && !baseline;
+  const inC = row.geo_type === "countries", a = bvAudienceOf(row), specific = (row.geo_type === "states" || (inC && bvCountriesOf(row).length === 1)) && !baseline;
   return {
+    countries: inC ? (bvCountriesOf(row).length ? bvCountriesOf(row) : ["NG"]) : ["NG"],
     states: specific ? bvStatesOf(row) : [],
     cities: specific ? (row.cities || []).map(c => ({ key: c.key, radius: Number(row.city_radius) || 17 })) : [],
     age_min: baseline || bcLimited() ? 18 : (Number(row.age_min) || 18), age_max: baseline || bcLimited() ? 65 : (Number(row.age_max) || 65), gender: baseline || bcLimited() ? "all" : (row.gender || "all"),
@@ -287,17 +309,18 @@ function bvReachPayload(row, baseline = false) {
     optimization_goal: isWa ? "CONVERSATIONS" : (row.optimization_goal || "OFFSITE_CONVERSIONS"),
   };
 }
-function bvReachText(r, base) {
+function bvReachText(r, base, where = "Nigeria") {
   if (!r) return `<span style="color:var(--muted);"><span class="spin"></span> Updating potential reach…</span>`;
   if (!r.ok) return `<span style="color:var(--muted);">Potential reach isn't available right now.</span>`;
   if (!r.ready || r.lower == null) return `<span style="color:var(--muted);">Meta is still calculating — change a setting or wait a moment.</span>`;
   const mid = (r.lower + r.upper) / 2, bmid = base?.ok && base.lower != null ? (base.lower + base.upper) / 2 : null;
   const share = bmid ? Math.min(100, Math.round(mid / bmid * 100)) : null;
-  return `Potential reach: <b>${bvCompact(r.lower)}–${bvCompact(r.upper)} people</b>${share != null && share < 100 ? ` · about ${share}% of everyone in Nigeria on these placements` : ""}<small>Meta's estimate for this ad set's age, gender, places, audience and placements. It changes as you change them — not a promise of results.</small>`;
+  return `Potential reach: <b>${bvCompact(r.lower)}–${bvCompact(r.upper)} people</b>${share != null && share < 100 ? ` · about ${share}% of everyone in ${where} on these placements` : ""}<small>Meta's estimate for this ad set's age, gender, places, audience and placements. It changes as you change them — not a promise of results.</small>`;
 }
 function bvReachHtml(row) {
-  if (!activeAccountId || row.geo_type === "countries") return "";
-  return bvReachText(bvReachCache.get(JSON.stringify(bvReachPayload(row))), bvReachCache.get(JSON.stringify(bvReachPayload(row, true))));
+  if (!activeAccountId) return "";
+  const cs = row.geo_type === "countries" ? bvCountriesOf(row) : [], where = cs.length === 1 ? bvCountryName(cs[0]) : cs.length > 1 ? "these countries" : "Nigeria";
+  return bvReachText(bvReachCache.get(JSON.stringify(bvReachPayload(row))), bvReachCache.get(JSON.stringify(bvReachPayload(row, true))), where);
 }
 function bvScheduleReach() { clearTimeout(bvReachTimer); bvReachTimer = setTimeout(bvRunReach, 500); }
 async function bvRunReach() {
@@ -308,7 +331,7 @@ async function bvRunReach() {
   });
   paint();
   const todo = new Map();
-  for (const row of bvAdSetRows) if (row.geo_type !== "countries") for (const base of [false, true]) { const p = bvReachPayload(row, base); const k = JSON.stringify(p); if (!bvReachCache.has(k)) todo.set(k, p); }
+  for (const row of bvAdSetRows) for (const base of [false, true]) { const p = bvReachPayload(row, base); const k = JSON.stringify(p); if (!bvReachCache.has(k)) todo.set(k, p); }
   await Promise.all([...todo].map(async ([k, p]) => {
     const r = await amCall({ action: "reach_estimate", ad_account_id: activeAccountId, ...p });
     bvReachCache.set(k, r?.ok ? r : { ok: false });

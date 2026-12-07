@@ -146,7 +146,7 @@ const US_STATES = {
   WY: "Wyoming"
 };
 // The countries an ad set runs in: the plan's own choice, else the saved config's countries, else Nigeria (as before).
-const effectiveCountries = (c)=>c?.plan_countries?.length ? c.plan_countries : c?.geo_type === "countries" && Array.isArray(c?.countries) && c.countries.length ? c.countries.map((x)=>String(x).toUpperCase()) : [
+const effectiveCountries = (c)=>c?.plan_countries?.length ? c.plan_countries : (c?.geo_type === "countries" || c?.geo_type === "states") && Array.isArray(c?.countries) && c.countries.length ? c.countries.map((x)=>String(x).toUpperCase()) : [
     "NG"
   ];
 // Meta needs a thumbnail (image_url or image_hash) on every video ad creative.
@@ -1044,9 +1044,9 @@ async function buildTargetingFromConfig(config, destinationType, restricted = fa
   const wantsNationwide = rawStates.some(isNationwideTerm);
   const stateList = wantsNationwide ? [] : rawStates;
   if (wantsNationwide) console.log(`Ad set "${config.label}": states ${JSON.stringify(rawStates)} means nationwide -- targeting the whole country.`);
-  // Countries: the plan's own choice (config.plan_countries), or the countries picked in the builder (geo_type "countries"); no pick means Nigeria, as before.
+  // Countries: the plan's own choice (config.plan_countries), or the countries picked in the builder (geo_type "countries", or "states" with one country for places outside Nigeria); no pick means Nigeria, as before.
   const planCountries = Array.isArray(config.plan_countries) ? config.plan_countries : [];
-  const builderCountries = config.geo_type === "countries" && Array.isArray(config.countries) ? [
+  const builderCountries = (config.geo_type === "countries" || config.geo_type === "states") && Array.isArray(config.countries) ? [
     ...new Set(config.countries.map((c)=>String(c).toUpperCase()).filter((c)=>/^[A-Z]{2}$/.test(c)))
   ] : [];
   const chosenCountries = planCountries.length ? planCountries : builderCountries;

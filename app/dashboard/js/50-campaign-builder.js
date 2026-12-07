@@ -487,12 +487,14 @@ async function bcLaunchMeta(scheduledIso) {
   if (sharedError) throw new Error(`Could not save the campaign settings: ${sharedError.message}`);
 
   const { error: setError } = await supabaseClient.from("ad_set_configs").insert(bvAdSetRows.map((row, i) => {
-    const audience = bvAudienceOf(row), cities = row.geo_type === "states" ? row.cities || [] : [];
+    // One picked country with states/cities is saved as "states" + that country; the launcher looks the places up in it.
+    const cs = row.geo_type === "countries" ? (row.countries || []) : [], placed = cs.length === 1 && (bvStatesOf(row).length || (row.cities || []).length);
+    const geoType = placed ? "states" : row.geo_type, audience = bvAudienceOf(row), cities = geoType === "states" ? row.cities || [] : [];
     return {
       creative_id: ids[0], label: row.label, budget_naira: Number(row.budget_naira) || 5000,
-      age_min: Number(row.age_min) || 25, age_max: Number(row.age_max) || 65, gender: row.gender, geo_type: row.geo_type,
-      countries: row.geo_type === "countries" && (row.countries || []).length ? row.countries : null,
-      states: row.geo_type === "states" && bvStatesOf(row).length ? bvStatesOf(row) : null,
+      age_min: Number(row.age_min) || 25, age_max: Number(row.age_max) || 65, gender: row.gender, geo_type: geoType,
+      countries: row.geo_type === "countries" && cs.length ? cs : null,
+      states: geoType === "states" && bvStatesOf(row).length ? bvStatesOf(row) : null,
       cities: cities.length ? cities.map((c) => ({ key: c.key, name: c.name, region: c.region, radius: Number(row.city_radius) || 17 })) : null,
       interests: audience.interests.length ? audience.interests : null, behaviors: audience.behaviors.length ? audience.behaviors : null,
       audience_presets: (row.presets || []).length ? row.presets : null, sort_order: i,
