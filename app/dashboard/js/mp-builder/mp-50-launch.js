@@ -12,7 +12,7 @@
     const out = [];
     for (const v of D.vids) {
       if (!v.libUrl && !v.uploaded) v.uploaded = await window.rvUpload(supabaseClient, "ad-fit", v.file);
-      out.push({ id: v.id, url: v.libUrl || v.uploaded, local: v.fileUrl, name: v.fileName });
+      out.push({ id: v.id, url: v.libUrl || v.uploaded, local: v.fileUrl, name: v.fileName, size: v.file ? v.file.size : 0 });
     }
     return out;
   }

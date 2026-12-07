@@ -19,6 +19,7 @@
     },
     async launch(D, media) {
       const r = M.row("s"), o = D.ov.s, head = (o.headline.trim() || D.headline).trim();
+      for (const m of media) if (m.size > 32 * 1048576) throw new Error(`"${m.name || "A video"}" is over 32 MB. Snapchat needs a smaller file: compress it, then try again.`);
       for (const m of media) { const v = await shape(m.local || m.url); if (!v || Math.abs(v.w / v.h - 9 / 16) > 0.03 || v.d < 3) throw new Error(`"${m.name || "A video"}" must be a tall 9:16 video of at least 3 seconds for Snapchat. Use a video shot tall.`); }
       const j = await window.bvPlatformCall("snap/launch", {
         connection_id: r.c.id, ad_account_id: r.a.id, profile_id: o.profile, name: M.campaignName(), url: D.url.trim(), ads: media.map((m, i) => ({ media_url: m.url, headline: head, name: "Ad " + (i + 1) })),
