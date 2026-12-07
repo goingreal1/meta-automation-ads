@@ -59,6 +59,34 @@ function loginLost(e) {
   const m = String((e && e.message) || e || "");
   return /\b4010[0-5]\b|\b40001\b|access.?token|expired|revoked|invalid.?(grant|token)|unauthori[sz]ed|no saved login|\b401\b/i.test(m) && !/rate|too many|frequen|timeout|timed out|busy|\b5\d\d\b/i.test(m);
 }
+// What TikTok itself calls each state, so Ads Manager can say the same words (TikTok's own Ads Manager shows "Not delivered" and "Under review").
+// Raw values come from the API's operation_status and secondary_status. A campaign has no delivery of its own: like TikTok, it is "Not delivered" while none of its ad groups is.
+function ttShown(level, op, sec, opts = {}) {
+  const t = String(sec || ""), on = op === "ENABLE", when = opts.start ? new Date(opts.start).toLocaleString("en-GB", { timeZone: opts.tz || "UTC", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const mk = (text, tone, why) => ({ text, tone, why: why || "" });
+  if (!on || /_DISABLE$/.test(t) && !/CAMPAIGN_DISABLE|ADGROUP_DISABLE/.test(t)) return mk("Off", "mut", "");
+  if (/CAMPAIGN_DISABLE/.test(t)) return mk("Off", "mut", "The campaign is off");
+  if (/ADGROUP_DISABLE/.test(t)) return mk("Off", "mut", "The ad group is off");
+  if (/DELETE/.test(t)) return mk("Deleted", "mut", "");
+  if (/AUDIT_DENY/.test(t)) return /PARTIAL/.test(t) ? mk("Partly approved", "warn", "Some ads were not approved") : mk("Not approved", "bad", /ADGROUP/.test(t) ? "The ad group was not approved" : "Open it in TikTok to see why");
+  if (/TIME_DONE/.test(t)) return mk("Completed", "mut", "Its end date has passed");
+  if (/BUDGET_EXCEED|CAMPAIGN_EXCEED/.test(t)) return level === "ad" ? mk("Not delivered", "warn", "Budget reached") : mk("Not delivered", "warn", "Daily budget reached");
+  if (/BALANCE_EXCEED/.test(t)) return mk("Not delivered", "warn", "Out of balance");
+  if (/AUDIT/.test(t)) return level === "ad" ? mk("Under review", "warn", "TikTok is checking it") : mk("Not delivered", "warn", "Under review" + (when ? " · set to start " + when : ""));
+  if (/NOT_START/.test(t)) return level === "ad" ? mk("Not started", "blue", when ? "Starts " + when : "") : mk("Not delivered", "blue", when ? "Scheduled · starts " + when : "Scheduled");
+  if (/DELIVERY_OK|_ENABLE$/.test(t)) return mk("Active", "ok", "");
+  return mk(t ? t.replace(/^(ADGROUP|CAMPAIGN|AD)_STATUS_/, "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "Active", /ENABLE|OK/.test(t) ? "ok" : "warn", "");
+}
+
+// A campaign is "Active" only while one of its ad groups is delivering; otherwise TikTok says "Not delivered" and gives the ad group's reason.
+function ttCampShown(k, groupRows) {
+  const base = ttShown("campaign", k.operation_status, k.secondary_status);
+  if (base.text !== "Active") return base;
+  const kids = groupRows.filter((g) => g.campaign_id === String(k.campaign_id) && g.status === "ACTIVE");
+  if (!kids.length) return { text: "Not delivered", tone: "warn", why: "No ad group is on" };
+  if (kids.some((g) => g.shown && g.shown.text === "Active")) return base;
+  return { text: "Not delivered", tone: "warn", why: (kids[0].shown && kids[0].shown.why) || "Its ad groups are not delivering yet" };
+}
 async function ttCall(method, path, token, { query, body } = {}) {
   const url = new URL(TT_API + path);
   for (const [k, v] of Object.entries(query || {})) url.searchParams.set(k, typeof v === "string" ? v : JSON.stringify(v));
@@ -960,14 +988,14 @@ const routes = {
     };
     const adRows = ads.map((a) => {
       const sq = squads.find((x) => x.id === a.ad_squad_id);
-      return mgrRow({ id: a.id, name: a.name, adset_id: a.ad_squad_id, campaign_id: sq?.campaign_id || null, status: String(a.status || "").toUpperCase(), effective_status: adEff(a), kind: "ad" }, get(as, a.id), sq?.optimization_goal);
+      return mgrRow({ id: a.id, name: a.name, adset_id: a.ad_squad_id, campaign_id: sq?.campaign_id || null, status: String(a.status || "").toUpperCase(), effective_status: adEff(a), platform_status: { operation: a.status, secondary: [a.review_status, a.delivery_status].filter(Boolean).join(" · ") }, kind: "ad" }, get(as, a.id), sq?.optimization_goal);
     });
     const squadRows = squads.map((q) => {
       const kids = adRows.filter((a) => a.adset_id === q.id && a.status === "ACTIVE");
       let eff = String(q.status || "").toUpperCase() === "ACTIVE" ? (future(q.start_time) ? "SCHEDULED" : "ACTIVE") : "PAUSED";
       if (eff === "ACTIVE" && kids.length && kids.every((k) => k.effective_status === "PENDING_REVIEW")) eff = "PENDING_REVIEW";
       if (eff === "ACTIVE" && kids.length && kids.every((k) => k.effective_status === "DISAPPROVED")) eff = "DISAPPROVED";
-      return mgrRow({ id: q.id, name: q.name, campaign_id: q.campaign_id, status: String(q.status || "").toUpperCase(), effective_status: eff, daily_budget: q.daily_budget_micro ? r2(Number(q.daily_budget_micro) / 1e6) : null, start_time: q.start_time || null, kind: "adset" }, get(ss, q.id), q.optimization_goal);
+      return mgrRow({ id: q.id, name: q.name, campaign_id: q.campaign_id, status: String(q.status || "").toUpperCase(), effective_status: eff, platform_status: { operation: q.status, secondary: [q.delivery_status].flat().filter(Boolean).join(" · ") }, daily_budget: q.daily_budget_micro ? r2(Number(q.daily_budget_micro) / 1e6) : null, start_time: q.start_time || null, kind: "adset" }, get(ss, q.id), q.optimization_goal);
     });
     const campRows = camps.map((k) => {
       const kids = squadRows.filter((q) => q.campaign_id === k.id && q.status === "ACTIVE");
@@ -979,7 +1007,7 @@ const routes = {
       }
       const sqs = squadRows.filter((q) => q.campaign_id === k.id);
       const budget = k.daily_budget_micro ? r2(Number(k.daily_budget_micro) / 1e6) : (kids.length ? r2(kids.reduce((x, q) => x + (q.daily_budget || 0), 0)) : null);
-      return mgrRow({ id: k.id, name: k.name, objective: k.objective || null, status: String(k.status || "").toUpperCase(), effective_status: eff, daily_budget: budget, start_time: k.start_time || null, kind: "campaign" }, get(cs, k.id), sqs[0]?.optimization_goal);
+      return mgrRow({ id: k.id, name: k.name, objective: k.objective || null, status: String(k.status || "").toUpperCase(), effective_status: eff, platform_status: { operation: k.status, secondary: [k.delivery_status].flat().filter(Boolean).join(" · ") }, daily_budget: budget, start_time: k.start_time || null, kind: "campaign" }, get(cs, k.id), sqs[0]?.optimization_goal);
     });
     // Account trend by day (up to 30 days), for the Overview chart.
     let daily = [];
@@ -1197,9 +1225,9 @@ const routes = {
     const [cs, gs, as] = await Promise.all([report("AUCTION_CAMPAIGN", "campaign_id"), report("AUCTION_ADGROUP", "adgroup_id"), report("AUCTION_AD", "ad_id")]);
     const zero = { spend: 0, impressions: 0, reach: 0, clicks: 0, purchases: 0, purchase_value: 0, add_to_cart: 0, page_views: 0, view_content: 0, sign_ups: 0 };
     const eff = (op, sec) => { const t = String(sec || ""); if (op !== "ENABLE" || /DISABLE|DELETE/.test(t)) return "PAUSED"; if (/AUDIT|IN_PROCESS/.test(t) && !/NOT_/.test(t)) return "PENDING_REVIEW"; if (/REJECT|DENIED/.test(t)) return "DISAPPROVED"; if (/EXCEED/.test(t)) return "OUT_OF_FUNDS"; if (/NOT_START/.test(t)) return "SCHEDULED"; return "ACTIVE"; };
-    const adRows = ads.map((a) => mgrRow({ id: String(a.ad_id), name: a.ad_name, adset_id: String(a.adgroup_id), campaign_id: String(a.campaign_id), status: a.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(a.operation_status, a.secondary_status), kind: "ad" }, as.get(String(a.ad_id)) || zero, "PURCHASE"));
-    const groupRows = groups.map((g) => mgrRow({ id: String(g.adgroup_id), name: g.adgroup_name, campaign_id: String(g.campaign_id), status: g.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(g.operation_status, g.secondary_status), daily_budget: g.budget_mode === "BUDGET_MODE_DAY" && g.budget ? Number(g.budget) : null, start_time: g.schedule_start_time ? new Date(String(g.schedule_start_time).replace(" ", "T") + "Z").toISOString() : null, kind: "adset" }, gs.get(String(g.adgroup_id)) || zero, "PURCHASE"));
-    const campRows = camps.map((k) => mgrRow({ id: String(k.campaign_id), name: k.campaign_name, objective: k.objective_type || null, status: k.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(k.operation_status, k.secondary_status), daily_budget: k.budget_mode !== "BUDGET_MODE_INFINITE" && k.budget ? Number(k.budget) : (groupRows.filter((g) => g.campaign_id === String(k.campaign_id) && g.daily_budget).reduce((x, g) => x + g.daily_budget, 0) || null), kind: "campaign" }, cs.get(String(k.campaign_id)) || zero, "PURCHASE"));
+    const adRows = ads.map((a) => mgrRow({ id: String(a.ad_id), name: a.ad_name, adset_id: String(a.adgroup_id), campaign_id: String(a.campaign_id), status: a.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(a.operation_status, a.secondary_status), platform_status: { operation: a.operation_status, secondary: a.secondary_status }, shown: ttShown("ad", a.operation_status, a.secondary_status, { tz }), kind: "ad" }, as.get(String(a.ad_id)) || zero, "PURCHASE"));
+    const groupRows = groups.map((g) => mgrRow({ id: String(g.adgroup_id), name: g.adgroup_name, campaign_id: String(g.campaign_id), status: g.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(g.operation_status, g.secondary_status), platform_status: { operation: g.operation_status, secondary: g.secondary_status }, shown: ttShown("adgroup", g.operation_status, g.secondary_status, { tz, start: g.schedule_start_time ? new Date(String(g.schedule_start_time).replace(" ", "T") + "Z").toISOString() : null }), daily_budget: g.budget_mode === "BUDGET_MODE_DAY" && g.budget ? Number(g.budget) : null, start_time: g.schedule_start_time ? new Date(String(g.schedule_start_time).replace(" ", "T") + "Z").toISOString() : null, kind: "adset" }, gs.get(String(g.adgroup_id)) || zero, "PURCHASE"));
+    const campRows = camps.map((k) => mgrRow({ id: String(k.campaign_id), name: k.campaign_name, objective: k.objective_type || null, status: k.operation_status === "ENABLE" ? "ACTIVE" : "PAUSED", effective_status: eff(k.operation_status, k.secondary_status), platform_status: { operation: k.operation_status, secondary: k.secondary_status }, shown: ttCampShown(k, groupRows), daily_budget: k.budget_mode !== "BUDGET_MODE_INFINITE" && k.budget ? Number(k.budget) : (groupRows.filter((g) => g.campaign_id === String(k.campaign_id) && g.daily_budget).reduce((x, g) => x + g.daily_budget, 0) || null), kind: "campaign" }, cs.get(String(k.campaign_id)) || zero, "PURCHASE"));
     let daily = [];
     try {
       const dstart = range === "lifetime" || days > 30 ? dstr(29) : start;
