@@ -7,7 +7,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 //
 // This function only does what rarely changes: sign-in, the JSON-RPC protocol, the inline PIN form, receipts, the transfer-PIN
 // endpoints, and the audit log and daily limits. The tools themselves live in small functions it calls internally:
-//   mcp-ads (ads, products, kill rules, playbook), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
+//   mcp-ads (ads, products, kill rules, playbook), mcp-multi (one launch on two or three platforms with one combined card), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
 //   mcp-social (Revora's own Facebook and Instagram posts, HQ admins only), mcp-plan (ads per ad set in plan_campaign and update_plan),
 //   mcp-code (sites as real files: read, search, patch, history and rollback).
 // To change a tool, redeploy only the function that holds it. Each group answers { action: "list" } and { action: "call", tool, args, ctx }.
@@ -721,6 +721,7 @@ function clip(args) {
 const GROUPS = [
   "mcp-plan",
   "mcp-ads",
+  "mcp-multi",
   "mcp-money",
   "mcp-studio",
   "mcp-social",
