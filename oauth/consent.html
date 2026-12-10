@@ -3,30 +3,94 @@
 <title>Connect to Revora</title>
 <link rel="icon" type="image/png" href="/icons/favicon-32.png">
 <style>
-:root{--bg:#f5f5f7;--card:#fff;--tx:#1d1d1f;--mu:#6e6e73;--ac:#0071e3;--bd:#e5e5ea}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--tx:#f5f5f7;--mu:#98989d;--bd:#2c2c2e}}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
-.c{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:28px;max-width:420px;width:100%}
+:root{--bg:#f5f5f2;--card:#fff;--tx:#14130f;--mu:#6e6a60;--ac:#1877F2;--acDk:#0c5dc7;--bd:#e7e3da;--ok:#0c7a3e}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--tx:#f5f5f7;--mu:#98989d;--bd:#2c2c2e;--ok:#3ccf7a}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:28px;max-width:420px;width:100%;box-sizing:border-box}
 .logo{width:56px;height:56px;border-radius:14px;display:block;margin:0 0 14px}h1{font-size:20px;margin:0 0 6px}p{color:var(--mu);margin:6px 0}
 ul{padding-left:18px;color:var(--mu)}input{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--bd);border-radius:10px;margin:6px 0;background:transparent;color:var(--tx);font:inherit}
-button{padding:11px 18px;border-radius:10px;border:0;font:inherit;cursor:pointer;margin-top:10px}
-.p{background:var(--ac);color:#fff}.s{background:transparent;color:var(--mu)}
-#err{color:#d70015}
-</style></head><body><div class="c" id="app"><p>Loading…</p></div>
+button,.btn{padding:11px 18px;border-radius:10px;border:0;font:inherit;cursor:pointer;margin-top:10px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box}
+.p{background:var(--ac);color:#fff}.p:hover{background:var(--acDk)}.p:disabled{opacity:.6;cursor:default}.s{background:transparent;color:var(--mu)}
+.wide{width:100%}.lnk{color:var(--ac);cursor:pointer;text-decoration:none}.small{font-size:14px}
+.tabs{display:flex;gap:6px;background:var(--bg);border-radius:12px;padding:4px;margin:14px 0 8px}
+.tabs button{flex:1;margin:0;padding:9px;background:transparent;color:var(--mu);font-weight:600}
+.tabs button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.soc{display:none;margin:4px 0 6px}.soc button{width:100%;background:transparent;border:1px solid var(--bd);color:var(--tx);margin-top:8px}
+.soc svg{width:18px;height:18px}.or{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:13px;margin:10px 0 2px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--bd)}
+#err,.err{color:#d70015}.okmsg{color:var(--ok)}
+.hide{display:none}
+</style></head><body>
+<!-- Claude, ChatGPT and other apps open this page (Supabase's OAuth "authorization path") in their sign-in window with ?authorization_id=...
+     Everything happens here, in that same window: log in (with the same email code or authenticator step as the home page), or create
+     an account, then Allow, then back to the app. Nobody has to sign in somewhere else first. -->
+<div class="c" id="app"><p>Loading…</p></div>
+
+<div class="c hide" id="auth">
+  <img class="logo" src="/icons/icon-192.png" alt="Revora">
+  <h1 id="aTitle">Log in to Revora</h1>
+  <p id="aSub">Log in or create a free account to finish connecting.</p>
+  <div class="tabs" role="tablist"><button type="button" id="tLogin" class="on">Log in</button><button type="button" id="tSignup">Create account</button></div>
+  <div class="soc" id="soc"><div id="socBtns"></div><div class="or">or with email</div></div>
+  <form id="fAuth" autocomplete="on">
+    <input id="em" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required minlength="6">
+    <div id="pw2Wrap" class="hide"><input id="pw2" type="password" placeholder="Confirm password" autocomplete="new-password"></div>
+    <button class="p wide" id="go" type="submit">Log in</button>
+  </form>
+  <p class="small" id="forgotWrap"><a class="lnk" id="forgot">Forgot password?</a></p>
+  <p class="small hide" id="termsNote">By creating an account you agree to the <a class="lnk" href="/terms" target="_blank" rel="noopener">Terms</a> and <a class="lnk" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+  <p class="err" id="aErr"></p>
+</div>
+
+<div class="c hide" id="code">
+  <img class="logo" src="/icons/icon-192.png" alt="Revora">
+  <h1 id="cTitle">Check your email</h1>
+  <p id="cSub">We sent a 6-digit code. It expires in 10 minutes.</p>
+  <form id="fCode"><input id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button class="p wide" id="cGo" type="submit">Verify</button></form>
+  <p class="small"><span id="cEmailLinks"><a class="lnk" id="cResend">Send a new code</a> · <a class="lnk" id="cSms">Text me the code</a> · </span><a class="lnk" id="cBack">Start again</a></p>
+  <p class="err" id="cErr"></p>
+</div>
+
+<div class="c hide" id="mail">
+  <img class="logo" src="/icons/icon-192.png" alt="Revora">
+  <h1>Confirm your email</h1>
+  <p>We sent a confirmation link to <b id="mAddr"></b>. Open it, then come back to this window. It carries on by itself once your email is confirmed.</p>
+  <a class="btn p wide hide" id="mOpen" target="_blank" rel="noopener"></a>
+  <button class="s wide" id="mDone" type="button">I've confirmed my email</button>
+  <button class="s wide" id="mResend" type="button">Send the email again</button>
+  <p class="small"><a class="lnk" id="mBack">Use a different email</a></p>
+  <p class="err" id="mErr"></p>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <script>
-const sb = supabase.createClient("https://oicqtpjjwmgsiluvkmpu.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9pY3F0cGpqd21nc2lsdXZrbXB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDQyOTUsImV4cCI6MjExMDUyMDI5NX0.2Psx3_IHVSTL0wY0G6Y8M7IjNCtQi2RDKM0GG4WtMto");
-const app = document.getElementById("app");
+const SUPA_URL = "https://oicqtpjjwmgsiluvkmpu.supabase.co";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9pY3F0cGpqd21nc2lsdXZrbXB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NDQyOTUsImV4cCI6MjExMDUyMDI5NX0.2Psx3_IHVSTL0wY0G6Y8M7IjNCtQi2RDKM0GG4WtMto";
+const sb = supabase.createClient(SUPA_URL, ANON);
+const $ = (i) => document.getElementById(i);
+const app = $("app");
 const id = new URLSearchParams(location.search).get("authorization_id");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const VIEWS = ["app", "auth", "code", "mail"];
+function show(v){ VIEWS.forEach(k => $(k).classList.toggle("hide", k !== v)); }
 function go(url){ location.href = url; }
+const RESTART = "<p>Go back to the app you are connecting (Claude, ChatGPT…) and press Connect again.</p>";
+
+// ---- consent (signed in)
 async function main(){
-  if(!id){ app.innerHTML = "<h1>Nothing to approve</h1><p>Open this page from the app you are connecting.</p>"; return; }
+  if(!id){ show("app"); app.innerHTML = "<h1>Nothing to approve</h1><p>Open this page from the app you are connecting.</p>"; return; }
   const { data:{ session } } = await sb.auth.getSession();
   if(!session) return signIn();
+  // An authenticator app on the account: ask for its code here too, like the home page does.
+  try {
+    const aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal.data && aal.data.nextLevel === "aal2" && aal.data.currentLevel !== "aal2") return showCode("totp");
+  } catch (_) { /* no authenticator check available: carry on */ }
+  stopWatch();
+  show("app"); app.innerHTML = "<p>Loading…</p>";
   if(!sb.auth.oauth){ app.innerHTML = "<h1>Could not load</h1><p>The sign-in library is out of date. Reload the page.</p>"; return; }
   const { data, error } = await sb.auth.oauth.getAuthorizationDetails(id);
-  if(error || !data){ app.innerHTML = "<h1>Request expired</h1><p>"+esc(error?.message||"Go back and try connecting again.")+"</p>"; return; }
+  if(error || !data){ app.innerHTML = "<h1>This request expired</h1><p>"+esc(error?.message||"")+"</p>"+RESTART; return; }
   // Already approved earlier: Supabase hands back the redirect straight away.
   if(data.redirect_url) return go(data.redirect_url);
   const scopes = String(Array.isArray(data.scope)?data.scope.join(" "):(data.scope||"")).split(/\s+/).filter(Boolean);
@@ -36,19 +100,195 @@ async function main(){
     <ul><li>See your ad accounts, ads, results, products and saved copy</li><li>Write copy, pause or resume ads, change budgets</li><li>Propose campaigns. Launching always needs your explicit approval.</li></ul>
     ${scopes.length?`<p style="font-size:13px">Scopes: ${esc(scopes.join(", "))}</p>`:""}
     <button class="p" id="ok">Allow</button> <button class="s" id="no">Cancel</button> <button class="s" id="sw">Not you? Switch account</button><p id="err"></p>`;
-  document.getElementById("sw").onclick = async()=>{ await sb.auth.signOut(); signIn(); };
-  document.getElementById("ok").onclick = async()=>{ const r = await sb.auth.oauth.approveAuthorization(id); r.error ? err(r.error.message) : go(r.data.redirect_url); };
-  document.getElementById("no").onclick = async()=>{ const r = await sb.auth.oauth.denyAuthorization(id); r.error ? err(r.error.message) : go(r.data.redirect_url); };
+  $("sw").onclick = async()=>{ await sb.auth.signOut(); signIn(); };
+  $("ok").onclick = async()=>{ const r = await sb.auth.oauth.approveAuthorization(id); r.error ? ($("err").textContent = r.error.message) : go(r.data.redirect_url); };
+  $("no").onclick = async()=>{ const r = await sb.auth.oauth.denyAuthorization(id); r.error ? ($("err").textContent = r.error.message) : go(r.data.redirect_url); };
 }
-function err(m){ document.getElementById("err").textContent = m; }
-function signIn(){
-  app.innerHTML = `<img class="logo" src="/icons/icon-192.png" alt="Revora"><h1>Sign in to Revora</h1><p>Sign in to continue connecting.</p>
-    <input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
-    <button class="p" id="go">Sign in</button><p id="err"></p>`;
-  document.getElementById("go").onclick = async()=>{
-    const { error } = await sb.auth.signInWithPassword({ email: document.getElementById("em").value.trim(), password: document.getElementById("pw").value });
-    error ? err(error.message) : main();
+
+// ---- log in / create account (signed out). Same steps and server calls as the home page (login.html), so the login lockdown
+// still holds: the password alone never opens a session; the emailed code (or authenticator code) is needed first.
+let isLogin = true, pending = null, codeMode = "email";
+const fnCall = async (type, body) => {
+  try {
+    const r = await fetch(SUPA_URL + "/functions/v1/send-internal-email", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ type, ...(body || {}) }) });
+    return await r.json();
+  } catch (e) { return { ok: false, error: "Network problem. Try again." }; }
+};
+function setMode(login){
+  isLogin = login;
+  $("tLogin").classList.toggle("on", login); $("tSignup").classList.toggle("on", !login);
+  $("aTitle").textContent = login ? "Log in to Revora" : "Create your free account";
+  $("aSub").textContent = login ? "Log in to finish connecting." : "Start your 7-day free trial, then come straight back here to finish connecting.";
+  $("go").textContent = login ? "Log in" : "Create account";
+  $("pw2Wrap").classList.toggle("hide", login); $("pw2").required = !login;
+  $("pw").autocomplete = login ? "current-password" : "new-password";
+  $("forgotWrap").classList.toggle("hide", !login); $("termsNote").classList.toggle("hide", login);
+  aMsg("");
+}
+function signIn(){ show("auth"); setMode(isLogin); }
+$("tLogin").onclick = () => setMode(true);
+$("tSignup").onclick = () => setMode(false);
+function aMsg(m, ok){ $("aErr").textContent = m; $("aErr").className = ok ? "okmsg" : "err"; }
+function busyBtn(b, on, label){ b.disabled = on; if (on) b.textContent = "Working…"; else b.textContent = label; }
+
+$("fAuth").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("em").value.trim(), password = $("pw").value, btn = $("go");
+  if (!email || !password) return aMsg("Enter your email and password.");
+  busyBtn(btn, true); aMsg("");
+  try {
+    if (isLogin) {
+      const r = await fnCall("login_start", { email, password });
+      if (!r.ok) throw new Error(r.error || "Could not sign in.");
+      pending = { email, password };
+      if (r.mode === "direct") {   // accounts on the "no code needed" list, e.g. a review test account
+        const { error } = await sb.auth.signInWithPassword(pending);
+        if (error) throw new Error("Sign-in was refused. Please try again.");
+        pending = null; return await main();
+      }
+      showCode(r.mode === "totp" ? "totp2" : "email", email);
+    } else {
+      if (password !== $("pw2").value) throw new Error("Passwords don't match.");
+      // The confirmation email opens account setup in a new tab; this window notices the new session and carries on (see watch()).
+      const setup = location.origin + "/setup-company";
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: setup, data: { signup_source: "mcp_connect" } } });
+      if (error) throw error;
+      if (data.session) return await main();
+      // Supabase answers a sign-up for an email that already has an account with an empty identities list and sends nothing.
+      if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) { setMode(true); $("em").value = email; return aMsg("You already have an account with this email. Log in instead."); }
+      pending = { email, password };
+      showMail(email);
+    }
+  } catch (err) { aMsg(err.message || String(err)); }
+  finally { busyBtn(btn, false, isLogin ? "Log in" : "Create account"); }
+});
+
+$("forgot").onclick = async () => {
+  const email = $("em").value.trim();
+  if (!email) return aMsg('Enter your email above first, then tap "Forgot password?".');
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/reset-password" });
+  aMsg(error ? error.message : "If an account exists for that email, a reset link is on its way. Set a new password from the email, then log in here.", !error);
+};
+
+// ---- the 6-digit code step (email code, or authenticator code)
+function showCode(mode, email){
+  codeMode = mode;
+  const isT = mode === "totp" || mode === "totp2";
+  show("code");
+  $("cTitle").textContent = isT ? "Enter your authenticator code" : "Check your email";
+  $("cSub").textContent = isT ? "Open your authenticator app and type the 6-digit code for Revora." : "We sent a 6-digit code" + (email ? " to " + email : "") + ". It expires in 10 minutes.";
+  $("cEmailLinks").classList.toggle("hide", isT);
+  $("cd").value = ""; $("cErr").textContent = ""; $("cErr").className = "err"; $("cd").focus();
+}
+$("fCode").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const code = $("cd").value.replace(/\D/g, ""), btn = $("cGo");
+  if (code.length !== 6) { $("cErr").textContent = "Enter the 6-digit code."; return; }
+  busyBtn(btn, true); $("cErr").textContent = ""; $("cErr").className = "err";
+  try {
+    if (codeMode === "totp2") {
+      if (!pending) throw new Error("Please start the sign-in again.");
+      const r = await fnCall("login_totp", { ...pending, code });
+      if (!r.ok) throw new Error(r.error || "That code isn't right.");
+      const { error } = await sb.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
+      if (error) throw new Error("Could not finish signing in. Please try again.");
+    } else if (codeMode === "totp") {
+      const f = await sb.auth.mfa.listFactors();
+      const factor = (f.data && f.data.totp || []).find(x => x.status === "verified");
+      if (!factor) throw new Error("No authenticator is set up on this account.");
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+      if (error) throw new Error("That code isn't right.");
+    } else {
+      if (!pending) throw new Error("Please start the sign-in again.");
+      const r = await fnCall("login_verify", { ...pending, code });
+      if (!r.ok) throw new Error(r.error || "That code isn't right.");
+      const { error } = await sb.auth.signInWithPassword(pending);
+      if (error) throw new Error("Sign-in was refused. Please start again.");
+    }
+    pending = null;
+    await main();
+  } catch (err) { $("cErr").textContent = err.message || String(err); }
+  finally { busyBtn(btn, false, "Verify"); }
+});
+$("cResend").onclick = async () => {
+  if (!pending) return signIn();
+  const r = await fnCall("login_start", pending);
+  $("cErr").textContent = r.wait ? "A code was just sent. Give it a moment." : (r.sent ? "A new code is on its way." : (r.error || "Could not send a code. Try again."));
+  $("cErr").className = (r.sent || r.wait) ? "okmsg" : "err";
+};
+$("cSms").onclick = async () => {
+  if (!pending) return signIn();
+  const r = await fnCall("login_start", { ...pending, via: "sms" });
+  $("cErr").textContent = r.wait ? "A code was just sent. Wait a few seconds, then try again." : (r.ok ? "We texted you a code." : (r.error || "Could not send a text."));
+  $("cErr").className = r.ok ? "okmsg" : "err";
+};
+$("cBack").onclick = async () => { pending = null; await sb.auth.signOut().catch(() => {}); signIn(); };
+
+// ---- after "Create account": wait for the email to be confirmed
+const MAIL_APPS = [[/^(gmail|googlemail)\.com$/i, "Gmail", "https://mail.google.com/mail/u/0/#inbox"], [/^(yahoo|ymail|rocketmail)\./i, "Yahoo Mail", "https://mail.yahoo.com/"], [/^(outlook|hotmail|live|msn)\./i, "Outlook", "https://outlook.live.com/mail/"], [/^(icloud|me|mac)\.com$/i, "iCloud Mail", "https://www.icloud.com/mail"]];
+let watchTimer = null;
+function stopWatch(){ clearInterval(watchTimer); watchTimer = null; }
+function watch(){
+  stopWatch();
+  // Confirming opens a new tab in this browser and signs it in; the session is shared with this window, which picks it up and carries on.
+  watchTimer = setInterval(async () => { const { data:{ session } } = await sb.auth.getSession(); if (session && watchTimer) { stopWatch(); main(); } }, 3000);
+}
+sb.auth.onAuthStateChange((ev, session) => { if (session && ev === "SIGNED_IN" && watchTimer) { stopWatch(); main(); } });
+function showMail(email){
+  show("mail"); $("mAddr").textContent = email; $("mErr").textContent = "";
+  const dom = String(email.split("@")[1] || ""), m = MAIL_APPS.find(x => x[0].test(dom));
+  if (m) { $("mOpen").textContent = "Open " + m[1]; $("mOpen").href = m[2]; $("mOpen").classList.remove("hide"); } else $("mOpen").classList.add("hide");
+  watch();
+}
+// Confirmed on another device or in another app's browser: this window can't see that session, so log in here with the email code.
+$("mDone").onclick = async () => {
+  const { data:{ session } } = await sb.auth.getSession();
+  if (session) { stopWatch(); return main(); }
+  if (!pending) { stopWatch(); return signIn(); }
+  $("mErr").className = "err"; $("mErr").textContent = "";
+  const r = await fnCall("login_start", pending);
+  if (!r.ok) { $("mErr").textContent = /wrong email or password/i.test(r.error || "") ? "Your email isn't confirmed yet. Open the link in the email first." : (r.error || "Could not sign in."); return; }
+  stopWatch();
+  if (r.mode === "direct") { const { error } = await sb.auth.signInWithPassword(pending); if (!error) { pending = null; return main(); } }
+  showCode(r.mode === "totp" ? "totp2" : "email", pending.email);
+};
+$("mResend").onclick = async () => {
+  if (!pending) return signIn();
+  const { error } = await sb.auth.resend({ type: "signup", email: pending.email, options: { emailRedirectTo: location.origin + "/setup-company" } });
+  $("mErr").className = error ? "err" : "okmsg";
+  $("mErr").textContent = error ? (/rate|seconds|too many/i.test(error.message) ? "Please wait a minute, then try again." : error.message) : "Sent again. Check your inbox and Spam.";
+};
+$("mBack").onclick = () => { stopWatch(); pending = null; setMode(false); show("auth"); };
+
+// ---- Google / Apple / Facebook: a button only appears once that provider is switched on in Supabase, like on the home page.
+// It comes back to this same page (authorization_id included), so this page's address must be allowed in
+// Supabase Auth > URL Configuration > Redirect URLs (for example https://dash.revoracrm.app/oauth/consent**).
+(async function () {
+  const PROV = {
+    google: ["Google", '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.7 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>'],
+    apple: ["Apple", '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.7c0-2.5 2-3.7 2.1-3.8-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.8zM14 5.3c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.2-.6 2.8-1.4z"/></svg>'],
+    facebook: ["Facebook", '<svg viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12a12 12 0 10-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0024 12z"/></svg>']
   };
-}
-main().catch(e=>{ app.innerHTML = "<h1>Something went wrong</h1><p>"+esc(e&&e.message||e)+"</p>"; });
-</script></body></html>
+  if (!id) return;
+  try {
+    const j = await (await fetch(SUPA_URL + "/auth/v1/settings", { headers: { apikey: ANON } })).json();
+    const on = Object.keys(PROV).filter(k => j && j.external && j.external[k]);
+    if (!on.length) return;
+    on.forEach(k => {
+      const b = document.createElement("button"); b.type = "button";
+      b.innerHTML = PROV[k][1] + "<span>Continue with " + PROV[k][0] + "</span>";
+      b.onclick = async () => {
+        b.disabled = true;
+        const { error } = await sb.auth.signInWithOAuth({ provider: k, options: { redirectTo: location.href } });
+        if (error) { b.disabled = false; aMsg(error.message); }
+      };
+      $("socBtns").appendChild(b);
+    });
+    $("soc").style.display = "block";
+  } catch (_) { /* no social buttons: email sign-in still works */ }
+})();
+
+main().catch(e=>{ show("app"); app.innerHTML = "<h1>Something went wrong</h1><p>"+esc(e&&e.message||e)+"</p>"+RESTART; });
+</script>
+<script src="/rv/pw-toggle.js"></script>
+</body></html>
