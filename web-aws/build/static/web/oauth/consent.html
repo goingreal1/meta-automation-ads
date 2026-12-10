@@ -74,6 +74,9 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const VIEWS = ["app", "auth", "code", "mail"];
 function show(v){ VIEWS.forEach(k => $(k).classList.toggle("hide", k !== v)); }
 function go(url){ location.href = url; }
+// Back to the app. The app learned of the sign-in through Revora's address (issuer https://revoracrm.app), so a Supabase "iss" on the
+// way back would not match what it expects; drop it (Revora's sign-in metadata does not offer it, so apps do not need it).
+function back(url){ try { const u = new URL(url); u.searchParams.delete("iss"); go(u.toString()); } catch (_) { go(url); } }
 const RESTART = "<p>Go back to the app you are connecting (Claude, ChatGPT…) and press Connect again.</p>";
 
 // ---- consent (signed in)
@@ -92,7 +95,7 @@ async function main(){
   const { data, error } = await sb.auth.oauth.getAuthorizationDetails(id);
   if(error || !data){ app.innerHTML = "<h1>This request expired</h1><p>"+esc(error?.message||"")+"</p>"+RESTART; return; }
   // Already approved earlier: Supabase hands back the redirect straight away.
-  if(data.redirect_url) return go(data.redirect_url);
+  if(data.redirect_url) return back(data.redirect_url);
   const scopes = String(Array.isArray(data.scope)?data.scope.join(" "):(data.scope||"")).split(/\s+/).filter(Boolean);
   app.innerHTML = `<img class="logo" src="/icons/icon-192.png" alt="Revora"><h1>Connect ${esc(data.client?.name||"this app")} to Revora?</h1>
     <p>Signed in as ${esc(session.user.email)}.</p>
@@ -101,8 +104,8 @@ async function main(){
     ${scopes.length?`<p style="font-size:13px">Scopes: ${esc(scopes.join(", "))}</p>`:""}
     <button class="p" id="ok">Allow</button> <button class="s" id="no">Cancel</button> <button class="s" id="sw">Not you? Switch account</button><p id="err"></p>`;
   $("sw").onclick = async()=>{ await sb.auth.signOut(); signIn(); };
-  $("ok").onclick = async()=>{ const r = await sb.auth.oauth.approveAuthorization(id); r.error ? ($("err").textContent = r.error.message) : go(r.data.redirect_url); };
-  $("no").onclick = async()=>{ const r = await sb.auth.oauth.denyAuthorization(id); r.error ? ($("err").textContent = r.error.message) : go(r.data.redirect_url); };
+  $("ok").onclick = async()=>{ const r = await sb.auth.oauth.approveAuthorization(id); r.error ? ($("err").textContent = r.error.message) : back(r.data.redirect_url); };
+  $("no").onclick = async()=>{ const r = await sb.auth.oauth.denyAuthorization(id); r.error ? ($("err").textContent = r.error.message) : back(r.data.redirect_url); };
 }
 
 // ---- log in / create account (signed out). Same steps and server calls as the home page (login.html), so the login lockdown

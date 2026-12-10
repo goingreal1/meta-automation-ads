@@ -63,7 +63,7 @@ const proxy = (pattern, origin, methods) => behavior(pattern, origin, { methods,
 const webBehaviors = [
   behavior("/api/geo", "api", { cache: NO_CACHE, origin: "!Ref GeoOriginPolicy", fns: "Web" }),   // first: it needs the visitor-location headers
   proxy("/api/*", "api", ALL), proxy("/v1", "api", ALL), proxy("/v1/*", "api", ALL),
-  proxy("/mcp", "mcp", ALL), proxy("/mcp/*", "mcp", ALL), proxy("/.well-known/oauth-protected-resource*", "mcp", READ),
+  proxy("/mcp", "mcp", ALL), proxy("/mcp/*", "mcp", ALL), proxy("/.well-known/oauth-protected-resource*", "mcp", READ), proxy("/.well-known/oauth-authorization-server*", "mcp", READ),
   proxy("/ads-api", "ads", ALL), proxy("/ads-api/*", "ads", ALL),
 ];
 const staticPaths = ["/rv/*", "/icons/*", "/images/*", "/zumifa-preview.html", "/terms.html", "/privacy.html", "/refund.html", "/contact.html", "/run-ads.html"];

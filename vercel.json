@@ -296,6 +296,14 @@
       "destination": "https://73xp224ftvvi2fe7r63ozbs5c40xnlzv.lambda-url.af-south-1.on.aws/mcp/_site/.well-known/oauth-protected-resource"
     },
     {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "https://73xp224ftvvi2fe7r63ozbs5c40xnlzv.lambda-url.af-south-1.on.aws/mcp/_site/.well-known/oauth-authorization-server"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/mcp",
+      "destination": "https://73xp224ftvvi2fe7r63ozbs5c40xnlzv.lambda-url.af-south-1.on.aws/mcp/_site/.well-known/oauth-authorization-server"
+    },
+    {
       "source": "/mcp",
       "destination": "https://73xp224ftvvi2fe7r63ozbs5c40xnlzv.lambda-url.af-south-1.on.aws/mcp/_site"
     },
@@ -399,6 +407,11 @@
     }
   },
   "redirects": [
+    {
+      "source": "/oauth/authorize",
+      "destination": "https://oicqtpjjwmgsiluvkmpu.supabase.co/auth/v1/oauth/authorize",
+      "permanent": false
+    },
     {
       "source": "/v1/tiktok-oauth-callback",
       "destination": "/oauth/tiktok",
