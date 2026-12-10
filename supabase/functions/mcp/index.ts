@@ -19,14 +19,16 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 const VERSION = "1.0.0";
 const DIRECT = `${SUPABASE_URL}/functions/v1/mcp`;
 // Revora's own address (a Vercel rewrite to this function). It carries the Revora favicon and logo, so Claude and ChatGPT show our brand.
-const SITE = "https://metaautomationads.vercel.app"; // the older connector address: connectors added with it keep working
+const SITE = "https://metaautomationads.vercel.app"; // the older connector address (and the icons)
 const LINKS = "https://dash.revoracrm.app"; // links handed to people (approve, edit, set up)
-// Every address the connector answers on. The OAuth metadata must name the same address the connector was added with
-// (https://revoracrm.app/mcp now, the vercel.app one before), or Claude and ChatGPT stop before the sign-in page.
-const SITES = ["https://revoracrm.app", SITE];
+// Every address the connector answers on. The OAuth metadata must name the same address the connector was added with,
+// or Claude and ChatGPT stop before the sign-in page. Supabase does not pass the visitor's host on to this function, so a request
+// through Vercel names the main address, https://revoracrm.app/mcp. The AWS edge sends x-rv-host, so there each name gets its own.
+const MAIN = "https://revoracrm.app";
+const SITES = [MAIN, SITE];
 const siteFor = (req)=>{
-  const h = (req.headers.get("x-forwarded-host") || req.headers.get("x-rv-host") || "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
-  return SITES.find((s)=>new URL(s).host === h) ?? SITE;
+  const h = (req.headers.get("x-rv-host") || req.headers.get("x-forwarded-host") || "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+  return SITES.find((s)=>new URL(s).host === h) ?? MAIN;
 };
 const SUPPORTED = [
   "2025-06-18",

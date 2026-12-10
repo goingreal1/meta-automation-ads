@@ -1,6 +1,6 @@
 // CloudFront Function, viewer request, for the main website (dash., ads-manager., api., docs. ... and revoracrm.app/.online).
 // It does what vercel.json did: redirects, host home pages, clean URLs, and the address changes for the proxied paths.
-// Which origin answers (S3 pages, the API Lambda, Supabase, the ads Lambda) is chosen by the path patterns in template.yaml.
+// Which origin answers (S3 pages, the API Lambda, the MCP router Lambda, the ads Lambda) is chosen by the path patterns in template.yaml.
 // Keep this file under 10,000 bytes (CloudFront limit). Tested by web-aws/test/edge.test.js against vercel.json.
 function handler(event) {
   var r = event.request, h = r.headers, uri = r.uri, m;
@@ -53,8 +53,8 @@ function handler(event) {
   }
   if (/^\/v1(\/|$)/.test(uri)) return { statusCode: 404, statusDescription: 'Not Found', headers: { 'content-type': { value: 'text/plain; charset=utf-8' } }, body: 'Not found' };
   if (uri === '/api/geo') return r;
-  if (uri === '/mcp' || uri.indexOf('/mcp/') === 0) { h['x-rv-host'] = { value: host }; r.uri = '/functions/v1/mcp/_site' + uri.slice(4); return r; }
-  if (uri === '/.well-known/oauth-protected-resource' || uri === '/.well-known/oauth-protected-resource/mcp') { h['x-rv-host'] = { value: host }; r.uri = '/functions/v1/mcp/_site/.well-known/oauth-protected-resource'; return r; }
+  if (uri === '/mcp' || uri.indexOf('/mcp/') === 0) { h['x-rv-host'] = { value: host }; r.uri = '/mcp/_site' + uri.slice(4); return r; }
+  if (uri === '/.well-known/oauth-protected-resource' || uri === '/.well-known/oauth-protected-resource/mcp') { h['x-rv-host'] = { value: host }; r.uri = '/mcp/_site/.well-known/oauth-protected-resource'; return r; }
   if (uri === '/ads-api' || uri.indexOf('/ads-api/') === 0) { r.uri = uri.slice(8) || '/'; return r; }
 
   // ---- pages from S3: host home pages, then clean URLs

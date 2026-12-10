@@ -11,7 +11,11 @@ Parameters:
   SupabaseHost:
     Type: String
     Default: oicqtpjjwmgsiluvkmpu.supabase.co
-    Description: Where /mcp and the OAuth well-known address are forwarded (same as vercel.json did).
+    Description: The Supabase project host (kept for reference; /mcp now goes to McpRouterHost).
+  McpRouterHost:
+    Type: String
+    Default: 73xp224ftvvi2fe7r63ozbs5c40xnlzv.lambda-url.af-south-1.on.aws
+    Description: Host of the revora-mcp-router Lambda URL (the revora-heavy stack). /mcp and the OAuth well-known address are forwarded there, as in vercel.json.
   AdsLambdaHost:
     Type: String
     Default: 4en5xkmzt3oqcdchof35xkaarq0qjkql.lambda-url.af-south-1.on.aws
@@ -318,8 +322,8 @@ Resources:
           - Id: ads
             DomainName: !Ref AdsLambdaHost
             CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2], OriginReadTimeout: 60 }
-          - Id: supabase
-            DomainName: !Ref SupabaseHost
+          - Id: mcp
+            DomainName: !Ref McpRouterHost
             CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2], OriginReadTimeout: 60 }
         DefaultCacheBehavior:
           TargetOriginId: pages
