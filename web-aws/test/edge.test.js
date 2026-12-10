@@ -64,6 +64,8 @@ ok("tiktok callback keeps query", () => assert.strictEqual(loc(run("/v1/tiktok-o
 ok("mcp", () => { assert.strictEqual(run("/mcp", "revoracrm.app").uri, "/mcp/_site"); assert.strictEqual(run("/mcp/x/y", "revoracrm.app").uri, "/mcp/_site/x/y"); });
 ok("mcp is not mcpx", () => assert.strictEqual(run("/mcpx", "revoracrm.app").uri, "/mcpx.html"));
 ok("oauth well-known", () => assert.strictEqual(run("/.well-known/oauth-protected-resource/mcp", "revoracrm.app").uri, "/mcp/_site/.well-known/oauth-protected-resource"));
+ok("oauth server well-known", () => { const r = run("/.well-known/oauth-authorization-server", "dash.revoracrm.app"); assert.strictEqual(r.uri, "/mcp/_site/.well-known/oauth-authorization-server"); assert.strictEqual(r.headers["x-rv-host"].value, "dash.revoracrm.app"); });
+ok("oauth authorize keeps query", () => { const r = run("/oauth/authorize", "revoracrm.app", { client_id: "c1", state: "s" }); assert.strictEqual(r.statusCode, 307); assert.strictEqual(loc(r), "https://oicqtpjjwmgsiluvkmpu.supabase.co/auth/v1/oauth/authorize?client_id=c1&state=s"); });
 ok("ads-api", () => { assert.strictEqual(run("/ads-api/snap/accounts", "revoracrm.app").uri, "/snap/accounts"); assert.strictEqual(run("/ads-api", "revoracrm.app").uri, "/"); });
 ok("customer site link on the main host goes to sites", () => assert.strictEqual(loc(run("/s/shop/about", "revoracrm.app", { fbclid: "1" })), "https://sites.revoracrm.app/s/shop/about?fbclid=1"));
 ok("sites host leftovers", () => { assert.strictEqual(loc(run("/", "sites.revoracrm.app")), "https://dash.revoracrm.online/"); assert.strictEqual(loc(run("/builder.html", "sites.revoracrm.app")), "https://dash.revoracrm.online/builder.html"); });

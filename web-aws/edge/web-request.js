@@ -20,6 +20,8 @@ function handler(event) {
 
   // ---- redirects (first match wins, like vercel.json)
   if (uri === '/v1/tiktok-oauth-callback') return go(307, '/oauth/tiktok' + qs);
+  // MCP sign-in: Revora's own sign-in address, forwarded to Supabase Auth (see the oauth-authorization-server answer in the mcp router)
+  if (uri === '/oauth/authorize') return go(307, 'https://oicqtpjjwmgsiluvkmpu.supabase.co/auth/v1/oauth/authorize' + qs);
   if (host === 'ads-manager.' + APP && (uri === '/' || uri === '/ads-manager')) return go(307, 'https://dash.' + APP + '/ads-manager' + qs);
   if ((host === 'dash.' + APP || host === 'hq.' + APP) && uri === '/') return go(307, '/dashboard_new' + qs);
   if (host === 'sales.' + APP && uri === '/') return go(307, 'https://sales.' + APP + '/grow' + qs);
@@ -55,6 +57,7 @@ function handler(event) {
   if (uri === '/api/geo') return r;
   if (uri === '/mcp' || uri.indexOf('/mcp/') === 0) { h['x-rv-host'] = { value: host }; r.uri = '/mcp/_site' + uri.slice(4); return r; }
   if (uri === '/.well-known/oauth-protected-resource' || uri === '/.well-known/oauth-protected-resource/mcp') { h['x-rv-host'] = { value: host }; r.uri = '/mcp/_site/.well-known/oauth-protected-resource'; return r; }
+  if (uri === '/.well-known/oauth-authorization-server' || uri === '/.well-known/oauth-authorization-server/mcp') { h['x-rv-host'] = { value: host }; r.uri = '/mcp/_site/.well-known/oauth-authorization-server'; return r; }
   if (uri === '/ads-api' || uri.indexOf('/ads-api/') === 0) { r.uri = uri.slice(8) || '/'; return r; }
 
   // ---- pages from S3: host home pages, then clean URLs

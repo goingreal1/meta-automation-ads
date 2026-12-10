@@ -1403,11 +1403,33 @@ Deno.serve(async (req)=>{
   const viaSite = path === "/_site" || path.startsWith("/_site/");
   if (viaSite) path = path.slice(6) || "/";
   const RESOURCE = viaSite ? `${siteFor(req)}/mcp` : DIRECT;
+  // Sign-in through Revora's own address. Claude and ChatGPT open the sign-in window at the authorization_endpoint, and the phone names
+  // that address in its "wants to use ... to sign in" question. So through Revora's address the authorization server is Revora itself:
+  // its /oauth/authorize only forwards to Supabase Auth (a redirect in vercel.json and in web-aws/edge/web-request.js), and the
+  // endpoints nobody sees (token, registration, keys) stay Supabase's. The direct Supabase address keeps Supabase as before.
+  const AUTH = `${SUPABASE_URL}/auth/v1`;
+  const ISSUER = viaSite ? new URL(RESOURCE).origin : AUTH;
+  if (viaSite && (path === "/.well-known/oauth-authorization-server" || path.startsWith("/.well-known/oauth-authorization-server/"))) {
+    return jres({
+      issuer: ISSUER,
+      authorization_endpoint: `${ISSUER}/oauth/authorize`,
+      token_endpoint: `${AUTH}/oauth/token`,
+      registration_endpoint: `${AUTH}/oauth/clients/register`,
+      jwks_uri: `${AUTH}/.well-known/jwks.json`,
+      userinfo_endpoint: `${AUTH}/oauth/userinfo`,
+      response_types_supported: ["code"],
+      response_modes_supported: ["query"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      code_challenge_methods_supported: ["S256"],
+      token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
+      scopes_supported: ["openid", "email", "profile", "phone", "offline_access"]
+    }, 200, { "Cache-Control": "public, max-age=300" });
+  }
   if (path === "/.well-known/oauth-protected-resource" || path.startsWith("/.well-known/oauth-protected-resource/")) {
     return jres({
       resource: RESOURCE,
       authorization_servers: [
-        `${SUPABASE_URL}/auth/v1`
+        ISSUER
       ],
       bearer_methods_supported: [
         "header"
