@@ -3,7 +3,7 @@
   "mcpServers": {
     "revora": {
       "type": "streamable-http",
-      "url": "https://metaautomationads.vercel.app/mcp",
+      "url": "https://revoracrm.app/mcp",
       "extensions": {
         "com.openai": {
           "auth": {
