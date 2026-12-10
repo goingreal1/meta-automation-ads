@@ -878,7 +878,7 @@ Resources:
     DependsOn: McpRouterLogs
     Properties:
       FunctionName: revora-mcp-router
-      Description: "The MCP router (same code as the Supabase function mcp): the address every AI app talks to, the Launch card and the PIN forms. Switched off until the Vercel /mcp rewrite points at it; the Supabase copy keeps running as the fallback."
+      Description: "The MCP router (same code as the Supabase function mcp): the address every AI app talks to, the Launch card and the PIN forms. Live: the Vercel /mcp rewrites point at it. The Supabase copy stays deployed as the fallback (point the rewrites back at Supabase to undo)."
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap

@@ -1,7 +1,7 @@
 // Settings > AI apps: the AI assistants (ChatGPT, Claude...) connected to THIS person's Revora login, with Disconnect and install help.
 // Each person sees and controls only their own connections. Talks to the `ai-connections` edge function.
 (function () {
-  var CONNECTOR_FALLBACK = "https://metaautomationads.vercel.app/mcp";
+  var CONNECTOR_FALLBACK = "https://revoracrm.app/mcp";
   function api(body) {
     return fetch(SUPA_URL + "/functions/v1/ai-connections", { method: "POST", headers: { Authorization: "Bearer " + (sessionData && sessionData.access_token || ""), "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { error: "Something went wrong." }; }).then(function (j) { return { ok: r.ok, j: j }; }); })
