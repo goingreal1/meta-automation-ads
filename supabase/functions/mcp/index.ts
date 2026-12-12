@@ -3,7 +3,7 @@ import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch
 import { multiGroup } from "../_shared/multi-tools.ts";
 import { callFn } from "../_shared/endpoints.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { connectorDef, rewriteDeep } from "./connector-policy.ts";
+import { connectorDef, connectorResult, rewriteDeep } from "./connector-policy.ts";
 // Revora MCP server (Model Context Protocol, streamable HTTP, stateless JSON): the ROUTER.
 // Lets the Claude app and ChatGPT use Revora: the person signs in with their own Revora account (Supabase OAuth),
 // and every tool runs as THEM, with the same role rules as the dashboard.
@@ -946,7 +946,7 @@ async function callTool(name, args, c, client) {
       error: e.message
     };
   }
-  out = rewriteDeep(out); // the connector's wording (connector-policy.ts)
+  out = rewriteDeep(connectorResult(t.internal ?? name, out)); // what the connector may see, in its wording (connector-policy.ts)
   if (out?.error) ok = false;
   if (ok && (schedStart !== undefined || schedEnd !== undefined)) {
     let pid = String(args?.plan_id ?? "") || (JSON.stringify(out ?? {}).match(/"plan_id":"([0-9a-f-]{36})"/i)?.[1] ?? "");
