@@ -1,27 +1,40 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "revora",
-  "version": "1.0.0",
-  "description": "Run Meta ads, orders and PIN-approved money transfers for your online store, by chat.",
+  "version": "1.1.0",
+  "description": "Run your Meta, TikTok and Snapchat ads, products, orders and sales pages by chat.",
   "author": {
     "name": "Pip install -AI Technologies",
     "email": "hello@pipinstallsofi.com",
-    "url": "https://metaautomationads.vercel.app"
+    "url": "https://revoracrm.app"
   },
-  "homepage": "https://metaautomationads.vercel.app/connector.html",
-  "keywords": ["ads", "meta ads", "ecommerce", "orders", "payments", "nigeria"],
+  "homepage": "https://revoracrm.app/connector.html",
+  "keywords": [
+    "ads",
+    "meta ads",
+    "tiktok ads",
+    "snapchat ads",
+    "ecommerce",
+    "orders",
+    "sales pages",
+    "nigeria"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Revora",
-        "shortDescription": "Run your Meta ads, orders and PIN-approved transfers by chat.",
-        "longDescription": "Revora connects your Revora account to ChatGPT. Review how your Facebook and Instagram ads are doing, plan and launch campaigns, pause or scale ads, check live ad-account balances, manage products and orders, build sales pages, and, for owners and admins, approve funding and send money. Every launch, spend and transfer needs your clear yes, and money transfers need your own transfer PIN, typed into a private form that the AI never sees. You only see and change what your own Revora login allows, and you can disconnect the app any time in Revora under Settings, AI apps.",
+        "shortDescription": "Run ads and orders by chat",
+        "longDescription": "Revora connects your Revora account to ChatGPT so you can run your online selling business by chat. Review how your Facebook, Instagram, TikTok and Snapchat ads are doing, plan and launch campaigns, write ad copy from your own winning ads, manage products and orders, and build sales pages. You sign in with your Revora login, ChatGPT sees and changes only what your login allows, and you can disconnect it any time in Revora under Settings, AI apps.\n\nRevora cannot send, request, approve or top up money from ChatGPT. Funding stays in your Revora dashboard, and the wallet tools here only show balances, the account to pay into and funding requests.\n\nWhat the tools can change:\n- Spend ad budget: launch campaigns on Meta, TikTok or Snapchat (each launch shows you the plan and runs only after your clear yes), and change budgets, switch ads on or off, change targeting and copy ads. These changes take effect on the ad platform at once and can raise what you spend.\n- Publish and send: edit live Meta ads, put sales pages and websites live, create Facebook lead forms, and, for Revora staff only, post to Revora's own Facebook Page and Instagram.\n- Delete: unused ad creatives, website pictures and files, unsaved picture previews, draft campaign plans and unposted Revora social posts. Product packages are hidden, not erased.\n- Change access: make private no-login links to edit your website or a draft plan (valid 24 hours) or to upload media to a product, and link your Instagram profile to your ad account.\n- Pay: nothing. No tool pays or moves money. A housing fee can be marked as paid after the applicant sends a receipt, which only records it.\n\nEverything else saves drafts and records inside your Revora account. Revora also limits how many launches and changes connected AI apps can make each day.",
         "developerName": "Pip install -AI Technologies",
         "category": "Productivity",
-        "capabilities": ["Read", "Write"],
-        "websiteURL": "https://metaautomationads.vercel.app",
-        "privacyPolicyURL": "https://metaautomationads.vercel.app/privacy.html",
-        "termsOfServiceURL": "https://metaautomationads.vercel.app/terms.html",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://revoracrm.app",
+        "supportURL": "https://revoracrm.app/contact.html",
+        "privacyPolicyURL": "https://revoracrm.app/privacy.html",
+        "termsOfServiceURL": "https://revoracrm.app/terms.html",
         "defaultPrompt": [
           "How are my Facebook ads doing today, and what should I keep, pause or scale?",
           "Plan a WhatsApp campaign for one of my products at ₦5,000 a day and show me the plan before launching.",

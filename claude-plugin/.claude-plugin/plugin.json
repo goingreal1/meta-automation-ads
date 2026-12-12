@@ -1,0 +1,20 @@
+{
+  "name": "revora",
+  "displayName": "Revora",
+  "version": "1.0.0",
+  "description": "Run your Meta, TikTok and Snapchat ads, products, orders and sales pages from Claude.",
+  "author": {
+    "name": "Pip install -AI Technologies",
+    "email": "hello@pipinstallsofi.com",
+    "url": "https://revoracrm.app"
+  },
+  "homepage": "https://revoracrm.app/connector.html",
+  "repository": "https://github.com/goingreal1/meta-automation-ads",
+  "license": "MIT",
+  "keywords": ["ads", "meta ads", "tiktok ads", "snapchat ads", "ecommerce", "orders", "sales pages", "nigeria"],
+  "icon": "./assets/logo.png",
+  "documentationUrl": "https://revoracrm.app/connector.html",
+  "supportUrl": "https://revoracrm.app/contact.html",
+  "privacyPolicyUrl": "https://revoracrm.app/privacy.html",
+  "termsOfServiceUrl": "https://revoracrm.app/terms.html"
+}
