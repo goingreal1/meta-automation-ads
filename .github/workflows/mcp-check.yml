@@ -1,0 +1,22 @@
+name: MCP connector - checks
+
+# Free checks (no AWS access): the connector still hides the money tools and generate_image,
+# and every wording rule still matches the tool text it rewrites.
+on:
+  pull_request:
+    paths: ["supabase/functions/mcp/**", "supabase/functions/mcp-*/**", "supabase/functions/ai-site-builder/**", ".github/workflows/mcp-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --no-lock --allow-read supabase/functions/mcp/connector-policy.test.ts

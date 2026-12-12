@@ -3,13 +3,15 @@ import { runExtras, resultLines, budgetBreakdown } from "../_shared/multi-launch
 import { multiGroup } from "../_shared/multi-tools.ts";
 import { callFn } from "../_shared/endpoints.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { connectorDef, rewriteDeep } from "./connector-policy.ts";
 // Revora MCP server (Model Context Protocol, streamable HTTP, stateless JSON): the ROUTER.
 // Lets the Claude app and ChatGPT use Revora: the person signs in with their own Revora account (Supabase OAuth),
 // and every tool runs as THEM, with the same role rules as the dashboard.
 //
-// This function only does what rarely changes: sign-in, the JSON-RPC protocol, the inline PIN form, receipts, the transfer-PIN
-// endpoints, and the audit log and daily limits. The tools themselves live in small functions it calls internally:
-//   mcp-ads (ads, products, kill rules, playbook), mcp-multi (one launch on two or three platforms with one combined card; runs inside this function, see _shared/multi-tools.ts), mcp-money (funding and transfers), mcp-studio (pictures and sales pages),
+// This function only does what rarely changes: sign-in, the JSON-RPC protocol, the launch approval card, the transfer-PIN
+// endpoints the dashboard uses, and the audit log and daily limits. What the connector may list and call is in connector-policy.ts:
+// it never lists or runs a tool that moves money or makes images with an AI model (Anthropic directory policy). The tools themselves live in small functions it calls internally:
+//   mcp-ads (ads, products, kill rules, playbook), mcp-multi (one launch on two or three platforms with one combined card; runs inside this function, see _shared/multi-tools.ts), mcp-money (wallet balance, pay-in account and funding requests, read only through the connector), mcp-studio (pictures and sales pages),
 //   mcp-social (Revora's own Facebook and Instagram posts, HQ admins only), mcp-plan (ads per ad set in plan_campaign and update_plan),
 //   mcp-code (sites as real files: read, search, patch, history and rollback).
 // To change a tool, redeploy only the function that holds it. Each group answers { action: "list" } and { action: "call", tool, args, ctx }.
@@ -56,9 +58,9 @@ const unauthorized = (resource, msg = "Sign in to Revora to use this connector."
     "WWW-Authenticate": `Bearer resource_metadata="${resource}/.well-known/oauth-protected-resource"`
   });
 const naira = (n)=>"₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
-// -- transfer PIN --
-// Money moves only after the person types their own transfer PIN into a private Revora page (approve.html) or the inline form. The PIN is never part of any
-// tool call, so the assistant cannot see it. Approvals are created by mcp-money and checked here.
+// -- transfer PIN (Revora dashboard) --
+// Settings, Security sets the PIN here, and approve.html checks it for transfers started in the Revora dashboard. The connector cannot
+// start or approve a transfer: connector-policy.ts hides every tool that moves money, and there is no PIN form in the connector's card.
 const PIN_RE = /^\d{4,6}$/;
 const WEAK_PINS = new Set([
   "0000",
@@ -152,100 +154,6 @@ async function passwordOk(email, password) {
     })
   }).catch(()=>null);
   return !!r?.ok;
-}
-const receiptNo = (n, at)=>`RV-${new Date(String(at ?? Date.now())).getUTCFullYear()}-${String(n ?? 0).padStart(6, "0")}`;
-async function receiptGet(req, url) {
-  const id = String(url.searchParams.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return jres({
-    error: "not_found"
-  }, 404);
-  const { data: r } = await admin.from("transfer_receipts").select("id, receipt_no, kind, amount_naira, account_name, account_number, bank_name, status, failure_reason, approved_with, paystack_reference, created_at, updated_at").eq("id", id).maybeSingle();
-  if (!r) return jres({
-    error: "not_found"
-  }, 404);
-  return jres({
-    id: r.id,
-    receipt_no: receiptNo(r.receipt_no, r.created_at),
-    kind: r.kind,
-    amount: naira(r.amount_naira),
-    amount_naira: Number(r.amount_naira),
-    account_name: r.account_name,
-    account_number: r.account_number,
-    bank: r.bank_name,
-    status: r.status,
-    failure_reason: r.failure_reason,
-    approved_with: r.approved_with,
-    reference: r.paystack_reference,
-    created_at: r.created_at,
-    updated_at: r.updated_at
-  });
-}
-async function widgetApprove(req) {
-  if (req.method !== "POST") return jres({
-    error: "method_not_allowed"
-  }, 405);
-  let b = {};
-  try {
-    b = await req.json();
-  } catch  {}
-  const id = String(b?.approval_id ?? ""), secret = String(b?.secret ?? ""), pin = String(b?.pin ?? "");
-  const bad = ()=>jres({
-      error: "This approval is not valid. Ask your assistant to start the transfer again."
-    }, 403);
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f]{32}$/.test(secret)) return bad();
-  const { data: ap } = await admin.from("transfer_approvals").select("*").eq("id", id).maybeSingle();
-  if (!ap || !ap.secret_hash || !safeEq(await sha256hex(secret), ap.secret_hash)) return bad();
-  if (ap.used_at) return jres({
-    error: "This transfer was already sent or cancelled."
-  }, 410);
-  if (new Date(ap.expires_at).getTime() < Date.now()) return jres({
-    error: "This approval expired. Ask your assistant to start the transfer again."
-  }, 410);
-  const info = {
-    amount: naira(ap.amount_naira),
-    account_name: ap.account_name,
-    account_number: ap.account_number,
-    bank: ap.bank_name
-  };
-  if (!ap.approved_at) {
-    if (!PIN_RE.test(pin)) return jres({
-      error: "Enter your 4 to 6 digit transfer PIN."
-    }, 400);
-    const r = await checkPin(ap.user_id, pin);
-    if (!r.ok) return jres({
-      error: r.error
-    }, 403);
-    const { error } = await admin.from("transfer_approvals").update({
-      approved_at: new Date().toISOString()
-    }).eq("id", id).is("approved_at", null).is("used_at", null);
-    if (error) return jres({
-      error: "Could not record the approval."
-    }, 500);
-  }
-  // The PIN is right: the form now sends this exact transfer itself (mcp-money takes the approval once). A failure leaves the approval open for a retry.
-  const ex = await groupCall("mcp-money", {
-    action: "execute",
-    approval_id: id
-  }).catch((e)=>({
-      result: {
-        error: e.message
-      }
-    }));
-  if (!ex?.result?.widget) return jres({
-    approved: true,
-    retry: true,
-    error: ex?.result?.error ?? "Could not send the transfer. Try again in a moment."
-  }, 502);
-  await admin.from("transfer_approvals").update({
-    secret_hash: null
-  }).eq("id", id);
-  return jres({
-    ok: true,
-    approved: true,
-    sent: true,
-    widget: ex.result.widget,
-    ...info
-  });
 }
 async function launchWidgetApprove(req) {
   if (req.method !== "POST") return jres({
@@ -500,7 +408,8 @@ async function handlePin(path, req, c) {
     error: "not_found"
   }, 404);
 }
-const PIN_WIDGET = String.raw`<!doctype html>
+// The Launch card shown under launch_plan. Tapping Launch is the person's own approval; the assistant cannot press it.
+const LAUNCH_WIDGET = String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -514,35 +423,20 @@ body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var
 .amt{font-size:28px;font-weight:700;letter-spacing:-.02em}
 .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--border)}
 .row span:first-child{color:var(--muted)}.row b{text-align:right;word-break:break-word}
-.pin{width:100%;margin-top:12px;font-size:22px;letter-spacing:.45em;text-align:center;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:transparent;color:var(--text);font-family:inherit}
-.pin:focus{outline:none;border-color:var(--accent)}
 button{width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
 button:disabled{opacity:.55;cursor:default}
 .msg{margin-top:10px;font-size:13px;border-radius:8px;padding:8px 10px}
 .err{background:rgba(220,38,38,.12);color:var(--err)}
-.ok{background:rgba(22,163,74,.12);color:var(--ok)}
 .note{margin-top:10px;font-size:11.5px;color:var(--muted)}
-a{color:var(--accent)}
-.rc{border-radius:22px;padding:18px 18px 14px;color:#fff;background:linear-gradient(135deg,#1c1c1e 0%,#2b2b2e 55%,#1a1a1c 100%)}
-.rc.ok{background:linear-gradient(135deg,#1f9d4a 0%,#34c759 100%)}
-.rc.bad{background:linear-gradient(135deg,#7f1d1d 0%,#dc2626 100%)}
-.rc .hd{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
-.rc .lg{width:28px;height:28px;border-radius:8px;background:#1877F2;display:grid;place-items:center;font-weight:800;font-size:15px}
-.rc .am{font-size:38px;font-weight:700;letter-spacing:-.02em;margin:16px 0 4px}
-.rc .st{font-size:13px;color:rgba(255,255,255,.82)}
-.rc .rw{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.14);font-size:12.5px}
-.rc .rw span{color:rgba(255,255,255,.62)}.rc .rw b{font-weight:600;text-align:right;word-break:break-word}
-.rc .ft{margin-top:10px;font-size:11px;color:rgba(255,255,255,.55);display:flex;justify-content:space-between;gap:8px}
-.rc a{color:#fff}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script>
 (function () {
-  var API = "__API__", STATUS = "__STATUS__", RETRY = false;
+  var API = "__API__";
   var root = document.getElementById("root");
-  var W = null, SECRET = "", LINK = "", busy = false, SENT = false;
+  var W = null, SECRET = "", busy = false, SENT = false;
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
 
   // ---- host plumbing: ChatGPT (window.openai) and MCP Apps hosts (postMessage JSON-RPC, e.g. Claude) ----
@@ -551,15 +445,14 @@ a{color:var(--accent)}
   function note(method, params) { try { window.parent.postMessage({ jsonrpc: "2.0", method: method, params: params }, "*"); } catch (e) { /* no host */ } }
   function resize() { try { var h = Math.ceil(document.documentElement.getBoundingClientRect().height); note("ui/notifications/size-changed", { height: h }); if (window.openai && window.openai.notifyIntrinsicHeight) window.openai.notifyIntrinsicHeight(h); } catch (e) { /* ignore */ } }
   function take(structured, meta) {
-    if (SENT) return; // once the transfer is sent, host re-renders must not bring the PIN form back
-    var w = (structured && structured.pin_widget) || (structured && structured.launch_widget);
-    W = w || null;
-    SECRET = (meta && (meta.pin_secret || meta.launch_secret)) || "";
+    if (SENT) return; // once launched, host re-renders must not bring the Launch button back
+    W = (structured && structured.launch_widget) || null;
+    SECRET = (meta && meta.launch_secret) || "";
     draw();
   }
   function fromChatGPT() {
     var o = window.openai; if (!o) return;
-    var out = o.toolOutput || null, pw = out && (out.pin_widget || out.launch_widget), id = pw && pw.approval_id, ws = o.widgetState;
+    var out = o.toolOutput || null, lw = out && out.launch_widget, id = lw && lw.approval_id, ws = o.widgetState;
     if (SENT) return;
     if (ws && ws.sent && (!id || ws.sent.approval_id === id)) { W = ws.sent; SENT = true; SECRET = ""; draw(); return; }
     take(out, o.toolResponseMetadata || null);
@@ -570,68 +463,17 @@ a{color:var(--accent)}
     if (m.id != null && waiting[m.id] && !m.method) { waiting[m.id](m.result || null); delete waiting[m.id]; return; }
     if (m.method === "ui/notifications/tool-result") { var p = m.params || {}; take(p.structuredContent || null, p._meta || null); }
   });
-  if (!window.openai) { rpc("ui/initialize", { protocolVersion: "2025-11-21", appInfo: { name: "revora-transfer-approval", version: "1.0.0" }, appCapabilities: {} }).then(function () { note("ui/notifications/initialized", {}); }); }
+  if (!window.openai) { rpc("ui/initialize", { protocolVersion: "2025-11-21", appInfo: { name: "revora-launch-approval", version: "2.0.0" }, appCapabilities: {} }).then(function () { note("ui/notifications/initialized", {}); }); }
   function tellChat(text) {
     try { if (window.openai && window.openai.sendFollowUpMessage) { window.openai.sendFollowUpMessage({ prompt: text }); return; } } catch (e) { /* ignore */ }
     rpc("ui/message", { role: "user", content: { type: "text", text: text } });
   }
-  function openLink(url) { try { if (window.openai && window.openai.openExternal) { window.openai.openExternal({ href: url }); return; } } catch (e) { /* ignore */ } rpc("ui/open-link", { url: url }); }
-
-  // ---- receipt card (after the money is sent) ----
-  var pollN = 0, pollT = null;
-  function receiptCard(w) {
-    var st = w.status === "delivered" ? "ok" : w.status === "failed" ? "bad" : "";
-    var label = w.status === "delivered" ? "Transfer sent successfully ✓" : w.status === "failed" ? "Failed. The money goes back to your wallet" : "Processing…";
-    var when = w.created_at ? new Date(w.created_at).toLocaleString("en-NG", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-    return '<div class="rc ' + st + '"><div class="hd"><div class="lg">R</div>Revora Transfer</div>' +
-      '<div class="am">' + esc(w.amount) + '</div><div class="st">' + label + '</div>' +
-      '<div style="margin-top:12px">' +
-      '<div class="rw"><span>To</span><b>' + esc(w.account_name || "") + '</b></div>' +
-      (w.bank ? '<div class="rw"><span>Bank</span><b>' + esc(w.bank) + '</b></div>' : "") +
-      (w.account_number ? '<div class="rw"><span>Account</span><b>' + esc(w.account_number) + '</b></div>' : "") +
-      '<div class="rw"><span>Approved with</span><b>Transfer PIN</b></div>' +
-      (when ? '<div class="rw"><span>Date</span><b>' + esc(when) + '</b></div>' : "") + '</div>' +
-      '<div class="ft"><span>' + esc(w.receipt_no || "") + '</span>' + "" + '</div></div>';
-  }
-  function startPoll() {
-    if (pollT || !W || !W.receipt_id || W.status === "delivered" || W.status === "failed") return;
-    pollT = setInterval(function () {
-      if (++pollN > 40 || !W || W.status === "delivered" || W.status === "failed") { clearInterval(pollT); pollT = null; return; }
-      fetch(STATUS + "?id=" + encodeURIComponent(W.receipt_id)).then(function (r) { return r.json(); }).then(function (j) {
-        if (j && j.status && j.status !== W.status) { W.status = j.status; draw(); }
-      }).catch(function () { /* try again next tick */ });
-    }, 6000);
-  }
 
   // ---- view ----
-  function details(w) {
-    return '<div class="brand">REVORA</div><div class="amt">' + esc(w.amount) + '</div>' +
-      '<div class="row"><span>To</span><b>' + esc(w.account_name || "") + '</b></div>' +
-      (w.account_number ? '<div class="row"><span>Account</span><b>' + esc(w.account_number) + '</b></div>' : "") +
-      (w.bank ? '<div class="row"><span>Bank</span><b>' + esc(w.bank) + '</b></div>' : "");
-  }
-  function draw() {
-    if (!W) { root.innerHTML = ""; document.body.style.padding = "0"; resize(); return; }
-    document.body.style.padding = "12px";
-    if (W.kind === "launch") { drawLaunch(); return; }
-    if (W.state === "sent") { root.innerHTML = receiptCard(W); resize(); startPoll(); return; }
-    if (W.state === "approved") { root.innerHTML = details(W) + '<div class="msg ok">✅ Approved with your PIN. Tell your assistant “done”.</div>'; resize(); return; }
-    var canInline = !!SECRET;
-    root.innerHTML = details(W) +
-      (canInline
-        ? '<form id="f" autocomplete="off"><input class="pin" id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Transfer PIN" aria-label="Transfer PIN"><button type="submit" id="go">Approve with PIN</button><div id="m"></div></form><div class="note">Your PIN goes straight to Revora. It is never shown to the AI.</div>'
-        : '<div class="note">This form cannot take your PIN here. Ask your assistant to start the transfer again.</div>') +
-      "";
-    var f = document.getElementById("f");
-    if (f) {
-      var pin = document.getElementById("pin");
-      pin.addEventListener("input", function () { pin.value = pin.value.replace(/\D/g, "").slice(0, 6); });
-      f.addEventListener("submit", submit);
-    }
-    resize();
-  }
   function lrow(k, v) { return v == null || v === "" ? "" : '<div class="row"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
-  function drawLaunch() {
+  function draw() {
+    if (!W || W.kind !== "launch") { root.innerHTML = ""; document.body.style.padding = "0"; resize(); return; }
+    document.body.style.padding = "12px";
     if (W.state === "launched") { root.innerHTML = '<div class="brand">REVORA</div><div class="amt">Launched ✅</div><div class="note">' + esc(W.campaign) + ' is going live' + (W.paused ? ' (starts paused)' : '') + '. Check it in Ads Manager.</div>'; resize(); return; }
     root.innerHTML = '<div class="brand">REVORA · LAUNCH</div><div class="amt" style="font-size:20px">' + esc(W.campaign) + '</div>' +
       lrow("Objective", W.objective) + (W.platforms ? W.platforms.map(function (x) { return lrow("Launches on", x); }).join("") : "") + lrow("Budget type", W.budget_type) + lrow(W.platforms ? "Total per day" : "Daily budget", W.daily_budget) + lrow("Ad sets", W.ad_sets) + lrow("Ads", W.ads) + lrow("Starts", W.start) + lrow("Ends", W.ends) + lrow("Status", W.paused ? "Starts paused" : "Goes live now") +
@@ -651,30 +493,14 @@ a{color:var(--accent)}
     };
     resize();
   }
-  function submit(e) {
-    e.preventDefault(); if (busy) return;
-    var pin = document.getElementById("pin"), go = document.getElementById("go"), m = document.getElementById("m");
-    if (!RETRY && pin.value.length < 4) { m.innerHTML = '<div class="msg err">Enter your 4 to 6 digit PIN.</div>'; resize(); return; }
-    busy = true; go.disabled = true; go.textContent = "Checking…"; m.innerHTML = "";
-    fetch(API + "/pin/widget-approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approval_id: W.approval_id, secret: SECRET, pin: pin.value }) })
-      .then(function (r) { return r.json().catch(function () { return { error: "Something went wrong." }; }).then(function (j) { return { ok: r.ok, j: j }; }); })
-      .catch(function () { return { ok: false, j: { error: "Could not reach Revora. Check your connection." } }; })
-      .then(function (r) {
-        busy = false; pin.value = "";
-        if (r.ok && r.j.sent && r.j.widget) { W = r.j.widget; SECRET = ""; SENT = true; try { if (window.openai && window.openai.setWidgetState) window.openai.setWidgetState({ sent: W }); } catch (e) { /* ignore */ } draw(); tellChat("I approved it with my PIN and it was sent (receipt " + (W.receipt_no || "") + "). No need to send it again: just tell me in one short line."); return; }
-        if (r.j.approved) RETRY = true;
-        go.disabled = false; go.textContent = RETRY ? "Try sending again" : "Approve with PIN";
-        m.innerHTML = '<div class="msg err">' + esc(r.j.error || "Could not approve.") + '</div>' ;
-        resize();
-      });
-  }
   draw();
 })();
 </script>
 </body>
 </html>
-`.replace("__API__", DIRECT).replace("__STATUS__", `${SUPABASE_URL}/functions/v1/receipt-status`);
-const UI_OPENAI = "ui://widget/revora-pin-v3.html", UI_APPS = "ui://revora/pin.html";
+`.replace("__API__", DIRECT);
+// New addresses, so ChatGPT and Claude load this card and not a cached copy of the old one.
+const UI_OPENAI = "ui://widget/revora-launch-v1.html", UI_APPS = "ui://revora/launch.html";
 const LAUNCH_NOTE = " IMPORTANT: this does NOT launch anything. It shows a Launch card, and Revora also sends a WhatsApp message with Launch and Cancel buttons to the person's own WhatsApp number. The person approves on the card OR on WhatsApp (either one is enough). The result also gives a private link to review and edit the whole draft: always share that link as a tappable link, and tell the person to check WhatsApp.";
 const LAUNCH_UI_META = {
   ui: {
@@ -693,7 +519,7 @@ const RES_META_OPENAI = {
     resource_domains: []
   },
   "openai/widgetPrefersBorder": true,
-  "openai/widgetDescription": "Approve a money transfer with your private transfer PIN."
+  "openai/widgetDescription": "Review a campaign and tap Launch to approve it."
 };
 const RES_META_APPS = {
   ui: {
@@ -810,9 +636,10 @@ async function manifest() {
       console.error("mcp manifest", g, e.message);
     }
   }));
-  // A tool name is listed once: the first group that defines it wins.
+  // A tool name is listed once: the first group that defines it wins. Then the connector rules (connector-policy.ts): tools that move
+  // money or make images with an AI model are left out, and the rest are shown with their public name and text.
   const seen = new Set();
-  return GROUPS.flatMap((g)=>known.get(g)?.defs ?? []).filter((d)=>!seen.has(d.name) && !!seen.add(d.name));
+  return GROUPS.flatMap((g)=>known.get(g)?.defs ?? []).filter((d)=>!seen.has(d.name) && !!seen.add(d.name)).map((d)=>connectorDef(d)).filter(Boolean);
 }
 async function overLimit(t, defs, c) {
   if (!t.write) return null;
@@ -820,9 +647,9 @@ async function overLimit(t, defs, c) {
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { data } = await admin.from("mcp_audit").select("tool, ok").eq("user_id", c.userId).gte("created_at", since).limit(5000);
   const rows = (data ?? []).filter((r)=>r.ok);
-  const names = new Set(defs.filter((x)=>x.write).map((x)=>x.name));
-  // The launches-per-day cap is for ad launches. Money tools have their own limits (per transfer, per day, wallet balance), and previews that send nothing must not use it up.
-  if (t.heavy && t.group !== "mcp-money" && rows.filter((r)=>r.tool === t.name).length >= L.launch_per_day) return `Daily limit reached: at most ${L.launch_per_day} launches a day through connected assistants. The dashboard has no such limit.`;
+  const names = new Set(defs.filter((x)=>x.write).map((x)=>x.internal ?? x.name)); // the audit log keeps the group's own tool name
+  // The launches-per-day cap is for ad launches.
+  if (t.heavy && rows.filter((r)=>r.tool === (t.internal ?? t.name)).length >= L.launch_per_day) return `Daily limit reached: at most ${L.launch_per_day} launches a day through connected assistants. The dashboard has no such limit.`;
   if (rows.filter((r)=>names.has(r.tool)).length >= L.write_per_day) return `Daily limit reached: at most ${L.write_per_day} changes a day through connected assistants.`;
   return null;
 }
@@ -1107,7 +934,7 @@ async function callTool(name, args, c, client) {
   try {
     const r = await groupCall(t.group, {
       action: "call",
-      tool: name,
+      tool: t.internal ?? name,
       args: args && typeof args === "object" ? args : {},
       ctx: c
     });
@@ -1119,6 +946,7 @@ async function callTool(name, args, c, client) {
       error: e.message
     };
   }
+  out = rewriteDeep(out); // the connector's wording (connector-policy.ts)
   if (out?.error) ok = false;
   if (ok && (schedStart !== undefined || schedEnd !== undefined)) {
     let pid = String(args?.plan_id ?? "") || (JSON.stringify(out ?? {}).match(/"plan_id":"([0-9a-f-]{36})"/i)?.[1] ?? "");
@@ -1146,7 +974,7 @@ async function callTool(name, args, c, client) {
   if (t.write) await admin.from("mcp_audit").insert({
     company_id: c.companyId,
     user_id: c.userId,
-    tool: name,
+    tool: t.internal ?? name,
     args: clip(args),
     ok,
     client
@@ -1187,7 +1015,7 @@ async function callTool(name, args, c, client) {
     } : {}
   };
 }
-const INSTRUCTIONS = "Revora runs Facebook and Instagram ads and orders for Nigerian online sellers. You act for the signed-in person with their own permissions. For anything about launching, reviewing or scaling ads, call get_playbook first and follow it. Never launch, spend or send money without the person's clear yes. Explain results in plain words, never as a dump of numbers.";
+const INSTRUCTIONS = "Revora runs Facebook and Instagram ads and orders for Nigerian online sellers. You act for the signed-in person with their own permissions. For anything about launching, reviewing or scaling ads, call get_playbook first and follow it. Never launch ads or change ad spend without the person's clear yes. This connector cannot send, request or approve money. Explain results in plain words, never as a dump of numbers.";
 async function handleRpc(msg, c, client) {
   const id = msg?.id;
   const reply = (result)=>({
@@ -1338,16 +1166,16 @@ async function handleRpc(msg, c, client) {
       }
     case "resources/list":
       return reply({
-        resources: PIN_WIDGET ? [
+        resources: LAUNCH_WIDGET ? [
           {
             uri: UI_OPENAI,
-            name: "Revora transfer approval",
+            name: "Revora launch approval",
             mimeType: "text/html+skybridge",
             _meta: RES_META_OPENAI
           },
           {
             uri: UI_APPS,
-            name: "Revora transfer approval",
+            name: "Revora launch approval",
             mimeType: "text/html;profile=mcp-app",
             _meta: RES_META_APPS
           }
@@ -1356,22 +1184,22 @@ async function handleRpc(msg, c, client) {
     case "resources/read":
       {
         const uri = String(msg?.params?.uri ?? "");
-        if (PIN_WIDGET && uri === UI_OPENAI) return reply({
+        if (LAUNCH_WIDGET && uri === UI_OPENAI) return reply({
           contents: [
             {
               uri,
               mimeType: "text/html+skybridge",
-              text: PIN_WIDGET,
+              text: LAUNCH_WIDGET,
               _meta: RES_META_OPENAI
             }
           ]
         });
-        if (PIN_WIDGET && uri === UI_APPS) return reply({
+        if (LAUNCH_WIDGET && uri === UI_APPS) return reply({
           contents: [
             {
               uri,
               mimeType: "text/html;profile=mcp-app",
-              text: PIN_WIDGET,
+              text: LAUNCH_WIDGET,
               _meta: RES_META_APPS
             }
           ]
@@ -1421,34 +1249,16 @@ Deno.serve(async (req)=>{
     });
   }
   if (path === "/health" || req.method === "GET" && path === "/") {
-    if (url.searchParams.get("probe") === "image") {
-      const k = Deno.env.get("OPENAI_API_KEY") ?? "", m = Deno.env.get("IMAGE_MODEL") ?? "gpt-image-1";
-      const r = k ? await fetch(`https://api.openai.com/v1/models/${m}`, {
-        headers: {
-          Authorization: `Bearer ${k}`
-        }
-      }) : null;
-      const j = r ? await r.json().catch(()=>null) : null;
-      return jres({
-        model: m,
-        key_set: !!k,
-        accessible: !!r?.ok,
-        status: r?.status ?? null,
-        error: r && !r.ok ? String(j?.error?.message ?? "").slice(0, 200) : null
-      });
-    }
     return jres({
       ok: true,
       service: "revora-mcp",
       version: VERSION,
       tools: (await manifest()).length,
       resource: RESOURCE,
-      widget_bytes: PIN_WIDGET.length
+      widget_bytes: LAUNCH_WIDGET.length
     });
   }
-  if (path === "/pin/widget-approve") return widgetApprove(req);
   if (path === "/launch/widget-approve") return launchWidgetApprove(req);
-  if (path === "/receipt/get" && req.method === "GET") return receiptGet(req, url);
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return unauthorized(RESOURCE);
   const { data: ud, error: ue } = await admin.auth.getUser(token);
