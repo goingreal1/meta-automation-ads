@@ -9,13 +9,22 @@
 //      a hidden tool (TEXT_RULES, PLAYBOOK_PARAGRAPHS).
 // connector-policy.test.ts checks that every rule still matches the text in the tool groups, so a wording change there shows up.
 
-// Tools that move money (send, top up, request or approve a payout) and the tool that makes images with an AI model.
+// 4. Some results are trimmed (connectorResult): lessons drawn across businesses never reach the connector.
+
+// Tools that move money (send, top up, request or approve a payout), the tool that makes images with an AI model, and the
+// tools that post to Revora's own social accounts.
 export const HIDDEN = new Set([
   "transfer_money",
   "top_up_meta",
   "decide_fund_request",
   "request_funds",
-  "generate_image"
+  "generate_image",
+  // Posting to Revora's OWN Facebook Page and Instagram (HQ staff only). It serves Revora, not the signed-in customer,
+  // so it stays in the dashboard and is not part of the public connector.
+  "social_list_posts",
+  "social_import_media",
+  "social_create_post",
+  "social_manage_post"
 ]);
 
 // group name -> public name
@@ -38,6 +47,9 @@ export function internalName(pub: string): string | null {
 
 // Exact phrases, replaced in order. Each `from` is copied from a tool group (the source file is named) and is checked by the test.
 export const TEXT_RULES: Array<{ from: string; to: string; file: string }> = [
+  // mcp-ads: lessons and past ads serve only the signed-in business through the connector (see connectorResult)
+  { file: "mcp-ads/index.ts", from: "this person's own business first, then general patterns seen across businesses (with no names or figures)", to: "this person's own business only" },
+  { file: "mcp-ads/index.ts", from: "into the person's library so the AI learns from what worked.", to: "into this business's own library, so copy and lessons for this business can learn from what worked." },
   // mcp-studio: get_creative_brief
   { file: "mcp-studio/index.ts", from: "Call this BEFORE generate_image.", to: "Call this BEFORE making an ad picture." },
   { file: "mcp-studio/index.ts", from: "Then ask the person which style they want (problem and relief, before and after, product hero, lifestyle or offer) and which 2 to 4 of their OLD creatives to copy the look from (use list_creatives, then pass those urls as style_reference_urls). Write the image prompt from this brief; use only the facts it lists.", to: "Then ask the person which style they want (problem and relief, before and after, product hero, lifestyle or offer) and which 2 to 4 of their OLD creatives to copy the look from (use list_creatives). Use only the facts it lists." },
@@ -113,6 +125,20 @@ export function rewriteDeep<T>(v: T): T {
 }
 
 // A tool definition as the connector should see it, or null to leave it out.
+// Results the connector must trim before the AI app sees them. Revora's dashboard also learns patterns across businesses;
+// through the connector a business only ever gets what was learned from its own ads.
+export function connectorResult(internal: string, out: any): any {
+  if (internal === "get_lessons" && out && Array.isArray(out.lessons)) {
+    const own = out.lessons.filter((l: any)=>l?.from === "this business");
+    return {
+      ...out,
+      lessons: own,
+      note: own.length ? out.note : "Not enough winning and losing ads in this business yet to find reliable patterns. It improves as more results come in."
+    };
+  }
+  return out;
+}
+
 export function connectorDef<T extends { name: string }>(d: T): T | null {
   const pub = publicName(d.name);
   if (!pub) return null;

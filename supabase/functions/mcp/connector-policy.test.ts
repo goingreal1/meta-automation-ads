@@ -1,7 +1,7 @@
 // deno test --allow-read supabase/functions/mcp/connector-policy.test.ts
 // Keeps connector-policy.ts in step with the tool groups: every phrase it rewrites must still exist, and the playbook the
 // connector reads must not mention a tool that moves money or makes images.
-import { HIDDEN, PLAYBOOK_PARAGRAPHS, RENAME, TEXT_RULES, connectorDef, internalName, publicName, rewriteDeep, rewritePlaybook } from "./connector-policy.ts";
+import { HIDDEN, PLAYBOOK_PARAGRAPHS, RENAME, TEXT_RULES, connectorDef, connectorResult, internalName, publicName, rewriteDeep, rewritePlaybook } from "./connector-policy.ts";
 
 const FN = new URL("../", import.meta.url);
 const read = (f: string)=>Deno.readTextFileSync(new URL(f, FN));
@@ -53,4 +53,14 @@ Deno.test("rewritten tool definitions keep their keys and drop hidden tool names
   assert((d as any).internal === "set_product_photo", "internal name missing");
   const r = rewriteDeep({ note: "save it with approve_generated_image.", n: 3, ok: true, list: ["discard_generated_image"] });
   assert(r.note === "save it with save_image_as_creative." && r.n === 3 && r.ok === true && r.list[0] === "discard_image_preview", "result rewrite wrong");
+});
+
+Deno.test("lessons learned across businesses never reach the connector", async ()=>{
+  const out = connectorResult("get_lessons", { lessons: [{ from: "this business", lesson: "a" }, { from: "across businesses", lesson: "b" }], note: "n" });
+  assert(out.lessons.length === 1 && out.lessons[0].lesson === "a", "a lesson from other businesses got through");
+  const none = connectorResult("get_lessons", { lessons: [{ from: "across businesses", lesson: "b" }], note: "n" });
+  assert(none.lessons.length === 0 && /this business/.test(none.note), "empty note wrong");
+  assert(connectorResult("get_ads", { lessons: [1] }).lessons.length === 1, "other tools changed");
+  const src = await Deno.readTextFile(new URL("../mcp-ads/index.ts", import.meta.url));
+  assert(src.includes('from: l.scope === "company" ? "this business" : "across businesses"'), "get_lessons no longer marks where a lesson came from; update connectorResult");
 });
